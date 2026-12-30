@@ -4,6 +4,7 @@ import {
   BUNGEE_400_B64,
   CHIVO_700_B64,
   FALLBACK_CARD_B64,
+  GOLOS_TEXT_700_B64,
 } from "./embedded.js";
 import { fontsFromBytes } from "./fonts.js";
 import type { SatoriOptions } from "satori";
@@ -24,11 +25,11 @@ function b64ToBytes(b64: string): Uint8Array {
 let cachedFonts: SatoriFont[] | null = null;
 
 /**
- * Return the four satori fonts this package ships, decoded from the
+ * Return the five satori fonts this package ships, decoded from the
  * base64-embedded bytes. Synchronous; memoized per isolate.
  *
  * Use from Cloudflare Pages Functions — no filesystem, no network, just
- * decode-in-memory. Size: ~348 KB of b64 strings bundled in the JS module.
+ * decode-in-memory. Size: ~377 KB of b64 strings bundled in the JS module.
  */
 export function embeddedFonts(): SatoriFont[] {
   if (cachedFonts) return cachedFonts;
@@ -37,6 +38,7 @@ export function embeddedFonts(): SatoriFont[] {
     chivo700: b64ToBytes(CHIVO_700_B64),
     azeretMono500: b64ToBytes(AZERET_MONO_500_B64),
     azeretMono700: b64ToBytes(AZERET_MONO_700_B64),
+    golosText700: b64ToBytes(GOLOS_TEXT_700_B64),
   });
   return cachedFonts;
 }

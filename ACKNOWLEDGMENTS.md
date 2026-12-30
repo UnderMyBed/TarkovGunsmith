@@ -24,11 +24,12 @@ Please respect their infrastructure — the SPA fetches each JSON document once 
 
 ## Fonts
 
-All three fonts are served via the [Google Fonts](https://fonts.google.com/) CDN and are licensed under the SIL Open Font License (OFL).
+All four fonts are licensed under the SIL Open Font License (OFL). The site loads the first three from the [Google Fonts](https://fonts.google.com/) CDN; the share cards bundle all four.
 
 - **Bungee** — SIL Open Font License, by David Jonathan Ross.
 - **Chivo** — SIL Open Font License, by Omnibus-Type.
 - **Azeret Mono** — SIL Open Font License, by Displaay Type Foundry.
+- **Golos Text** — SIL Open Font License, by the Golos Text Project Authors. The share cards use a Cyrillic subset.
 
 ## Assets
 

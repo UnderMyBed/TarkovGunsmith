@@ -355,6 +355,35 @@ test.describe("smoke — OG cards", () => {
     });
   }
 
+  // A character no bundled font has is drawn as one same missing-glyph shape, so two names of
+  // equally many such characters used to render to identical cards.
+  test("/og/build draws a Cyrillic name and leaves out what it cannot draw", async ({
+    request,
+  }) => {
+    const card = async (name: string) => {
+      const saved = await request.post("/api/builds", {
+        data: {
+          version: 6,
+          weaponId: "5447a9cd4bdc2dbd208b4567", // Colt M4A1
+          attachments: {},
+          orphaned: [],
+          createdAt: "2026-04-21T00:00:00.000Z",
+          name,
+        },
+      });
+      expect(saved.status()).toBe(201);
+      const { id } = (await saved.json()) as { id: string };
+      const res = await request.get(`/og/build/${id}`);
+      // Only a rendered card is cached for 30 days; the fallback is not.
+      expect(res.headers()["cache-control"]).toBe("public, max-age=2592000, immutable");
+      return res.body();
+    };
+
+    const kalash = await card("Калаш");
+    expect(kalash.equals(await card("Топор"))).toBe(false);
+    expect(kalash.equals(await card("Калаш 🔥 日本"))).toBe(true);
+  });
+
   test("/og/build/<invalid> returns the fallback PNG", async ({ request }) => {
     // Use a well-formed id that isn't seeded — builds-api returns 404, OG
     // function returns the fallback card.
