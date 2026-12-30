@@ -107,7 +107,9 @@ const creates = (calls: string[]) => calls.filter((call) => / create( |$)/.test(
 const updates = (calls: string[]) =>
   calls.filter((call) => / update /.test(call) && !call.includes("--dry-run"));
 
-describe("infra/grafana/apply.sh", () => {
+// Every test runs the real script, some of them twice: about 4 s each on a CI runner, too close
+// to the default 5 s limit.
+describe("infra/grafana/apply.sh", { timeout: 20_000 }, () => {
   it("creates everything on an empty stack, where gcx lists checks as null", async () => {
     const state = newState({ checks: null });
     const result = await apply(state);
