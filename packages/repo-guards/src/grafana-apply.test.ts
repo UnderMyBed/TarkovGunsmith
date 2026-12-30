@@ -1,15 +1,18 @@
 import { execFile } from "node:child_process";
 import { chmodSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { REPO_ROOT } from "./repo.js";
 
 /**
  * infra/grafana/apply.sh only ever runs for real in CI, against a shared stack. These tests
  * run it against fixtures/fake-gcx.sh, a stand-in that serves canned lists and records every
  * call, so its upsert logic and its failure handling are proven before it writes anything.
+ * The wait before the first gcx call is the one real request: it goes to a local HTTP server.
  */
 
 const run = promisify(execFile);
@@ -50,6 +53,30 @@ interface Outcome {
   output: string;
 }
 
+const answer = (status: number) => (_: IncomingMessage, res: ServerResponse) => {
+  res.writeHead(status).end();
+};
+const hang = () => undefined;
+
+// Stands in for the stack's API. Requests take replies in turn; the last one repeats.
+let replies: ((req: IncomingMessage, res: ServerResponse) => void)[] = [];
+let requests: { url: string | undefined; authorization: string | undefined }[] = [];
+const grafana = createServer((req, res) => {
+  requests.push({ url: req.url, authorization: req.headers.authorization });
+  replies[Math.min(requests.length, replies.length) - 1]?.(req, res);
+});
+beforeAll(async () => {
+  await new Promise<void>((resolve) => grafana.listen(0, "127.0.0.1", resolve));
+});
+afterAll(() => {
+  grafana.closeAllConnections();
+  grafana.close();
+});
+beforeEach(() => {
+  replies = [answer(200)];
+  requests = [];
+});
+
 let dirs: string[] = [];
 afterEach(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
@@ -59,7 +86,10 @@ afterEach(() => {
 beforeAll(async () => {
   // apply.sh needs these besides gcx. CI's runner image has them; locally mise provides yq.
   // A missing tool fails here, by name, instead of as a confusing apply failure below.
-  await run("bash", ["-c", "command -v jq && command -v yq && command -v envsubst"]);
+  await run("bash", [
+    "-c",
+    "command -v curl && command -v jq && command -v yq && command -v envsubst",
+  ]);
 });
 
 function newState(seed: Seed): string {
@@ -85,7 +115,9 @@ async function apply(state: string, fail?: string): Promise<Outcome> {
     FAKE_GCX_STATE: state,
     FAKE_GCX_FAIL: fail ?? "",
     GITHUB_OUTPUT: output,
-    GRAFANA_SERVER: "https://example.grafana.net",
+    GRAFANA_SERVER: `http://127.0.0.1:${(grafana.address() as AddressInfo).port}`,
+    GRAFANA_WAIT_SECONDS: "4",
+    GRAFANA_WAIT_ATTEMPT_SECONDS: "1",
     GRAFANA_TOKEN: "fake",
     GRAFANA_STACK_ID: "1",
     GRAFANA_PROVIDER_SYNTH_SM_URL: "https://sm.example",
@@ -110,6 +142,47 @@ const updates = (calls: string[]) =>
 // Every test runs the real script, some of them twice: about 4 s each on a CI runner, too close
 // to the default 5 s limit.
 describe("infra/grafana/apply.sh", { timeout: 20_000 }, () => {
+  it("makes no gcx call until Grafana has answered", async () => {
+    const state = newState({ checks: null });
+    const callsSoFar = () => readFileSync(join(state, "calls"), "utf8");
+    let callsWhenReady: string | undefined;
+    replies = [
+      hang,
+      answer(503),
+      (req, res) => {
+        callsWhenReady ??= callsSoFar();
+        answer(200)(req, res);
+      },
+    ];
+    const result = await apply(state);
+    expect(result.code).toBe(0);
+    expect(callsWhenReady).toBe("");
+    // The request gcx itself makes first, with the token: anything less may answer sooner.
+    expect(requests).toEqual(Array(3).fill({ url: "/apis", authorization: "Bearer fake" }));
+    expect(result.calls[0]).toMatch(/^resources push /);
+  });
+
+  it.each([
+    ["never answers", hang],
+    ["keeps answering 503", answer(503)],
+  ])("stops, with no gcx call, when Grafana %s", async (_, reply) => {
+    replies = [reply];
+    const result = await apply(newState({ checks: null }));
+    expect(result.code).not.toBe(0);
+    expect(result.stderr).toContain("::error::Grafana did not answer");
+    expect(requests.length).toBeGreaterThan(1);
+    expect(result.calls).toEqual([]);
+    expect(result.output).toBe("");
+  });
+
+  it("does not wait on a refused token: Grafana is up, and gcx reports the refusal", async () => {
+    replies = [answer(401)];
+    const result = await apply(newState({ checks: null }), "resources push");
+    expect(requests).toHaveLength(1);
+    expect(result.code).not.toBe(0);
+    expect(result.stderr).toContain("fake gcx: failing resources push");
+  });
+
   it("creates everything on an empty stack, where gcx lists checks as null", async () => {
     const state = newState({ checks: null });
     const result = await apply(state);
