@@ -38,7 +38,10 @@ the OG card Functions repeated the whole fetch and join server-side, per isolate
   ingredient. Weapon-reachable slot items must be parts, duplicate trader offers must agree on
   price, and names must not still be translation keys; the generator also requires every
   translation document upstream lists paths for. Any failure fails the build with every
-  problem listed, so drift stops a release instead of reaching users. Records the Builder never
+  problem listed, so drift stops a release instead of reaching users. The one exception is
+  `SELF_CONFLICTING_PRESETS`: presets upstream publishes with parts that conflict with each
+  other, listed by id. No placement of one exists, so it is left out of the snapshot until
+  upstream's data lets it fit. Records the Builder never
   reads — special-slot weapons, part-typed items no weapon reaches, barters rewarding anything
   else, ingredients' own trader offers — are not checked, so unrelated upstream records cannot
   block a release. The lenient per-record parse paths are removed.
