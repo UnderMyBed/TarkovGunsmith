@@ -31,6 +31,18 @@ export const UPSTREAM_FLOORS = {
 } as const;
 
 /**
+ * Weapon presets upstream publishes with parts that conflict with each other, so no placement
+ * exists. Each is left out of the snapshot, where any other preset that does not fit fails the
+ * build. Only a `no-fit` is excused, so a listed preset returns as soon as upstream's data
+ * lets it fit, and still fails the build if it breaks in any other way.
+ */
+export const SELF_CONFLICTING_PRESETS: ReadonlySet<string> = new Set([
+  // GIAT FAMAS G2 "DP": holds both the FAMAS folding bipod (6ae9b395b78a889b6a09e4fa) and the
+  // Ops Solutions bottom mount (6aea19c4ecdbc7c6c109bce2) the bipod lists in `conflictingItems`.
+  "70726573657400000000000b",
+]);
+
+/**
  * Size budget for `builder-snapshot.json`, which every Builder visit downloads. Brotli is
  * measured at quality 4, roughly what Cloudflare's edge serves the file at.
  *
