@@ -7,6 +7,7 @@ const FONT_FILES: readonly { path: string; name: string; weight: 400 | 500 | 700
   { path: "../fonts/Chivo-700.ttf", name: "Chivo", weight: 700 },
   { path: "../fonts/AzeretMono-500.ttf", name: "Azeret Mono", weight: 500 },
   { path: "../fonts/AzeretMono-700.ttf", name: "Azeret Mono", weight: 700 },
+  { path: "../fonts/GolosText-700-cyrillic.ttf", name: "Golos Text", weight: 700 },
 ];
 
 let cached: SatoriFont[] | null = null;
@@ -30,7 +31,7 @@ export async function loadBytes(url: URL): Promise<ArrayBuffer> {
 }
 
 /**
- * Load the four `.ttf` files this package ships and return them in satori's
+ * Load the five `.ttf` files this package ships and return them in satori's
  * `fonts` option shape. Memoized per isolate.
  *
  * In Node (vitest, scripts): reads from disk via `fs/promises`.
@@ -61,6 +62,8 @@ export interface FontBytes {
   chivo700: ArrayBuffer | Uint8Array;
   azeretMono500: ArrayBuffer | Uint8Array;
   azeretMono700: ArrayBuffer | Uint8Array;
+  /** Cyrillic only: satori falls back to it for the letters Chivo lacks. */
+  golosText700: ArrayBuffer | Uint8Array;
 }
 
 export function fontsFromBytes(bytes: FontBytes): SatoriFont[] {
@@ -74,5 +77,6 @@ export function fontsFromBytes(bytes: FontBytes): SatoriFont[] {
     { name: "Chivo", weight: 700, style: "normal", data: asData(bytes.chivo700) },
     { name: "Azeret Mono", weight: 500, style: "normal", data: asData(bytes.azeretMono500) },
     { name: "Azeret Mono", weight: 700, style: "normal", data: asData(bytes.azeretMono700) },
+    { name: "Golos Text", weight: 700, style: "normal", data: asData(bytes.golosText700) },
   ];
 }

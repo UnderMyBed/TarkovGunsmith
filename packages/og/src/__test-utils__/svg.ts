@@ -12,6 +12,24 @@ export async function renderSvg(
 }
 
 /**
+ * The characters in `jsx` that none of `fonts` can draw, as satori reports them. It draws each
+ * one as the last font's missing-glyph shape.
+ */
+export async function missingGlyphs(jsx: ReactNode, fonts: SatoriFont[]): Promise<string[]> {
+  const missing: string[] = [];
+  await satori(jsx, {
+    width: 1200,
+    height: 630,
+    fonts,
+    loadAdditionalAsset: (_languageCode, segment) => {
+      missing.push(segment);
+      return Promise.resolve([]);
+    },
+  });
+  return missing;
+}
+
+/**
  * Concatenate all `<text>` element inner content from a satori-produced SVG,
  * joined with spaces. Satori emits one `<text>` per word-run, so literal
  * multi-word strings like "RECOIL KING" fragment across siblings — regex
