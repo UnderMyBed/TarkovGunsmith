@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.2](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.27.1...v1.27.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **og:** run share cards on satori 0.67 and patch parse5 ([#318](https://github.com/UnderMyBed/TarkovGunsmith/issues/318)) ([e753904](https://github.com/UnderMyBed/TarkovGunsmith/commit/e7539040fe83ca9a32d2a2c563a30ed51144b1dd))
+
 ## [1.27.1](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.27.0...v1.27.1) (2026-12-30)
 
 
