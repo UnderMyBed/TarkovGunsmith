@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.27.1](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.27.0...v1.27.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **data:** leave out presets upstream ships with conflicting parts ([#312](https://github.com/UnderMyBed/TarkovGunsmith/issues/312)) ([07618bd](https://github.com/UnderMyBed/TarkovGunsmith/commit/07618bd8a0d15dbd015a76a43ee75d68235d0d87)), refs [#311](https://github.com/UnderMyBed/TarkovGunsmith/issues/311)
+* **deps:** bump the minor-and-patch group across 1 directory with 35 updates ([#310](https://github.com/UnderMyBed/TarkovGunsmith/issues/310)) ([78a3ef2](https://github.com/UnderMyBed/TarkovGunsmith/commit/78a3ef2e8d8d38e4e4bf80a02303301e90b06749))
+
 ## [1.27.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.26.0...v1.27.0) (2026-10-17)
 
 
