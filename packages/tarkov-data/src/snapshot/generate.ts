@@ -32,7 +32,7 @@ import {
   type SnapshotSource,
   type SnapshotWeapon,
 } from "./types.js";
-import { UPSTREAM_FLOORS } from "./limits.js";
+import { SELF_CONFLICTING_PRESETS, UPSTREAM_FLOORS } from "./limits.js";
 import { COMPLETED_QUESTS_CAP } from "../build-schema.js";
 
 /** The translated upstream documents a snapshot is built from. */
@@ -219,7 +219,8 @@ function slotShapeProblems(ownerId: string, raw: unknown): string[] {
  * and `updated`; the slots of every reached item (`id`, `nameId`, `name`, `required`,
  * `filters.allowedItems`); every preset's `baseItem`, and the `normalizedName` of each preset
  * of a snapshot item; every buildable weapon's presets, which must place into the slot graph
- * with exactly one default per weapon; every offer on those (cash, preset and barter: trader, quest gate,
+ * with exactly one default per weapon ({@link SELF_CONFLICTING_PRESETS} are left out instead);
+ * every offer on those (cash, preset and barter: trader, quest gate,
  * loyalty level, price fields); every barter rewarding one of them, or a preset of one, and
  * each of its ingredients; and two copies of one seller's trader offer that disagree on
  * price. Names that are still translation keys are drift too: the translation document did
@@ -417,9 +418,13 @@ export function buildBuilderSnapshot(
 
   // Every buildable weapon's presets, placed into the same slot graph. A preset that fails
   // its schema or cannot be placed, and a weapon without exactly one default, is drift: a
-  // weapon silently left without its presets would start new builds empty.
+  // weapon silently left without its presets would start new builds empty. The one exception
+  // is a preset upstream lists with parts that conflict with each other, which has no placement.
   const placed = selectWeaponPresets(docs.items, graph);
-  for (const { id, reason, detail } of placed.failures) fail(`presets/${id}: ${reason}: ${detail}`);
+  for (const { id, reason, detail } of placed.failures) {
+    if (reason === "no-fit" && SELF_CONFLICTING_PRESETS.has(id)) continue;
+    fail(`presets/${id}: ${reason}: ${detail}`);
+  }
   const presets = sortedRecord(
     Object.entries(placed.byWeapon)
       .filter(([weaponId]) => weaponIds.has(weaponId))
