@@ -34,22 +34,15 @@ describe("renderPng", () => {
     expect(png[3]).toBe(0x47);
   }, 20_000);
 
-  it("skips the Node auto-init on a later call once resvg is already ready", async () => {
-    // The test above already drove this module's module-scoped `resvgReady` through
-    // `ensureResvgReadyNode()`'s cold-start path and left it settled. This second call
-    // exercises `renderPng`'s `else { await resvgReady; }` branch (render.ts:62) instead —
-    // the path every render after the first per-isolate cold-start actually takes.
+  it("skips the Node auto-init on a later call once the renderer is ready", async () => {
+    // The test above settled this module's `rendererReady` through the Node cold start. This
+    // second call takes the path every render after an isolate's first one does.
     const fonts = await loadFonts();
     const png = await renderPng(trivialJsx("again"), fonts, { width: 100, height: 50 });
     expect(png.byteLength).toBeGreaterThan(100);
   }, 20_000);
 });
 
-// `initResvg` itself — the explicit CF-Pages-Functions init entrypoint — is covered in
-// render-init-resvg.test.ts, not here. It shares this module's `resvgReady` singleton
-// with `ensureResvgReadyNode` above, and `@resvg/resvg-wasm`'s real `initWasm` can only
-// run once per *process* ("Already initialized" — confirmed experimentally, not just
-// from the doc comment), so it can't be exercised a second time in the same file as the
-// real render above without either mocking it here (which would stop this file's
-// renders from being real) or losing coverage of the auto-init path real `renderPng`
-// calls take. See that file's header comment for the mocking approach used instead.
+// `initRenderer`, the explicit CF-Pages-Functions init entrypoint, is covered in
+// render-init.test.ts: `@resvg/resvg-wasm`'s real `initWasm` can run only once per process, and
+// the real renders above need that one run.

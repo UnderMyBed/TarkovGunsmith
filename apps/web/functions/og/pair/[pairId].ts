@@ -15,12 +15,13 @@ import {
   embeddedFallbackPng,
   embeddedFonts,
   hydratePairCard,
-  initResvg,
+  initRenderer,
   pairCard,
   renderPng,
   type HydrateSideArgs,
 } from "@tarkov/og";
 import resvgWasm from "@resvg/resvg-wasm/index_bg.wasm";
+import layoutWasm from "satori/layout.wasm";
 import {
   fetchOgRowsForBuild,
   loadOgData,
@@ -83,7 +84,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ params, request, env })
 
   const startedAt = Date.now();
   try {
-    await initResvg(resvgWasm);
+    await initRenderer({ resvg: resvgWasm, layout: layoutWasm });
 
     const upstream = await fetch(`${buildsApiBase(env)}/pairs/${id}`);
     if (upstream.status === 404) return fallback("miss", id, startedAt);

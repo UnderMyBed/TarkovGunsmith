@@ -32,6 +32,12 @@ describe("pairCard", () => {
     expect(text).not.toMatch(/9 mods ·/);
   });
 
+  it("draws the vs circle 84 px wide, centred on the divider, border included", async () => {
+    const svg = await renderSvg(pairCard(pairSample), await loadFonts());
+    // 558 + 84 / 2 = 600 and 273 + 84 / 2 = 315, the middle of a 1200×630 card.
+    expect(svg).toContain('<path x="558" y="273" width="84" height="84"');
+  });
+
   it("renders Empty slot for a missing side", async () => {
     const fonts = await loadFonts();
     const svg = await renderSvg(pairCard(pairOneSided), fonts);

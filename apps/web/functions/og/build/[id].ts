@@ -5,7 +5,7 @@
  * Flow:
  *   1. Check CF edge cache (keyed on the path, not the query string) — return the cached PNG
  *      immediately on hit.
- *   2. `initResvg(wasmModule)` (idempotent across isolate).
+ *   2. `initRenderer({ resvg, layout })` (idempotent across isolate).
  *   3. GET the build from the builds-api Worker; 404 → fallback PNG.
  *   4. Load the build-time snapshot and prices from the deploy's own assets (once per
  *      isolate), bring the stored build of any version to the current one as the Builder
@@ -29,10 +29,11 @@ import {
   embeddedFallbackPng,
   embeddedFonts,
   hydrateBuildCard,
-  initResvg,
+  initRenderer,
   renderPng,
 } from "@tarkov/og";
 import resvgWasm from "@resvg/resvg-wasm/index_bg.wasm";
+import layoutWasm from "satori/layout.wasm";
 import { fetchOgRowsForBuild, loadOgData, loadStoredBuild } from "../../lib/og-graphql.js";
 import { ogCacheKey } from "../../lib/og-cache.js";
 import { isValidBuildId } from "../../lib/build-id.js";
@@ -72,7 +73,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ params, request, env })
 
   const startedAt = Date.now();
   try {
-    await initResvg(resvgWasm);
+    await initRenderer({ resvg: resvgWasm, layout: layoutWasm });
 
     const upstream = await fetch(`${buildsApiBase(env)}/builds/${id}`);
     if (upstream.status === 404) {

@@ -12,6 +12,7 @@ import { ogCacheKey } from "../lib/og-cache.js";
 // `renderPng`, so a test can read what the card would draw.
 const rendered: unknown[] = [];
 vi.mock("@resvg/resvg-wasm/index_bg.wasm", () => ({ default: {} }));
+vi.mock("satori/layout.wasm", () => ({ default: {} }));
 vi.mock("@tarkov/og", async (importOriginal) => {
   const real = await importOriginal<typeof Og>();
   return {
@@ -20,7 +21,7 @@ vi.mock("@tarkov/og", async (importOriginal) => {
     pairCard: (vm: unknown) => vm,
     embeddedFonts: () => [],
     embeddedFallbackPng: () => new Uint8Array([0xfa, 0x11]),
-    initResvg: () => Promise.resolve(undefined),
+    initRenderer: () => Promise.resolve(undefined),
     renderPng: (vm: unknown) => {
       rendered.push(vm);
       return Promise.resolve(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
