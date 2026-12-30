@@ -4,11 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // `functions/og/build/[id].test.ts`. Only the surrounding renderer is stubbed;
 // `onRequestGet` and `isValidBuildId` are real.
 vi.mock("@resvg/resvg-wasm/index_bg.wasm", () => ({ default: {} }));
+vi.mock("satori/layout.wasm", () => ({ default: {} }));
 vi.mock("@tarkov/og", () => ({
   embeddedFallbackPng: vi.fn(() => new Uint8Array([0x89, 0x50, 0x4e, 0x47])),
   embeddedFonts: vi.fn(() => []),
   hydratePairCard: vi.fn(),
-  initResvg: vi.fn(() => Promise.resolve(undefined)),
+  initRenderer: vi.fn(() => Promise.resolve(undefined)),
   pairCard: vi.fn(),
   renderPng: vi.fn(() => Promise.resolve(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))),
 }));

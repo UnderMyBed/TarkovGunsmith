@@ -30,6 +30,9 @@ JSX → SVG, `@resvg/resvg-wasm` for SVG → PNG.
   flex with absolute positioning. Every `<div>` with children needs an
   explicit `display` property (satori rejects divs that look like both a
   block and a text container).
+- **Boxes size like CSS.** `box-sizing` is `content-box` and `border-style` is `none` unless
+  set, so an element with both a border and a fixed size needs `boxSizing: "border-box"` to
+  keep that size.
 - **Pure functions.** `hydrate.ts` takes rows, not API clients. The Pages
   Function does the fetch; this package never touches the network (except
   satori's font loads, which resolve locally via `fs` or `fetch`).
@@ -73,8 +76,13 @@ pnpm --filter @tarkov/og run build:fallback  # regenerate the fallback PNG
   in Node, variable in CF Workers). Subsequent calls in the same isolate
   skip it.
 - `loadFonts()` memoizes per-isolate; safe to call in a tight loop.
-- Node wasm init uses `createRequire` + `fs.readFile` because Node's native
-  wasm-ESM loader can't resolve resvg-wasm's `wbg` imports. Cloudflare Pages
-  Functions will use a different bootstrap (Wrangler bundles the `.wasm` as
-  a `WebAssembly.Module` binding); that wiring lives in `apps/web` when the
-  Phase 2 PR lands.
+- Two wasm binaries: `@resvg/resvg-wasm/index_bg.wasm` and `satori/layout.wasm`. Workers
+  refuse to compile wasm from bytes at runtime, so the Pages Functions import both as
+  `WebAssembly.Module` bindings and pass them to `initRenderer({ resvg, layout })`.
+- `render.ts` must import `satori/standalone`, not `satori`: the default build compiles an
+  inlined copy of its layout wasm, which fails on Workers and passes in Node. Only the `/og/*`
+  e2e specs, which run under `wrangler pages dev`, catch that.
+- `apps/web` depends on `satori` only for `layout.wasm`. Keep its range equal to this
+  package's, because the binary has to match the JS that drives it.
+- In Node, `renderPng` reads both files itself via `createRequire` + `fs.readFile`, because
+  Node's native wasm-ESM loader can't resolve resvg-wasm's `wbg` imports.

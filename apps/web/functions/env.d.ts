@@ -1,7 +1,7 @@
 // Ambient module declarations for non-TS assets imported by Pages Functions.
 //
 // Wrangler / the CF Pages bundler resolves `.wasm` imports to a
-// `WebAssembly.Module` binding (passed to `initResvg`).
+// `WebAssembly.Module` binding (passed to `initRenderer`).
 //
 // TypeScript doesn't know about this by default; the declaration makes the
 // import type-check without having to cast at the call site.

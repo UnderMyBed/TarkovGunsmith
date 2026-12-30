@@ -30,13 +30,12 @@ The bumps that did it: `vite` 6→8 (via 7), `@vitejs/plugin-react` 4→6,
 `@cloudflare/vitest-pool-workers` 0.14→0.22, `@cloudflare/workers-types` 4→5, `nanoid` 5→6, and
 `@testing-library/jest-dom` 6→7.
 
-`satori` was tried at 0.29.0 and **reverted to 0.10.14**. It breaks the OG card routes at runtime:
-0.29 instantiates WebAssembly asynchronously, and the Workers runtime refuses with
-`CompileError: WebAssembly.instantiate(): Wasm code generation disallowed by embedder`, so
-`/og/build/:id` and `/og/pair/:id` both return 500. Typecheck passes — the API surface is
-compatible — so only the e2e suite catches it. Reverting costs nothing on the advisory front:
-`pnpm audit` is clean either way. Upgrading satori means solving WASM loading under Workers and
-belongs in its own PR.
+`satori` was held at 0.10.14 until 0.65.0, because the versions between them compile wasm from
+bytes at runtime and the Workers runtime refuses with `CompileError: WebAssembly.instantiate():
+Wasm code generation disallowed by embedder`, or fail earlier inside HarfBuzz
+([vercel/satori#878](https://github.com/vercel/satori/issues/878)). From 0.65.0 all of it sits in
+one `layout.wasm`, which the Pages Functions hand to `satori/standalone` as a precompiled module.
+Typecheck and unit tests pass on the broken versions too: only the `/og/*` e2e specs catch it.
 
 **The lesson worth keeping:** the residue was never "no fix exists". It was a deferred major-bump
 backlog wearing an advisory costume. Overrides would have papered over it; upgrading dissolved it.

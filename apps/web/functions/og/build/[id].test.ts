@@ -6,12 +6,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // import, so it is stubbed here. Nothing below stubs the code under test —
 // `onRequestGet` and `isValidBuildId` are the real implementations.
 vi.mock("@resvg/resvg-wasm/index_bg.wasm", () => ({ default: {} }));
+vi.mock("satori/layout.wasm", () => ({ default: {} }));
 vi.mock("@tarkov/og", () => ({
   buildCard: vi.fn(),
   embeddedFallbackPng: vi.fn(() => new Uint8Array([0x89, 0x50, 0x4e, 0x47])),
   embeddedFonts: vi.fn(() => []),
   hydrateBuildCard: vi.fn(),
-  initResvg: vi.fn(() => Promise.resolve(undefined)),
+  initRenderer: vi.fn(() => Promise.resolve(undefined)),
   renderPng: vi.fn(() => Promise.resolve(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))),
 }));
 vi.mock("../../lib/og-graphql.js", () => ({ fetchOgRowsForBuild: vi.fn() }));

@@ -201,6 +201,7 @@ export function pairCard(vm: PairCardViewModel): ReactNode {
           left: WIDTH / 2 - 42,
           width: 84,
           height: 84,
+          boxSizing: "border-box",
           border: `3px solid ${COLORS.accent}`,
           borderRadius: 42,
           background: COLORS.background,
