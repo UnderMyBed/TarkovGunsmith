@@ -17,7 +17,8 @@
 # inherit_errexit keeps errexit on inside every $(...).
 #
 # Needs: GRAFANA_SERVER, GRAFANA_TOKEN, GRAFANA_STACK_ID, GRAFANA_PROVIDER_SYNTH_SM_URL,
-#        GRAFANA_PROVIDER_SYNTH_SM_TOKEN, GRAFANA_ALERT_EMAIL. Optional: GITHUB_OUTPUT.
+#        GRAFANA_PROVIDER_SYNTH_SM_TOKEN, GRAFANA_ALERT_EMAIL. Optional: GITHUB_OUTPUT, and
+#        GRAFANA_WAIT_SECONDS and GRAFANA_WAIT_ATTEMPT_SECONDS, which the tests shorten.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -51,6 +52,26 @@ one_or_none() { # what, json, jq filter, jq args...
     exit 1
   fi
   jq -r '.[0] // empty' <<<"$found"
+}
+
+# Waits until the stack's API answers. After hours without traffic its first reply can take longer
+# than the 32 s gcx allows, and gcx has no timeout flag. Asks for what gcx asks for first, the API
+# group list, with the token: a health check could answer while that request still hangs.
+# Timeouts, connection errors and 5xx are retried. A 4xx is an answer: gcx reports it better.
+wait_for_grafana() {
+  local limit="${GRAFANA_WAIT_SECONDS:-180}" status
+  echo "== wait for Grafana, up to about ${limit}s"
+  # The token goes in through stdin, which keeps it out of the process list.
+  if ! status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+    --max-time "${GRAFANA_WAIT_ATTEMPT_SECONDS:-30}" \
+    --retry 1000 --retry-delay 2 --retry-max-time "$limit" --retry-all-errors \
+    --config - "${GRAFANA_SERVER%/}/apis" <<<"header = \"Authorization: Bearer $GRAFANA_TOKEN\"")" \
+    || [[ "$status" == 5* ]]; then
+    echo "::error::Grafana did not answer within about ${limit}s (last status: $status)." \
+      "See \"Release blocked on the Grafana apply\" in docs/operations/observability.md" >&2
+    exit 1
+  fi
+  echo "== Grafana answered with status $status after ${SECONDS}s"
 }
 
 push_resources() { # dir
@@ -143,6 +164,7 @@ apply_faro_app() {
   FARO_URL="$url"
 }
 
+wait_for_grafana
 push_resources "$here/resources/folder"
 apply_contact_point
 for check in "$here"/checks/*.yaml; do apply_check "$check"; done

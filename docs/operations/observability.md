@@ -98,10 +98,12 @@ the bootstrap below, and nothing is applied from a workstation.
 | `checks/*.yaml`                      | SM checks                     | Look up by job and target, then `update` or `create` |
 | `faro-app.yaml`                      | Faro app `tarkovgunsmith-web` | Look up by name, then `update` or `create`           |
 
-`infra/grafana/apply.sh` does all of it and fails on the first error. A lookup that finds more
-than one match fails rather than picking one. After applying the Faro app it reads the app back,
-builds its collector URL, checks the collector host is in `connect-src` in
-`apps/web/public/_headers`, and outputs the URL.
+`infra/grafana/apply.sh` does all of it and fails on the first error. Before the first `gcx` call it
+waits, for about 3 minutes at most, until the stack's API answers: after hours without traffic the
+first reply can take longer than the 32 seconds `gcx` allows. A lookup that finds more than one
+match fails rather than picking one. After applying the Faro app it reads the app back, builds its
+collector URL, checks the collector host is in `connect-src` in `apps/web/public/_headers`, and
+outputs the URL.
 
 `.github/workflows/grafana.yml` runs the script. It runs:
 
@@ -119,9 +121,9 @@ and that no email address is committed.
 
 `packages/repo-guards/src/grafana-apply.test.ts` runs `apply.sh` against
 `src/fixtures/fake-gcx.sh`, a stand-in `gcx` that serves canned lists and records its calls.
-It covers create on an empty stack, update on a match, a second run creating nothing, and a
-non-zero exit with no create on a duplicate, a failed list, a non-array list or a failed Faro
-update. It needs `jq`, `yq` and `envsubst` on `PATH`.
+It covers the wait for Grafana, create on an empty stack, update on a match, a second run creating
+nothing, and a non-zero exit with no create on a duplicate, a failed list, a non-array list or a
+failed Faro update. It needs `curl`, `jq`, `yq` and `envsubst` on `PATH`.
 
 ### Release blocked on the Grafana apply
 
@@ -133,9 +135,9 @@ Faro app the code did not create.
    it to pass.
 3. Re-run the failed `Deploy` run (`gh run rerun <id> --failed`), or dispatch `deploy.yml`.
 
-If Grafana Cloud itself is down at release time, wait for it
-(https://status.grafana.com) and re-run the failed jobs. Do not remove the `grafana` dependency
-to ship around it: a site built without `VITE_FARO_URL` fails the build step anyway.
+`Grafana did not answer within about 180s` means Grafana Cloud itself is down or unreachable. Wait
+for it (https://status.grafana.com) and re-run the failed jobs. Do not remove the `grafana`
+dependency to ship around it: a site built without `VITE_FARO_URL` fails the build step anyway.
 
 ## One-time bootstrap
 
