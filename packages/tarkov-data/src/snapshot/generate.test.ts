@@ -11,7 +11,7 @@ import {
   type SnapshotDocuments,
 } from "./generate.js";
 import { snapshotPartCatalog, snapshotWeaponList } from "./views.js";
-import { UPSTREAM_FLOORS } from "./limits.js";
+import { SELF_CONFLICTING_PRESETS, UPSTREAM_FLOORS } from "./limits.js";
 import { COMPLETED_QUESTS_CAP } from "../build-schema.js";
 import type { Barter } from "../queries/barters.js";
 import type { ItemsDocument } from "../queries/documents.js";
@@ -562,6 +562,68 @@ describe("buildBuilderSnapshot on drift", () => {
       "items/oddPreset (ItemPropertiesPreset): properties.baseItem is not a string",
       "presets/oddPreset: schema: properties.baseItem: expected a string",
     ]);
+  });
+
+  describe("a preset upstream ships with parts that conflict with each other", () => {
+    const [EXEMPT] = SELF_CONFLICTING_PRESETS;
+    const OTHER = "ffffffffffffffffffffffff";
+
+    /** The SOPMOD II again under `id`, with two of its parts made to conflict if asked. */
+    async function withPreset(id: string, conflict: boolean): Promise<SnapshotDocuments> {
+      const input = await docs();
+      const items = input.items.items as unknown as Record<
+        string,
+        { id: string; containsItems: { item: string }[]; conflictingItems: string[] }
+      >;
+      const copy = { ...structuredClone(items[M4A1_SOPMOD]!), id };
+      items[id] = copy;
+      if (conflict) {
+        // Its own part, so the captured SOPMOD II is left able to place.
+        const barrel = `${BARREL_10_3.slice(0, -1)}f`;
+        items[barrel] = { ...structuredClone(items[BARREL_10_3]!), id: barrel };
+        for (const item of Object.values(input.items.items) as {
+          properties?: { slots?: { filters?: { allowedItems?: string[] } }[] | null } | null;
+        }[]) {
+          for (const slot of item.properties?.slots ?? []) {
+            const allowed = slot.filters?.allowedItems;
+            if (allowed?.includes(BARREL_10_3)) allowed.push(barrel);
+          }
+        }
+        const swapped = copy.containsItems.find((c) => c.item === BARREL_10_3)!;
+        swapped.item = barrel;
+        const other = copy.containsItems.find((c) => c.item !== barrel && c.item !== M4A1)!;
+        items[barrel].conflictingItems = [other.item];
+      }
+      return input;
+    }
+
+    const presetIds = (input: SnapshotDocuments): string[] =>
+      buildBuilderSnapshot(input, "fixtures").snapshot.presets[M4A1]!.map((p) => p.id);
+
+    it("leaves out a listed one and keeps the weapon's others", async () => {
+      const ids = presetIds(await withPreset(EXEMPT!, true));
+      expect(ids).not.toContain(EXEMPT);
+      expect(ids).toEqual(expect.arrayContaining([M4A1_CARBINE, M4A1_SOPMOD]));
+    });
+
+    it("still fails on one that is not listed", async () => {
+      const input = await withPreset(OTHER, true);
+      expect(driftOf(() => buildBuilderSnapshot(input, "fixtures"))).toEqual([
+        expect.stringMatching(new RegExp(`^presets/${OTHER}: no-fit: `)),
+      ]);
+    });
+
+    it("keeps a listed one once upstream's data lets it fit", async () => {
+      expect(presetIds(await withPreset(EXEMPT!, false))).toContain(EXEMPT);
+    });
+
+    it("still fails on a listed one that breaks any other way", async () => {
+      const input = await withPreset(EXEMPT!, false);
+      delete (input.items.items as unknown as Mutable)[EXEMPT!]!.containsItems;
+      expect(driftOf(() => buildBuilderSnapshot(input, "fixtures"))).toEqual([
+        expect.stringMatching(new RegExp(`^presets/${EXEMPT}: schema: containsItems`)),
+      ]);
+    });
   });
 
   it("fails on a weapon preset whose names are still translation keys", async () => {
