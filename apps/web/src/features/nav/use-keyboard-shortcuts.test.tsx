@@ -79,13 +79,13 @@ describe("useKeyboardShortcuts — overlay", () => {
 });
 
 describe("useKeyboardShortcuts — g chords", () => {
-  it("sends g b to /builder", async () => {
+  it("sends g b to your builds", async () => {
     const user = userEvent.setup();
     render(<Harness />);
 
     await user.keyboard("gb");
 
-    expect(navigate).toHaveBeenCalledWith({ to: "/builder" });
+    expect(navigate).toHaveBeenCalledWith({ to: "/builds" });
   });
 
   it.each(["c", "d"])("no longer routes g %s anywhere (those pages are parked)", async (letter) => {
@@ -141,33 +141,27 @@ describe("useKeyboardShortcuts — / focus", () => {
     expect(screen.getByLabelText("Weapon")).toHaveFocus();
   });
 
-  it("puts the caret in the Builder's weapon combobox, which comes before any <select>", async () => {
+  it("prefers the page's search box to a picker before it", async () => {
     const user = userEvent.setup();
-    function Workbench() {
+    function Bench() {
       useKeyboardShortcuts();
       return (
         <>
-          <input
-            type="text"
-            role="combobox"
-            aria-label="Weapon"
-            aria-expanded={false}
-            aria-controls="weapons"
-          />
           <label>
             Preset
             <select>
               <option>Default</option>
             </select>
           </label>
+          <input type="search" aria-label="Search 5 parts" />
         </>
       );
     }
-    render(<Workbench />);
+    render(<Bench />);
 
     await user.keyboard("/");
 
-    expect(screen.getByRole("combobox", { name: "Weapon" })).toHaveFocus();
+    expect(screen.getByRole("searchbox")).toHaveFocus();
   });
 
   it("does nothing on a page with no picker to focus", async () => {

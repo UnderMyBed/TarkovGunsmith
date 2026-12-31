@@ -43,14 +43,60 @@ export const defaultAmmoSchema = z.object({
 });
 export type SnapshotDefaultAmmo = z.infer<typeof defaultAmmoSchema>;
 
+/** The kinds of gun the picker sorts by. `launcher` covers grenade and rocket launchers. */
+export const WEAPON_CLASSES = [
+  "assault-rifle",
+  "carbine",
+  "smg",
+  "marksman-rifle",
+  "sniper-rifle",
+  "shotgun",
+  "machine-gun",
+  "pistol",
+  "launcher",
+  "other",
+] as const;
+export type WeaponClass = (typeof WEAPON_CLASSES)[number];
+
+/** Upstream category id → class. An item lists its own category first, then that one's parents. */
+const CLASS_BY_CATEGORY: Readonly<Record<string, WeaponClass>> = {
+  "5447b5f14bdc2d61278b4567": "assault-rifle",
+  "5447b5fc4bdc2d87278b4567": "carbine",
+  "5447b5e04bdc2d62278b4567": "smg",
+  "5447b6194bdc2d67278b4567": "marksman-rifle",
+  "5447b6254bdc2dc3278b4568": "sniper-rifle",
+  "5447b6094bdc2dc3278b4567": "shotgun",
+  "6ae8645fe91febd4b008632a": "shotgun", // a revolver shotgun
+  "5447bed64bdc2d97278b4568": "machine-gun",
+  "5447b5cf4bdc2d65278b4567": "pistol",
+  "6ae8645f4c3cc7e32e086329": "pistol", // a revolver
+  "5447bedf4bdc2d87278b4568": "launcher",
+  "6ae86460737688abd408632b": "launcher", // a revolver launcher
+  "67446d4f04141c10630604e7": "launcher", // a rocket launcher
+};
+
+/**
+ * What kind of gun an item is, from its `categories`. A category upstream adds later is `other`,
+ * which the picker lists among all guns: a new kind of gun is no reason to stop a release.
+ */
+export function weaponClassOf(categories: unknown): WeaponClass {
+  if (!Array.isArray(categories)) return "other";
+  for (const id of categories as unknown[]) {
+    const known = CLASS_BY_CATEGORY[String(id)];
+    if (known !== undefined) return known;
+  }
+  return "other";
+}
+
 /**
  * A buildable weapon as the snapshot stores it: every field but its offers, with its default
- * ammo resolved. `defaultAmmo` is `null` when upstream publishes no ballistic record for it
+ * ammo resolved and its class read from its categories. `defaultAmmo` is `null` when upstream publishes no ballistic record for it
  * (the RShG-2's rocket, whose `properties` are null).
  */
 export const snapshotWeaponSchema = weaponRecordSchema.extend({
   properties: weaponPropertiesSchema,
   defaultAmmo: defaultAmmoSchema.nullable(),
+  class: z.enum(WEAPON_CLASSES),
 });
 
 const weaponListItemSchema = snapshotWeaponSchema.extend({

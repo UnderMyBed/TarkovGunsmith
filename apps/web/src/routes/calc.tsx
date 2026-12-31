@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { redirectToBuilder } from "./-redirect-to-builder.js";
+import { redirectToBuilds } from "./-redirect-to-builds.js";
 
-// Parked: the page lives in src/features/ and is not routed. See -redirect-to-builder.ts.
+// Parked: the page lives in src/features/ and is not routed. See -redirect-to-builds.ts.
 export const Route = createFileRoute("/calc")({
-  beforeLoad: redirectToBuilder,
+  beforeLoad: redirectToBuilds,
 });

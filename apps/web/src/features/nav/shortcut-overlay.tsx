@@ -7,8 +7,8 @@ interface Shortcut {
 
 const SHORTCUTS: readonly Shortcut[] = [
   { key: "?", action: "Toggle this overlay" },
-  { key: "g b", action: "Go to /builder" },
-  { key: "/", action: "Focus the first picker on this page" },
+  { key: "g b", action: "Go to your builds" },
+  { key: "/", action: "Search on this page" },
   { key: "Esc", action: "Close this overlay" },
 ];
 

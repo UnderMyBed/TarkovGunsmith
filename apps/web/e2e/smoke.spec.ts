@@ -2,8 +2,7 @@ import type { APIRequestContext, Page, ConsoleMessage } from "@playwright/test";
 import { test, expect } from "./upstream.js";
 import { fixtureBuildableWeaponCount } from "./upstream-fixtures.js";
 import { ROUTES } from "./routes.js";
-import { openProgression, pickFirstWeapon } from "./builder-helpers.js";
-import fixtureProgression from "./fixtures/tarkovtracker-progression.json" with { type: "json" };
+import { startBuild } from "./builder-helpers.js";
 
 /**
  * Game data comes from the captured upstream documents, not live `json.tarkov.dev` — see
@@ -18,8 +17,18 @@ import fixtureProgression from "./fixtures/tarkovtracker-progression.json" with 
  */
 const WEAPON_OPTION_COUNT = fixtureBuildableWeaponCount() + 1;
 
-/** Parked features: no route, no nav entry; the old URL lands on the Builder (#210). */
-const PARKED_PATHS = ["/calc", "/sim", "/adc", "/aec", "/matrix", "/data", "/charts", "/smoke"];
+/** Parked features: no route, no nav entry; the old URL lands on your builds (#210). */
+const PARKED_PATHS = [
+  "/builder",
+  "/calc",
+  "/sim",
+  "/adc",
+  "/aec",
+  "/matrix",
+  "/data",
+  "/charts",
+  "/smoke",
+];
 
 /**
  * Attach a console-error listener that fails the test on any `error`-level
@@ -52,13 +61,13 @@ test.describe("smoke — per-route load", () => {
   }
 });
 
-test.describe("smoke — parked feature URLs redirect to the Builder", () => {
+test.describe("smoke — URLs that moved or are parked redirect to your builds", () => {
   for (const path of PARKED_PATHS) {
-    test(`${path} redirects to /builder`, async ({ page }) => {
+    test(`${path} redirects to /builds`, async ({ page }) => {
       const { errors } = captureConsoleErrors(page);
       await page.goto(path, { waitUntil: "networkidle" });
-      await expect(page).toHaveURL(/\/builder$/);
-      await expect(page.getByText("No gun picked", { exact: false }).first()).toBeVisible({
+      await expect(page).toHaveURL(/\/builds$/);
+      await expect(page.getByRole("heading", { level: 2, name: "Start a new one" })).toBeVisible({
         timeout: 10_000,
       });
       expect(errors, `Console errors after ${path} redirect:\n${errors.join("\n")}`).toEqual([]);
@@ -134,30 +143,17 @@ test.describe("smoke — design system", () => {
 });
 
 test.describe("smoke — builder interaction", () => {
-  /**
-   * Regression guard for the reported Builder runtime error: selecting a
-   * weapon should not throw, crash the tree, or surface a console error.
-   * Picks the first weapon the picker lists and waits for the board
-   * (which only renders once tree.data is loaded).
-   */
-  test("selecting a weapon shows its parts without errors", async ({ page }) => {
+  /** Regression guard: starting a build must not throw, crash the tree, or log an error. */
+  test("picking a gun shows its parts without errors", async ({ page }) => {
     const { errors } = captureConsoleErrors(page);
-    await page.goto("/builder", { waitUntil: "networkidle" });
-
-    await pickFirstWeapon(page);
-
-    await expect(page.locator("[data-card-path]").first()).toBeVisible({
-      timeout: 20_000,
-    });
+    await startBuild(page);
+    await expect(page.locator("[data-card-path]").first()).toBeVisible();
 
     // Fail loudly on GraphQL / network errors rendered as card text. The recent
     // WeaponTree parse-error bug surfaced here, not in the console.
     await expect(page.getByText(/didn.?t load|failed to load|graphql error/i)).toHaveCount(0);
 
-    expect(
-      errors,
-      `Console errors on /builder after selecting a weapon:\n${errors.join("\n")}`,
-    ).toEqual([]);
+    expect(errors, `Console errors after picking a gun:\n${errors.join("\n")}`).toEqual([]);
   });
 });
 
@@ -434,61 +430,29 @@ test.describe("smoke — OG cards", () => {
   });
 });
 
-test.describe("smoke — TarkovTracker import", () => {
-  test("pasting a fake token populates the sync banner with mapped quests", async ({ page }) => {
-    const { errors } = captureConsoleErrors(page);
-
-    // Mock the upstream BEFORE any page interaction.
-    await page.route("https://tarkovtracker.io/api/v2/progress", (route) =>
-      route.fulfill({
-        status: 200,
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(fixtureProgression),
-      }),
-    );
-
-    await page.goto("/builder", { waitUntil: "networkidle" });
-
-    // Open the progression panel and switch to Advanced mode.
-    await openProgression(page);
-    await page.getByRole("button", { name: /^Advanced$/ }).click();
-
-    // Open the Connect popover.
-    await page.getByRole("button", { name: /Connect TarkovTracker/i }).click();
-
-    // Paste a fake token and submit.
-    await page.getByPlaceholder("Paste token").fill("fake-token");
-    await page.getByRole("button", { name: "Connect" }).last().click();
-
-    // The progression completes "I Need More Power", one of the captures' 13 quests,
-    // plus two the snapshot does not hold.
-    const banner = page.getByText("TarkovTracker · 1/13 quests · PMC lv 25");
-    await expect(banner).toBeVisible({ timeout: 10_000 });
-
-    expect(errors, `Console errors on TarkovTracker connect:\n${errors.join("\n")}`).toEqual([]);
-  });
-});
-
-test.describe("smoke — Builder-only nav", () => {
-  test("the header offers Builder and Compare only, and Compare navigates", async ({ page }) => {
+test.describe("smoke — header", () => {
+  test("offers your builds and your profile, and marks the page you are on", async ({ page }) => {
     const { errors } = captureConsoleErrors(page);
     await page.goto("/", { waitUntil: "networkidle" });
-
-    const nav = page.getByRole("navigation");
-    await expect(nav.getByRole("link")).toHaveText(["Builder", "Compare"]);
-    await expect(nav.getByRole("button")).toHaveCount(0);
-
-    await nav.getByRole("link", { name: "Compare" }).click();
-    await expect(page).toHaveURL(/\/builder\/compare$/);
-    await expect(nav.getByRole("link", { name: "Builder" })).not.toHaveAttribute("aria-current");
-
+    const nav = page.getByRole("navigation", { name: "Pages" });
+    await expect(nav.getByRole("link")).toHaveText(["Builds"]);
+    await expect(nav.getByRole("link")).not.toHaveAttribute("aria-current");
+    await nav.getByRole("link", { name: "Builds" }).click();
+    await expect(page).toHaveURL(/\/builds$/);
+    await expect(nav.getByRole("link")).toHaveAttribute("aria-current", "page");
+    await page
+      .getByRole("banner")
+      .getByRole("link", { name: /^Level 40/ })
+      .click();
+    await expect(page).toHaveURL(/\/profile$/);
     expect(errors, `Console errors on nav:\n${errors.join("\n")}`).toEqual([]);
   });
 
-  test("the landing page offers no simulator link", async ({ page }) => {
+  test("the landing page opens your builds, and offers no simulator link", async ({ page }) => {
     await page.goto("/", { waitUntil: "networkidle" });
-    await expect(page.getByRole("link", { name: "Open the Builder" })).toBeVisible();
     await expect(page.locator('a[href="/sim"]')).toHaveCount(0);
+    await page.getByRole("link", { name: "Open the Builder" }).click();
+    await expect(page).toHaveURL(/\/builds$/);
   });
 });
 
@@ -507,7 +471,7 @@ test.describe("smoke — keyboard shortcut overlay", () => {
     await expect(page.getByRole("heading", { name: "Keyboard shortcuts" })).toBeVisible({
       timeout: 3_000,
     });
-    await expect(page.getByText("Go to /builder")).toBeVisible();
+    await expect(page.getByText("Go to your builds")).toBeVisible();
 
     // Escape closes it.
     await page.keyboard.press("Escape");

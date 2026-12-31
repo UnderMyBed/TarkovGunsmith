@@ -151,6 +151,9 @@ export function toTray(swap: SwapPlanned, path: string): readonly AsidePart[] {
   return straight ? [] : swap.cameOff;
 }
 
+/** How many set-aside parts the tray holds. One more pushes out the one that came off first. */
+export const TRAY_SIZE = 40;
+
 function change(
   state: Workbench,
   attachments: Readonly<Record<string, string>>,
@@ -163,7 +166,7 @@ function change(
   const next = settle(state, attachments, ctx);
   const stays = (path: string) =>
     next.attachments[path] !== undefined && next.attachments[path] === state.attachments[path];
-  return { ...next, locked: state.locked.filter(stays), aside };
+  return { ...next, locked: state.locked.filter(stays), aside: aside.slice(0, TRAY_SIZE) };
 }
 
 function sameParts(

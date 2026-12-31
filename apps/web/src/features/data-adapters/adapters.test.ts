@@ -98,6 +98,7 @@ const sampleWeaponListItem: WeaponListItem = {
   },
   defaultAmmo: { id: "54527a984bdc2d4e668b4567", shortName: "M855", initialSpeed: 922 },
   buyFor: [],
+  class: "assault-rifle",
 };
 
 // AR-15 Vendetta Precision VP-09 Interceptor 5.56x45 muzzle brake, as the live

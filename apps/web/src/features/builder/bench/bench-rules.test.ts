@@ -121,6 +121,33 @@ describe("benchWarnings", () => {
     const magazine = all.find((w) => w.text.includes("PMAG D60"));
     expect(magazine?.action).toMatchObject({ type: "select", buyable: true });
   });
+  it("says what the author couldn't buy, and nothing of the reader", () => {
+    const text = (id: string, others: string[], questNames = questName) =>
+      benchWarnings({
+        weapon: captured.bench.weapon,
+        tree: captured.bench.tree,
+        resolved: resolveBuild(captured.bench.tree, M4A1_24, captured.bench.parts),
+        orphaned: [],
+        bench: {
+          price: { status: "priced", totalRUB: 1, presetId: null },
+          leftOut: [id, ...others],
+        },
+        gate: null,
+        who: "author",
+        availabilityOf: () => ({ available: false, reason: "flea-locked" }),
+        nameOf: captured.nameOf,
+        partName: () => undefined,
+        questName: questNames,
+      })[0]?.text;
+    const [grip, magazine] = Object.values(M4A1_24) as [string, string];
+    expect(text(grip, [])).toBe("GRAL-S is only on the flea market.");
+    expect(text(grip, [magazine])).toBe("The author couldn't buy GRAL-S and PMAG D60.");
+    const none = { price: { status: "unobtainable", missing: ["w"] }, leftOut: [] } as const;
+    expect(priceStat(none, READY, 1, String, "author").note).toBe(
+      "The author couldn't buy this gun",
+    );
+    expect(priceStat(none, READY, 1, String).note).toBe("You can't buy this gun yet");
+  });
   it("says a gun with no barrel won't work", () => {
     expect(warn(without(BARREL))[0]).toEqual({
       text: "This gun has no barrel. It won't work until you add one.",
@@ -192,7 +219,7 @@ describe("where to buy", () => {
         },
         {
           "line": "Only from Ref",
-          "sentence": "Only Ref sells X, and your profile doesn't track that trader.",
+          "sentence": "Only Ref sells X, and we don't track that trader yet.",
         },
         {
           "line": "Needs level 30 for the flea",

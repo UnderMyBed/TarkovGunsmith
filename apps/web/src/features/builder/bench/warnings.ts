@@ -13,7 +13,7 @@ import {
 import type { QuestName } from "../quest-names.js";
 import type { BenchPrice } from "./bench-price.js";
 import { listNames, slotKind, slotNoun } from "./areas.js";
-import { cannotBuy } from "./where-to-buy.js";
+import { cannot, cannotBuy, type Buyer } from "./where-to-buy.js";
 
 /** Something wrong with the build, and what to press about it. */
 export interface BenchWarning {
@@ -68,6 +68,7 @@ export function benchWarnings({
   nameOf,
   partName,
   questName,
+  who = "you",
 }: {
   weapon: WeaponListItem;
   tree: WeaponTree;
@@ -76,15 +77,19 @@ export function benchWarnings({
   orphaned: readonly string[];
   /** `null` until prices are in: only then is it known what can be bought. */
   bench: BenchPrice | null;
+  /** The reader's own profile, which the texts then quote; `null` for anyone else's, or none. */
   gate: PriceGate;
   availabilityOf: (itemId: string) => ItemAvailability;
   nameOf: (itemId: string) => string;
   /** The same, but `undefined` for an id the game data does not hold. */
   partName: (itemId: string) => string | undefined;
   questName: QuestName;
+  /** Whose profile {@link bench} was priced under. */
+  who?: Buyer;
 }): BenchWarning[] {
   const { attachments, missingRequired, conflicts, placed } = resolved;
   const out: BenchWarning[] = [];
+  const cantBuy = (what: string) => `${cannot(who)} buy ${what}${who === "you" ? " yet" : ""}.`;
 
   const barrel = missingBarrel(tree, attachments);
   const missing = [
@@ -115,22 +120,27 @@ export function benchWarnings({
     const a = availabilityOf(weapon.id);
     out.push({
       text: a.available
-        ? `You can't buy the ${weapon.shortName} yet.`
+        ? cantBuy(`the ${weapon.shortName}`)
         : cannotBuy(`The ${weapon.shortName}`, a, gate, questName),
       action: null,
     });
   }
-  const cannot = placed.filter((p) => bench?.leftOut.includes(p.itemId));
-  const first = cannot[0];
+  const locked = placed.filter((p) => bench?.leftOut.includes(p.itemId));
+  const first = locked[0];
   if (first !== undefined) {
     const a = availabilityOf(first.itemId);
-    const others = [...new Set(cannot.map((p) => p.itemId))].slice(1);
+    const others = [...new Set(locked.map((p) => p.itemId))].slice(1);
     const name = nameOf(first.itemId);
     out.push({
       text:
         others.length === 0 && !a.available
           ? cannotBuy(name, a, gate, questName)
-          : `You can't buy ${listNames([name, ...(others.length === 1 ? [nameOf(others[0]!)] : [`${others.length} other parts`])])} yet.`,
+          : cantBuy(
+              listNames([
+                name,
+                ...(others.length === 1 ? [nameOf(others[0]!)] : [`${others.length} other parts`]),
+              ]),
+            ),
       action: {
         label: "See what you can fit instead",
         type: "select",

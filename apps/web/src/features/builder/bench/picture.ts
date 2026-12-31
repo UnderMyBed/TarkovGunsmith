@@ -52,12 +52,18 @@ export function closestPicture(
 }
 
 /** The line under the picture that says what it shows. */
-export function pictureCaption(picture: BuildPicture, parts: number): string {
+export function pictureCaption(
+  picture: BuildPicture,
+  parts: number,
+  whose: "your" | "its" = "your",
+): string {
   if (picture.name === null) {
-    return picture.exact ? "Picture: the bare gun." : "Picture: the bare gun, without your parts.";
+    return picture.exact
+      ? "Picture: the bare gun."
+      : `Picture: the bare gun, without ${whose} parts.`;
   }
   if (picture.exact) return `Picture: ${picture.name} preset.`;
-  return `Picture: ${picture.name} preset, the closest match. It shows ${picture.shown} of your ${parts} ${parts === 1 ? "part" : "parts"}.`;
+  return `Picture: ${picture.name} preset, the closest match. It shows ${picture.shown} of ${whose} ${parts} ${parts === 1 ? "part" : "parts"}.`;
 }
 
 /** Where an area sits on a picture, in percent of its width and height. */

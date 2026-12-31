@@ -13,7 +13,7 @@ describe("/ (landing page)", () => {
     expect(screen.getByText("Know the numbers.")).toBeInTheDocument();
 
     const openBuilder = screen.getByRole("link", { name: "Open the Builder ▸" });
-    expect(openBuilder).toHaveAttribute("href", "/builder");
+    expect(openBuilder).toHaveAttribute("href", "/builds");
 
     expect(screen.queryByRole("link", { name: "Run a simulation" })).toBeNull();
     expect(document.querySelector('a[href="/sim"]')).toBeNull();
@@ -25,15 +25,11 @@ describe("/ (landing page)", () => {
     const compareLink = screen.getByRole("link", { name: /or compare two builds/ });
     expect(compareLink).toHaveAttribute("href", "/builder/compare");
 
-    // TanStack Router encodes `search: { view: "optimize" }` into the resolved href's query
-    // string.
     const tryOptimizer = screen.getByRole("link", { name: "Try Optimizer" });
-    expect(tryOptimizer.getAttribute("href")).toContain("/builder");
-    expect(tryOptimizer.getAttribute("href")).toContain("view=optimize");
+    expect(tryOptimizer).toHaveAttribute("href", "/builds");
 
-    // "Learn more" points at plain /builder with no search params.
     const learnMore = screen.getByRole("link", { name: "Learn more" });
-    expect(learnMore).toHaveAttribute("href", "/builder");
+    expect(learnMore).toHaveAttribute("href", "/builds");
   });
 
   it("renders all four 'what it does' feature cards", async () => {

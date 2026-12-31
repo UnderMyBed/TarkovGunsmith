@@ -1,4 +1,3 @@
-import type { Progression } from "@tarkov/data";
 import type { OptimizationResult } from "@tarkov/optimizer";
 
 /**
@@ -24,10 +23,9 @@ export interface AutoBuildRunAttrs {
  */
 export interface TrackEvents {
   weapon_selected: { readonly weaponId: string };
-  mode_changed: { readonly mode: Progression["mode"] };
   optimizer_run: AutoBuildRunAttrs;
   build_shared: undefined;
-  build_loaded: { readonly source: "link" | "draft" };
+  build_loaded: { readonly source: "link" | "saved" };
   compare_opened: undefined;
 }
 

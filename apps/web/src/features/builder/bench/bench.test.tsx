@@ -10,9 +10,9 @@ import { capturedBuilderData } from "../../../test/captured-data.js";
 import { LL2_PROFILE, M4A1, M4A1_24 } from "../../../test/m4a1-24.js";
 import { stubMatchMedia } from "../../../test/match-media.js";
 import { renderRoute } from "../../../test/render-route.js";
-import { DRAFT_KEY } from "../build-draft.js";
+import { saveTestBuild, setTestProfile } from "../../../test/saved-build.js";
 
-/* The build page on the 24-part M4A1 it is designed against, through the real `/builder` route:
+/* The build page on the 24-part M4A1 it is designed against, through the real `/builds/:id` route:
  * the player is level 26 with every trader at LL2. */
 
 let builderData: BuilderDataSource;
@@ -22,8 +22,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  localStorage.setItem("tg:builder-mode", "progression");
-  localStorage.setItem("tg:player-profile", JSON.stringify(LL2_PROFILE));
+  setTestProfile(LL2_PROFILE);
 });
 afterEach(() => {
   cleanup();
@@ -31,16 +30,8 @@ afterEach(() => {
 });
 
 async function open(attachments: Readonly<Record<string, string>> = M4A1_24) {
-  const createdAt = "2026-12-30T00:00:00.000Z";
-  localStorage.setItem(
-    DRAFT_KEY,
-    JSON.stringify({
-      draft: 1,
-      writtenAt: 1,
-      build: { version: 6, weaponId: M4A1, attachments, orphaned: [], createdAt, name: "Night M4" },
-    }),
-  );
-  await renderRoute("/builder", { builderData });
+  const path = saveTestBuild({ weaponId: M4A1, attachments, name: "Night M4" });
+  await renderRoute(path, { builderData });
   await waitFor(() => expect(fittedParts()).toHaveLength(Object.keys(attachments).length));
   return userEvent.setup();
 }
@@ -238,7 +229,7 @@ describe("problems", () => {
   });
 
   it("knows a part nobody sells the player can come with the gun", async () => {
-    localStorage.setItem("tg:player-profile", JSON.stringify({ ...LL2_PROFILE, flea: false }));
+    setTestProfile({ ...LL2_PROFILE, flea: false });
     const barrel = "mod_reciever/mod_barrel";
     const { presets } = await capturedBench(M4A1);
     const user = await open(presets[0]!.attachments);

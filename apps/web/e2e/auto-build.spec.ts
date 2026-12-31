@@ -8,7 +8,7 @@ import {
   expectFitted,
   openAutoBuild,
   openM4A1With24Parts,
-  pickFirstWeapon,
+  startBuild,
   problems,
   shareBuild,
   stat,
@@ -72,8 +72,7 @@ test.describe("Auto build", () => {
   });
 
   test("every pick is a complete build with nothing that clashes", async ({ page }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await pickFirstWeapon(page);
+    await startBuild(page);
     await openAutoBuild(page);
     await autoPanel(page).getByText("Other goals").click();
     for (const name of ["Highest ergonomics", "Lowest recoil", "Lightest", "Most accurate"]) {
@@ -88,8 +87,7 @@ test.describe("Auto build", () => {
   test("a budget nothing fits says so, and turning it off brings the builds back", async ({
     page,
   }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await pickFirstWeapon(page);
+    await startBuild(page);
     await openAutoBuild(page);
     await autoPanel(page).getByRole("checkbox", { name: "Budget limit" }).check();
     await autoPanel(page)
@@ -103,8 +101,7 @@ test.describe("Auto build", () => {
   });
 
   test("works in the background: the page answers, and leaving stops it", async ({ page }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await pickFirstWeapon(page);
+    await startBuild(page);
     // On the captured data every search takes milliseconds, so the worker's script is held.
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
@@ -149,16 +146,5 @@ test.describe("Auto build", () => {
     const parts = page.locator('[data-slot-path="mod_stock"] [data-fitted-part]');
     const [yours, picked] = await parts.allTextContents();
     expect(picked).not.toBe(yours);
-  });
-
-  test("the home page's link opens the first gun on it", async ({ page }) => {
-    await page.goto("/");
-    await page.getByRole("link", { name: "Try Optimizer" }).click();
-    await pickFirstWeapon(page);
-    await expect(page.getByRole("tab", { name: "Auto build" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    await expect(autoPick(page, "Highest ergonomics")).toBeVisible();
   });
 });

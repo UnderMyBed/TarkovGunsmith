@@ -19,8 +19,8 @@ describe("ShortcutOverlay", () => {
     const dialog = screen.getByRole("dialog", { name: "Keyboard shortcuts" });
     for (const [key, action] of [
       ["?", "Toggle this overlay"],
-      ["g b", "Go to /builder"],
-      ["/", "Focus the first picker on this page"],
+      ["g b", "Go to your builds"],
+      ["/", "Search on this page"],
       ["Esc", "Close this overlay"],
     ] as const) {
       expect(within(dialog).getByText(key)).toBeInTheDocument();

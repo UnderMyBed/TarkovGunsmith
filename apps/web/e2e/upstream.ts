@@ -46,27 +46,16 @@ const STUB_IMAGE = Buffer.from(
   "base64",
 );
 
-/** The key `useProgression` persists the profile to — `packages/tarkov-data/src/hooks/useProgression.ts`. */
+/** Where `usePlayerProfile` keeps the profile: `packages/tarkov-data/src/hooks/usePlayerProfile.ts`. */
 const PROFILE_STORAGE_KEY = "tg:player-profile";
 
 /**
- * The profile the suite runs as by default.
+ * The profile the suite runs as by default: far enough in the game that the M4A1 and the parts
+ * the captures were built around can be bought. What it can't reach is still locked, so the specs
+ * run against live gates and not without any.
  *
- * A stored profile puts `/builder` in progression mode (`resolveMode` in `useProgression.ts`),
- * where the weapon picker lists only weapons available on the player's profile, and on
- * `DEFAULT_PROFILE` — level 1, every trader LL1, no flea —
- * only the PM is reachable (through its default preset, Prapor LL1); the M4A1's cheapest
- * gate is a Peacekeeper LL2 preset barter. A fresh profile would therefore leave the Builder
- * specs on the wrong weapon.
- *
- * A progressed profile also puts the specs on the weapon the captures were built around: the
- * M4A1, whose captured parts reach four slot levels deep (a barrel's muzzle device's own muzzle
- * slot), which is what the slot-tree and optimizer specs need to be exercising. Availability gating is still live — it is simply being driven from a
- * state that makes the fixture's own content reachable.
- *
- * `test.use({ playerProfile: "fresh" })` opts a spec out: nothing is stored, so the Builder
- * opens in theorycraft, as a first visit does. `builder-mode.spec.ts` and
- * `builder-profile.spec.ts` do, because their subject IS that starting state.
+ * `test.use({ playerProfile: "fresh" })` opts a spec out: nothing is stored, so everything counts
+ * as unlocked, as on a first visit.
  */
 export const PROGRESSED_PROFILE: PlayerProfile = {
   mode: "basic",

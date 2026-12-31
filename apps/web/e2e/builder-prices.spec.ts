@@ -1,7 +1,7 @@
-import type { Page, Route } from "@playwright/test";
+import type { Route } from "@playwright/test";
 import { test, expect } from "./upstream.js";
 import { upstreamFixtureBody } from "./upstream-fixtures.js";
-import { card, pickWeapon, stat, weaponPicker } from "./builder-helpers.js";
+import { pickGun, startBuild, stat } from "./builder-helpers.js";
 
 /**
  * Live prices (#212): a Web Worker fetches upstream's `items` document and posts back only the
@@ -12,18 +12,12 @@ import { card, pickWeapon, stat, weaponPicker } from "./builder-helpers.js";
 const ITEMS = "https://json.tarkov.dev/regular/items";
 const M4A1 = "5447a9cd4bdc2dbd208b4567";
 
-async function pickM4A1(page: Page): Promise<void> {
-  await expect(weaponPicker(page)).toBeEnabled({ timeout: 15_000 });
-  await pickWeapon(page);
-  await expect(card(page, "mod_reciever")).toBeVisible();
-}
-
 test.describe("Builder prices", () => {
   test("are fetched by the price worker, not the page", async ({ page }) => {
     const workers: string[] = [];
     page.on("worker", (worker) => workers.push(new URL(worker.url()).pathname));
     const items = page.waitForRequest(ITEMS);
-    await page.goto("/builder");
+    await page.goto("/builds");
     await items;
     expect(workers).toEqual([expect.stringMatching(/^\/assets\/prices\.worker-[\w-]+\.js$/)]);
   });
@@ -42,8 +36,8 @@ test.describe("Builder prices", () => {
       });
     });
 
-    await page.goto("/builder");
-    await pickM4A1(page);
+    await page.goto("/builds");
+    await pickGun(page);
     // The worker asks once the snapshot is in; its answer is held until released below.
     await expect.poll(() => asked).toBe(true);
 
@@ -60,8 +54,7 @@ test.describe("Builder prices", () => {
   });
 
   test("price the whole build, weapon included, and say how old they are", async ({ page }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await pickM4A1(page);
+    await startBuild(page);
     await expect(page.getByText(/^Prices as of /)).toBeVisible({ timeout: 15_000 });
     // The seeded build is exactly the M4A1 Carbine preset, so it costs the preset's own flea
     // price and nothing more: its parts come with it.
@@ -74,8 +67,8 @@ test.describe("Builder prices", () => {
       asked += 1;
       return route.fulfill({ status: 503, body: "" });
     });
-    await page.goto("/builder");
-    await pickM4A1(page);
+    await page.goto("/builds");
+    await pickGun(page);
     await expect(page.getByText(/Failed to load/)).toHaveCount(0);
     await expect(
       page.getByText("Prices unavailable: json.tarkov.dev answered 503 Service Unavailable", {

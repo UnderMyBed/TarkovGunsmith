@@ -7,8 +7,8 @@ export interface UseCompareHandoffArgs {
   /** The current build (`toBuildPayload`), handed to Compare as its left side. */
   build: BuildV6;
   /**
-   * The Builder's gate: the profile in progression, `null` in theorycraft. Compare puts a
-   * profile on both sides, so it prices and gates them as the Builder did.
+   * What the build is checked against: the player's profile, or `null` with none set. Compare
+   * puts a profile on both sides, so it prices and gates them as the build page did.
    */
   gate: PriceGate;
 }
@@ -23,7 +23,7 @@ export interface UseCompareHandoffResult {
 
 /**
  * The `sessionStorage` keys of the handoff, read once and cleared by `CompareWorkspace`.
- * `profile` is absent for a theorycraft handoff.
+ * `profile` is absent when the player has set none.
  */
 export const HANDOFF_KEYS = {
   left: "compare:leftPrefill",
@@ -56,7 +56,7 @@ export function useCompareHandoff(args: UseCompareHandoffArgs): UseCompareHandof
     } else {
       sessionStorage.removeItem(HANDOFF_KEYS.right);
     }
-    // Removed in theorycraft, so a profile from an earlier handoff never consumed cannot leak in.
+    // Removed when there is none, so a profile from an earlier handoff never consumed cannot leak in.
     if (args.gate !== null) {
       sessionStorage.setItem(HANDOFF_KEYS.profile, JSON.stringify(args.gate));
     } else {

@@ -1,6 +1,13 @@
-import type { Page, Route } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { test, expect } from "./upstream.js";
-import { choosePreset, expectFitted, expectPreset, pickWeapon, stat } from "./builder-helpers.js";
+import {
+  choosePreset,
+  expectPreset,
+  openShared,
+  sharedNames,
+  startBuild,
+  stat,
+} from "./builder-helpers.js";
 
 /**
  * The build page's stats, each in its unit, for two captured M4A1 presets (#220). The expected
@@ -21,8 +28,7 @@ test.describe("Builder stats", () => {
   test("the default preset reports MOA, velocity, ranges, fire rate and its magazine", async ({
     page,
   }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await pickWeapon(page);
+    await startBuild(page);
     await expectPreset(page, /^M4A1 Carbine/);
 
     await page.getByText("More stats", { exact: true }).click();
@@ -41,8 +47,7 @@ test.describe("Builder stats", () => {
   test("a preset with a short barrel and a muzzle device moves MOA and velocity", async ({
     page,
   }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await pickWeapon(page);
+    await startBuild(page);
     await expectPreset(page, /^M4A1 Carbine/);
     await choosePreset(page, /^M4A1 SOPMOD II/);
 
@@ -61,31 +66,24 @@ test.describe("Builder stats", () => {
     // block −1, QDC kit −0.5, QDSS NT-4 −12, STANAG −1.5, carbine buffer tube −2, carry
     // handle −1. The plain sum is −1; the game floors it at 0.
     const id = "ergz2273";
-    await page.route(`**/api/builds/${id}`, (route: Route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          version: 6,
-          weaponId: "5447a9cd4bdc2dbd208b4567",
-          attachments: {
-            mod_magazine: "55d4887d4bdc2d962f8b4570",
-            mod_reciever: "55d355e64bdc2d962f8b4569",
-            "mod_reciever/mod_scope": "57ac965c24597706be5f975c",
-            "mod_reciever/mod_sight_rear": "5ae30bad5acfc400185c2dc4",
-            "mod_reciever/mod_barrel": "68a63ac58e1fe612970728f2",
-            "mod_reciever/mod_barrel/mod_gas_block": "5ae30e795acfc408fb139a0b",
-            "mod_reciever/mod_barrel/mod_muzzle": "56ea8180d2720bf2698b456a",
-            "mod_reciever/mod_barrel/mod_muzzle/mod_muzzle": "57da93632459771cb65bf83f",
-            mod_stock: "5649be884bdc2d79388b4577",
-          },
-          orphaned: [],
-          createdAt: "2026-10-17T00:00:00.000Z",
-        }),
-      }),
-    );
-    await page.goto(`/builder/${id}`, { waitUntil: "networkidle" });
-    await expectFitted(page, 9);
+    await openShared(page, id, {
+      version: 6,
+      weaponId: "5447a9cd4bdc2dbd208b4567",
+      attachments: {
+        mod_magazine: "55d4887d4bdc2d962f8b4570",
+        mod_reciever: "55d355e64bdc2d962f8b4569",
+        "mod_reciever/mod_scope": "57ac965c24597706be5f975c",
+        "mod_reciever/mod_sight_rear": "5ae30bad5acfc400185c2dc4",
+        "mod_reciever/mod_barrel": "68a63ac58e1fe612970728f2",
+        "mod_reciever/mod_barrel/mod_gas_block": "5ae30e795acfc408fb139a0b",
+        "mod_reciever/mod_barrel/mod_muzzle": "56ea8180d2720bf2698b456a",
+        "mod_reciever/mod_barrel/mod_muzzle/mod_muzzle": "57da93632459771cb65bf83f",
+        mod_stock: "5649be884bdc2d79388b4577",
+      },
+      orphaned: [],
+      createdAt: "2026-10-17T00:00:00.000Z",
+    });
+    expect(await sharedNames(page)).toHaveLength(9);
 
     const note = "−1 before the game's floor at 0";
     const cell = stat(page, "Ergonomics");

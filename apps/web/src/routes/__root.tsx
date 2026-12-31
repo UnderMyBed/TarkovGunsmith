@@ -1,70 +1,21 @@
 import { createRootRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
-import type { ReactNode } from "react";
-import { SiteChromeProvider, useWorkbenchMounted } from "../site-chrome.js";
+import { usePlayerProfile } from "@tarkov/data";
+import { buttonVariants, cn, focusRing } from "@tarkov/ui";
+import { tradersText } from "../features/profile/profile-text.js";
 
 export const Route = createRootRoute({
   component: RootLayout,
 });
 
-const COMPARE_PREFIX = "/builder/compare";
-
 /**
- * Active state is computed from the pathname rather than the router's own `activeOptions`:
- * a shared build lives at `/builder/:id`, which is the Builder (so Builder stays lit there),
- * while `/builder/compare*` is Compare and must not also light Builder.
+ * The header, `<main>` and footer around every page. `<main>` has no frame of its own: each page
+ * sets its width and margins (`features/nav/page.ts`).
  */
-function NavLink({
-  to,
-  active,
-  children,
-}: {
-  readonly to: "/builder" | "/builder/compare";
-  readonly active: boolean;
-  readonly children: ReactNode;
-}) {
-  return (
-    <Link
-      to={to}
-      // Exact, so the router's own fuzzy active match never lights Builder on /builder/compare*.
-      activeOptions={{ exact: true }}
-      aria-current={active ? "page" : undefined}
-      className={
-        " text-11 border-b-[1.5px] pb-[2px] transition-colors " +
-        (active
-          ? "text-[var(--color-primary-text)] border-[var(--color-primary)]"
-          : "text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] border-transparent")
-      }
-    >
-      {children}
-    </Link>
-  );
-}
-
 function RootLayout() {
   return (
-    <SiteChromeProvider>
-      <SiteShell />
-    </SiteChromeProvider>
-  );
-}
-
-/**
- * The masthead, `<main>` and footer. A Builder workbench draws its own top bar, wordmark
- * included (`site-chrome.tsx`), so while one is mounted the masthead steps aside and `<main>`
- * runs full width for the workbench's bars.
- */
-function SiteShell() {
-  const workbench = useWorkbenchMounted();
-  const pathname = useRouterState({ select: (st) => st.location.pathname });
-  const compareActive = pathname === COMPARE_PREFIX || pathname.startsWith(COMPARE_PREFIX + "/");
-  const builderActive =
-    !compareActive && (pathname === "/builder" || pathname.startsWith("/builder/"));
-  return (
-    <div className="min-h-full bg-[var(--color-background)] text-[var(--color-foreground)]">
+    <div className="flex min-h-dvh flex-col bg-[var(--color-background)] text-[var(--color-foreground)]">
       {/* First focusable element on every page: a keyboard user can jump the masthead and
-       * its nav instead of tabbing through them on every route. A workbench page (the
-       * Builder) has no masthead: its workbench bar is the start of <main>, so there the link
-       * lands on the bar, whose weapon picker is the page's first control.
+       * its nav instead of tabbing through them on every route.
        *
        * Parked off-screen with a transform rather than `sr-only`, and revealed by undoing
        * that transform on focus. `sr-only`/`not-sr-only` both set `position`, as does the
@@ -83,41 +34,31 @@ function SiteShell() {
       >
         Skip to content
       </a>
-      {!workbench && (
-        <>
-          <div className="h-[2px] bg-[var(--color-foreground)]" aria-hidden />
-          <header className="border-b border-[var(--color-border)] bg-[var(--color-muted)]">
-            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-              <Link to="/" className="flex items-center gap-3">
-                <span aria-hidden className="text-[var(--color-primary-text)] text-lg leading-none">
-                  ▲
-                </span>
-                <span className="font-display text-lg leading-none">TarkovGunsmith</span>
-              </Link>
-              <nav className="flex flex-wrap items-center gap-x-6 gap-y-2">
-                <NavLink to="/builder" active={builderActive}>
-                  Builder
-                </NavLink>
-                <NavLink to="/builder/compare" active={compareActive}>
-                  Compare
-                </NavLink>
-              </nav>
-            </div>
-          </header>
-        </>
-      )}
+      <header className="border-b border-[var(--color-border)] bg-[var(--color-muted)]">
+        <div className="mx-auto flex min-h-[66px] w-full max-w-[1520px] items-center gap-x-4 px-4 sm:gap-x-9 sm:px-6 xl:px-8">
+          <Link
+            to="/"
+            className={cn(
+              "rounded-[var(--radius)] py-2 font-display text-sm leading-none sm:text-lg",
+              focusRing,
+            )}
+          >
+            TarkovGunsmith
+          </Link>
+          <nav aria-label="Pages" className="self-stretch">
+            <BuildsLink />
+          </nav>
+          <ProfileLink />
+        </div>
+      </header>
       {/* `tabIndex={-1}` so the skip link above actually MOVES focus here rather than only
        * scrolling: a fragment target that is not focusable leaves focus on the link, and
        * the next Tab resumes in the nav the user just skipped. */}
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className={workbench ? undefined : "mx-auto max-w-6xl px-6 py-10"}
-      >
+      <main id="main-content" tabIndex={-1}>
         <Outlet />
       </main>
-      <footer className="mt-24 border-t border-[var(--color-border)]">
-        <div className="mx-auto max-w-6xl px-6 py-6 flex flex-wrap items-center justify-between gap-3 text-11 text-[var(--color-faint)]">
+      <footer className="mt-12 border-t border-[var(--color-border)]">
+        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-3 px-4 py-6 text-11 text-[var(--color-faint)] sm:px-6 xl:px-8">
           <span>TarkovGunsmith · rebuild of Xerxes-17&rsquo;s original</span>
           <span>
             Edition 2026 ·{" "}
@@ -133,5 +74,51 @@ function SiteShell() {
         </div>
       </footer>
     </div>
+  );
+}
+
+/**
+ * Active state is computed from the pathname rather than the router's own `activeOptions`: a
+ * shared build and a comparison live under `/builder`, and are builds too.
+ */
+function BuildsLink() {
+  const active = useRouterState({
+    select: (st) => /^\/(builds|builder)(\/|$)/.test(st.location.pathname),
+  });
+  return (
+    <Link
+      to="/builds"
+      activeOptions={{ exact: true }}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex h-full items-center border-b-2 px-1 text-15 sm:px-3",
+        active
+          ? "border-[var(--color-primary)] font-semibold"
+          : "border-transparent text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]",
+        focusRing,
+      )}
+    >
+      Builds
+    </Link>
+  );
+}
+
+/** The player's level and traders, which is also the way to change them. */
+function ProfileLink() {
+  const { profile, hasProfile } = usePlayerProfile();
+  return (
+    <Link
+      to="/profile"
+      className={cn(buttonVariants({ variant: "secondary" }), "ml-auto h-11 px-3 sm:px-4")}
+    >
+      {hasProfile ? (
+        <span>
+          Level {profile.level}
+          <span className="max-sm:hidden">, {tradersText(profile)}</span>
+        </span>
+      ) : (
+        "Set your level"
+      )}
+    </Link>
   );
 }

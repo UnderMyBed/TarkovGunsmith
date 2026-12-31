@@ -19,45 +19,51 @@ export function BuildPicture({
   weapon,
   picture,
   parts,
-  areas,
-  current,
+  areas = [],
+  current = null,
   onArea,
+  whose = "your",
 }: {
   weapon: WeaponListItem;
   picture: Picture;
   /** Parts on the build. */
   parts: number;
-  areas: readonly AreaLabel[];
+  /** Left out on a build that is only looked at, which has no parts board to go to. */
+  areas?: readonly AreaLabel[];
   /** The area of the selected slot. */
-  current: Area | null;
-  onArea: (area: Area) => void;
+  current?: Area | null;
+  onArea?: (area: Area) => void;
+  /** Whose parts the caption speaks of: the player's, or a shared build's. */
+  whose?: "your" | "its";
 }) {
   const [failed, setFailed] = useState<string | null>(null);
   const points = PICTURE_POINTS[picture.itemId];
   const alt = picture.name === null ? weapon.name : `${weapon.shortName}, ${picture.name} preset`;
   return (
     <div className="px-4 pb-1.5 pt-3.5 text-[var(--color-bench-ink)] max-sm:px-2.5 max-sm:pb-2.5">
-      <div role="group" aria-label="Areas of the gun" className="flex gap-2 max-sm:hidden">
-        {areas.map(({ area, fitted }) => (
-          <button
-            key={area}
-            type="button"
-            aria-pressed={area === current}
-            onClick={() => onArea(area)}
-            className={cn(
-              "h-8 min-w-0 flex-1 truncate rounded-[var(--radius)] text-13 font-semibold",
-              area === current
-                ? "bg-[var(--color-bench-selected)]"
-                : "bg-[var(--color-bench-card)] hover:bg-[var(--color-bench-selected)]",
-              focusRing,
-            )}
-          >
-            {area} {fitted}
-          </button>
-        ))}
-      </div>
+      {areas.length > 0 && (
+        <div role="group" aria-label="Areas of the gun" className="flex gap-2 max-sm:hidden">
+          {areas.map(({ area, fitted }) => (
+            <button
+              key={area}
+              type="button"
+              aria-pressed={area === current}
+              onClick={() => onArea?.(area)}
+              className={cn(
+                "h-8 min-w-0 flex-1 truncate rounded-[var(--radius)] text-13 font-semibold",
+                area === current
+                  ? "bg-[var(--color-bench-selected)]"
+                  : "bg-[var(--color-bench-card)] hover:bg-[var(--color-bench-selected)]",
+                focusRing,
+              )}
+            >
+              {area} {fitted}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="relative px-[5%] pt-3.5">
-        {points !== undefined && failed !== picture.itemId && (
+        {areas.length > 0 && points !== undefined && failed !== picture.itemId && (
           <svg
             aria-hidden
             data-testid="picture-lines"
@@ -101,7 +107,7 @@ export function BuildPicture({
         </div>
       </div>
       <p className="mb-1.5 mt-0.5 text-13 text-[var(--color-bench-ink-2)]">
-        {pictureCaption(picture, parts)}
+        {pictureCaption(picture, parts, whose)}
       </p>
     </div>
   );

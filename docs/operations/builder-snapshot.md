@@ -21,7 +21,7 @@ copy's age. A share card is cached for 30 days, so it prices from the release-ti
 
 `dataAsOf` is the newest `updated` timestamp in the items document. Upstream refreshes some item
 every few minutes, so in practice it is when the snapshot was taken, not when the game last
-changed. The Builder's Details panel shows it as "Data as of <date>".
+changed. The Builder's pages show the date.
 
 ## Where the data comes from
 
@@ -146,16 +146,12 @@ already among its weapon's offers, tagged with the preset; its own flea listing 
 preset as the listing's player-level gate (`flea`), or `null` when upstream flags the preset
 `noFlea`, and priced from the preset's id.
 
-Choosing a weapon starts a new build from one of them:
+Starting a build of a gun starts it from the default. Choosing a weapon on a Compare side whose
+profile can't buy the default starts from the cheapest preset the profile can buy (known price
+first, then short name, then id), or from the default when it can buy none; a weapon chosen
+before live prices arrive is seeded again once they do, unless the side was edited in between.
 
-- In theorycraft mode, the default.
-- In progression mode, the default if the profile can buy it; else the cheapest preset the
-  profile can buy (known price first, then short name, then id); else, when it can buy none,
-  the default, which the preset picker shows locked with what it needs. A weapon chosen before
-  live prices arrive is seeded again once they do, unless the build was edited in between.
-
-A Compare side starts under its own mode: progression on the profile it carries, else
-theorycraft. A weapon without presets starts empty. Loading
+A weapon without presets starts empty. Loading
 a saved build, a v1 link or a comparison never applies a preset, and applying a preset from the
 picker leaves a loaded build's orphaned parts listed until they are dismissed.
 
@@ -163,5 +159,5 @@ picker leaves a loaded build's orphaned parts listed until they are dismissed.
 
 A shared build may name an id the snapshot does not hold: a part gone upstream, or a real item
 no weapon slot takes (a cartridge saved into a magazine slot). On load, the Builder moves such
-ids off the weapon into the build's orphaned list, where the orphaned-mods banner names them
-"not a part the Builder knows". A build whose weapon is gone shows the drift banner.
+ids off the weapon into the build's orphaned list, and the page says that a part is no longer in
+the game. A build whose weapon is gone says so instead of opening.

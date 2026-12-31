@@ -8,9 +8,10 @@ import { fittedParts, statOf } from "../../../test/build-page.js";
 import { capturedBuilderData } from "../../../test/captured-data.js";
 import { LL2_PROFILE, M4A1, M4A1_24 } from "../../../test/m4a1-24.js";
 import { renderRoute } from "../../../test/render-route.js";
-import { DRAFT_KEY } from "../build-draft.js";
+import type { Bought } from "../buy/buy-plan.js";
+import { saveTestBuild, setTestProfile } from "../../../test/saved-build.js";
 
-/* The Buy list and the Quest check on the 24-part M4A1, through the real `/builder` route. */
+/* The Buy list and the Quest check on the 24-part M4A1, through the real `/builds/:id` route. */
 
 let builderData: BuilderDataSource;
 beforeAll(async () => {
@@ -19,17 +20,8 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  localStorage.setItem("tg:builder-mode", "progression");
-  localStorage.setItem("tg:player-profile", JSON.stringify(LL2_PROFILE));
-  const createdAt = "2026-12-30T00:00:00.000Z";
-  localStorage.setItem(
-    DRAFT_KEY,
-    JSON.stringify({
-      draft: 1,
-      writtenAt: 1,
-      build: { version: 6, weaponId: M4A1, attachments: M4A1_24, orphaned: [], createdAt },
-    }),
-  );
+  setTestProfile(LL2_PROFILE);
+  saveTestBuild({ weaponId: M4A1, attachments: M4A1_24 });
 });
 afterEach(() => {
   cleanup();
@@ -38,7 +30,7 @@ afterEach(() => {
 });
 
 async function open(tab: "Buy list" | "Quest", source: BuilderDataSource = builderData) {
-  const view = await renderRoute("/builder", { builderData: source });
+  const view = await renderRoute("/builds/mine", { builderData: source });
   await waitFor(() => expect(fittedParts()).toHaveLength(24));
   const user = userEvent.setup();
   await user.click(await screen.findByRole("tab", { name: tab }));
@@ -123,15 +115,12 @@ describe("the Buy list", () => {
 
 describe("the Buy list as the build and the traders change", () => {
   /** Opens the Buy list on one of the M4A1's presets. */
-  async function openPreset(name: string, profile: object, bought?: object) {
+  async function openPreset(name: string, profile: object, bought: Bought | null = null) {
     const { snapshot } = await capturedBuilderData();
     const preset = snapshot.presets[M4A1]!.find((p) => p.name.endsWith(name))!;
-    const createdAt = "2026-12-30T00:00:00.000Z";
-    const { attachments } = preset;
-    const build = { version: 6, weaponId: M4A1, attachments, orphaned: [], createdAt };
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ draft: 1, writtenAt: 1, build, bought }));
-    localStorage.setItem("tg:player-profile", JSON.stringify({ ...LL2_PROFILE, ...profile }));
-    await renderRoute("/builder", { builderData });
+    saveTestBuild({ weaponId: M4A1, attachments: preset.attachments, bought });
+    setTestProfile({ ...LL2_PROFILE, ...profile });
+    await renderRoute("/builds/mine", { builderData });
     const user = userEvent.setup();
     await user.click(await screen.findByRole("tab", { name: "Buy list" }));
     return user;
@@ -198,25 +187,20 @@ describe("the Quest check", () => {
   });
 
   it("starts on the first quest not done, and has no tab for a gun no quest asks for", async () => {
-    localStorage.setItem(
-      "tg:player-profile",
-      JSON.stringify({
-        ...LL2_PROFILE,
-        mode: "advanced",
-        completedQuests: ["gunsmith-m4a1-usec"],
-      }),
-    );
-    const { user } = await open("Quest");
+    setTestProfile({
+      ...LL2_PROFILE,
+      mode: "advanced",
+      completedQuests: ["gunsmith-m4a1-usec"],
+    });
+    await open("Quest");
     expect(
       panel("Quest").getByRole("heading", { name: "Gunsmith Master - Part 9" }),
     ).toBeInTheDocument();
-    const guns = screen.getByRole("combobox", { name: "Weapon" });
-    await user.clear(guns);
-    await user.type(guns, "Makarov");
-    await user.click(screen.getAllByRole("option")[0]!);
-    await waitFor(() =>
-      expect(screen.queryByRole("tab", { name: "Quest" })).not.toBeInTheDocument(),
-    );
-    expect(screen.getByRole("tab", { name: "Buy list" })).toBeInTheDocument();
+    cleanup();
+    const { snapshot } = await capturedBuilderData();
+    const pm = snapshot.weapons.find((w) => w.shortName === "PM")!;
+    await renderRoute(saveTestBuild({ weaponId: pm.id }, "pm"), { builderData });
+    expect(await screen.findByRole("tab", { name: "Buy list" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Quest" })).not.toBeInTheDocument();
   });
 });

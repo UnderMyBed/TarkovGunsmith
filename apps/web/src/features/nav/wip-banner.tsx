@@ -14,7 +14,7 @@ export function WipBanner(): ReactElement {
       <span className="text-sm text-[var(--color-muted-foreground)]">
         Subject to change or removal. Focus is on the{" "}
         <Link
-          to="/builder"
+          to="/builds"
           className="text-[var(--color-foreground)] underline decoration-[var(--color-primary)] underline-offset-2"
         >
           Builder
