@@ -431,7 +431,7 @@ describe("the card's pill against the Builder's, over the captured records", () 
         }
       }
     }
-    expect(compared).toBe(315);
+    expect(compared).toBe(360);
     // The theorycraft re-choice ran.
     expect(rechosen).toBeGreaterThan(0);
   });

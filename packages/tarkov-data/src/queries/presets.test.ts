@@ -9,6 +9,7 @@ const M4A1 = "5447a9cd4bdc2dbd208b4567";
 const PM = "5448bd6b4bdc2dfc2f8b4569";
 const M4A1_CARBINE = "5af08cf886f774223c269184";
 const M4A1_SOPMOD = "5a8ae73886f7747b2e6e1416";
+const M4A1_2K17 = "5a32808386f774764a3226d9";
 const PM_DEFAULT = "58414967245977598f1ad391";
 const M4A1_GRIP = "55d4b9964bdc2d1d4e8b456e";
 const PACA = "5648a7494bdc2d9d488b4583";
@@ -39,6 +40,7 @@ describe("selectWeaponPresets", () => {
     expect(byWeapon[M4A1]?.map((p) => [p.id, p.shortName, p.isDefault])).toEqual([
       [M4A1_CARBINE, "M4A1 Carbine", true],
       [M4A1_SOPMOD, "M4A1 SOPMOD II", false],
+      [M4A1_2K17, "M4A1 2k17 NY", false],
     ]);
     expect(byWeapon[PM]).toEqual([
       {
@@ -86,7 +88,11 @@ describe("selectWeaponPresets", () => {
     const carbine = items[M4A1_CARBINE];
     delete items[M4A1_CARBINE];
     items[M4A1_CARBINE] = carbine;
-    expect(select(doc).byWeapon[M4A1]?.map((p) => p.id)).toEqual([M4A1_CARBINE, M4A1_SOPMOD]);
+    expect(select(doc).byWeapon[M4A1]?.map((p) => p.id)).toEqual([
+      M4A1_CARBINE,
+      M4A1_SOPMOD,
+      M4A1_2K17,
+    ]);
   });
 
   it("puts the default before the weapon's other presets", async () => {
@@ -133,7 +139,7 @@ describe("selectWeaponPresets", () => {
 
   it("reports every preset when upstream renames baseItem, instead of returning nothing", async () => {
     const doc = await itemsDoc();
-    const ids = [PM_DEFAULT, M4A1_CARBINE, M4A1_SOPMOD, TT_GOLDEN_DEFAULT];
+    const ids = [PM_DEFAULT, M4A1_CARBINE, M4A1_SOPMOD, M4A1_2K17, TT_GOLDEN_DEFAULT];
     for (const id of ids) {
       const { properties } = preset(doc, id);
       properties.baseItemId = properties.baseItem;

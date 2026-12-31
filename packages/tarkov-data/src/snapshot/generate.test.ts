@@ -28,6 +28,7 @@ const SCREW_NUTS = "57347c77245977448d35f6e2"; // the PM preset barter's input
 const PM_DEFAULT = "58414967245977598f1ad391"; // the PM's default preset
 const M4A1_CARBINE = "5af08cf886f774223c269184"; // the M4A1's default preset
 const M4A1_SOPMOD = "5a8ae73886f7747b2e6e1416"; // lists the 10.3" barrel
+const M4A1_2K17 = "5a32808386f774764a3226d9"; // lists it too
 const docs = (): Promise<SnapshotDocuments> => fetchSnapshotDocuments(fixtureClient());
 const M855A1 = "54527ac44bdc2d36668b4567"; // a cartridge: part-typed, in no weapon slot
 const PRAPOR = "54cb50c76803fa8b248b4571";
@@ -120,8 +121,11 @@ describe("buildBuilderSnapshot over the captured documents", () => {
       ...snapshotWeaponList(snapshot, oldReading),
       ...snapshotPartCatalog(snapshot, oldReading),
     ];
-    expect(items.map((i) => i.id).sort()).toEqual(Object.keys(legacyBuyFor).sort());
-    for (const item of items) {
+    const pinned = new Set(Object.keys(legacyBuyFor));
+    // Parts captured after that resolver was gone have nothing to be pinned to.
+    const old = items.filter((i) => pinned.has(i.id));
+    expect(old.map((i) => i.id).sort()).toEqual([...pinned].sort());
+    for (const item of old) {
       const entries = (item.buyFor ?? []).map(({ unlisted, ...entry }) => {
         if (unlisted === true) expect(entry.priceRUB, item.id).toBeNull();
         return entry;
@@ -139,12 +143,13 @@ describe("buildBuilderSnapshot over the captured documents", () => {
   it("keeps exactly the tasks that gate an offer, joined to their trader, and every trader", async () => {
     const input = await docs();
     const { snapshot } = buildBuilderSnapshot(input, "fixtures");
-    // The captures hold 7 tasks; 3 of them gate an offer on a captured part.
-    expect(Object.keys(input.tasks.tasks)).toHaveLength(7);
+    // The captures hold 8 tasks; 4 of them gate an offer on a captured part.
+    expect(Object.keys(input.tasks.tasks)).toHaveLength(8);
     expect(snapshot.tasks.map((t) => [t.normalizedName, t.trader.normalizedName])).toEqual([
       ["gunsmith-master-part-7", "mechanic"],
       ["i-need-more-power", "peacekeeper"],
       ["night-sweep", "skier"],
+      ["the-guide", "peacekeeper"],
     ]);
     const gating = new Set(
       Object.values(snapshot.offers)
@@ -239,7 +244,8 @@ describe("buildBuilderSnapshot on drift", () => {
     expect(problems).toEqual([
       `items/${PM} (ItemPropertiesWeapon): properties.fireRate: Invalid input: expected number, received string`,
       `items/${BARREL_10_3} (ItemPropertiesBarrel): conflictingSlotIds: Invalid input: expected array, received undefined`,
-      // A preset listing the broken part fails too, rather than seeding a build without it.
+      // Presets listing the broken part fail too, rather than seeding a build without it.
+      `presets/${M4A1_2K17}: schema: ${BARREL_10_3}: conflictingSlotIds: Invalid input: expected array, received undefined`,
       `presets/${M4A1_SOPMOD}: schema: ${BARREL_10_3}: conflictingSlotIds: Invalid input: expected array, received undefined`,
     ]);
   });
@@ -528,6 +534,7 @@ describe("buildBuilderSnapshot on drift", () => {
       `items/${PM}: properties.slots is not an array`,
       // With those slots gone, the weapons' presets no longer place.
       expect.stringMatching(new RegExp(`^presets/${PM_DEFAULT}: unreachable: `)),
+      expect.stringMatching(new RegExp(`^presets/${M4A1_2K17}: unreachable: `)),
       expect.stringMatching(new RegExp(`^presets/${M4A1_SOPMOD}: unreachable: `)),
       expect.stringMatching(new RegExp(`^presets/${M4A1_CARBINE}: unreachable: `)),
     ]);
@@ -690,7 +697,7 @@ describe("buildBuilderSnapshot from upstream", () => {
     ]);
     expect(presetOffers).toBeGreaterThan(0);
     expect(barterOffers).toBeGreaterThan(0);
-    expect(questOffers).toBe(3);
+    expect(questOffers).toBe(4);
   });
 });
 

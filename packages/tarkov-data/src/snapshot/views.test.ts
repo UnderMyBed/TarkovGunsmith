@@ -17,6 +17,7 @@ const PM = "5448bd6b4bdc2dfc2f8b4569";
 const TT_GOLDEN = "5b3b713c5acfc4330140bd8d";
 const M4A1_CARBINE = "5af08cf886f774223c269184";
 const M4A1_SOPMOD = "5a8ae73886f7747b2e6e1416";
+const M4A1_2K17 = "5a32808386f774764a3226d9";
 const PM_DEFAULT = "58414967245977598f1ad391";
 const TT_GOLDEN_DEFAULT = "5b44abe986f774283e2e3512";
 
@@ -118,11 +119,13 @@ describe("snapshotWeaponPresets", () => {
     expect(byWeapon[M4A1]?.map((p) => [p.id, p.isDefault])).toEqual([
       [M4A1_CARBINE, true],
       [M4A1_SOPMOD, false],
+      [M4A1_2K17, false],
     ]);
     const weaponOffers = snapshot.offers[M4A1] ?? [];
     for (const preset of byWeapon[M4A1] ?? []) {
       const tagged = weaponOffers.filter((o) => o.kind !== "flea" && o.preset?.id === preset.id);
-      expect(tagged.length).toBeGreaterThan(0);
+      // Only the flea market sells the 2k17 NY.
+      expect(tagged.length > 0).toBe(preset.id !== M4A1_2K17);
       expect(preset.buyFor.slice(0, -1).map((e) => e.preset?.id)).toEqual(
         tagged.map(() => preset.id),
       );
