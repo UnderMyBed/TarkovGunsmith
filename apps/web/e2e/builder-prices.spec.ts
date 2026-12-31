@@ -50,14 +50,13 @@ test.describe("Builder prices", () => {
     // Until prices arrive the build has no cost, and a budget cannot be checked.
     await expect(page.getByText("Prices loading…", { exact: true })).toBeVisible();
     await expect(stat(page, "Price").locator("dd").nth(1)).toHaveText("Waiting for prices");
-    await page.getByRole("button", { name: "Optimize", exact: true }).click();
-    const budget = page.getByLabel("Budget");
+    await page.getByRole("tab", { name: "Auto build" }).click();
+    const budget = page.getByRole("checkbox", { name: "Budget limit" });
     await expect(budget).toBeDisabled();
-    await expect(budget).toHaveAttribute("placeholder", "Budget needs prices");
 
     release();
     await expect(budget).toBeEnabled({ timeout: 15_000 });
-    await expect(budget).toHaveAttribute("placeholder", "No limit");
+    await expect(page.getByRole("list", { name: "Builds to pick from" })).toBeVisible();
   });
 
   test("price the whole build, weapon included, and say how old they are", async ({ page }) => {

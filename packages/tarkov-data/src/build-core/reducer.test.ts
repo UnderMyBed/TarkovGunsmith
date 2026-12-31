@@ -204,23 +204,6 @@ describe("applyBuildAction — whole-build changes", () => {
       ),
     ).toEqual(state({ mod_pistol_grip: COLT_A2_GRIP }));
   });
-
-  it("a preset or an accepted optimization replaces the parts; anything not on the weapon is orphaned", async () => {
-    const { ctx, carbine } = await m4a1();
-    expect(
-      applyBuildAction(state({}, [BOGUS]), { type: "applyPreset", attachments: carbine }, ctx),
-    ).toEqual(state(carbine, [BOGUS]));
-    expect(
-      applyBuildAction(
-        state(carbine),
-        {
-          type: "acceptOptimized",
-          attachments: { mod_pistol_grip: COLT_A2_GRIP, [HANDGUARD]: HANDGUARD_ID },
-        },
-        ctx,
-      ),
-    ).toEqual(state({ mod_pistol_grip: COLT_A2_GRIP }, [HANDGUARD_ID]));
-  });
 });
 
 describe("applyBuildAction — no phantom ever survives an edit", () => {

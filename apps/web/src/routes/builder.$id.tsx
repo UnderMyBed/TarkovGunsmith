@@ -29,7 +29,8 @@ import {
 } from "../features/builder/build-draft.js";
 
 const builderIdSearchSchema = z.object({
-  view: z.enum(["editor", "optimize"]).optional(),
+  /** `?view=optimize` opens Auto build. Anything else opens the page as it is. */
+  view: z.literal("optimize").optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/builder/$id")({
@@ -87,7 +88,7 @@ function SharedBuildPage({ id }: { id: string }) {
       id={id}
       shared={build}
       snapshot={snapshot.data}
-      view={view}
+      startOnAuto={view === "optimize"}
       onRevert={() => setGeneration((g) => g + 1)}
     />
   );
@@ -103,13 +104,13 @@ function SharedBuildEditor({
   id,
   shared,
   snapshot,
-  view,
+  startOnAuto,
   onRevert,
 }: {
   id: string;
   shared: BuildV6;
   snapshot: BuilderSnapshot;
-  view: "editor" | "optimize" | undefined;
+  startOnAuto: boolean;
   onRevert: () => void;
 }) {
   const draftKey = sharedDraftKey(id);
@@ -167,7 +168,7 @@ function SharedBuildEditor({
     <BuilderPage
       initialBuild={initialBuild}
       notice={notice}
-      view={view}
+      startOnAuto={startOnAuto}
       draftKey={draftKey}
       onDraftWritten={() => {
         // Edited only while the edit is stored. Every edit here has a weapon, so it is stored

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { WeaponSpec } from "@tarkov/ballistics";
 import type { MountedMagazine } from "@tarkov/data";
 import { cn, focusRing } from "@tarkov/ui";
-import { signedPercent } from "../percent.js";
+import { signedPercent } from "../figures.js";
 import type { BenchStat } from "./bench-stats.js";
 
 /** The seven figures a build is judged by, each with how it compares with the default preset. */

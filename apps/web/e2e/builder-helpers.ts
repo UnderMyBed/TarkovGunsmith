@@ -76,7 +76,7 @@ export async function openProgression(page: Page): Promise<void> {
 }
 
 /**
- * One stat on the build page or the optimizer's strip: a `dl > div` cell whose `<dt>` is `label`.
+ * One stat on the build page: a `dl > div` cell whose `<dt>` is `label`.
  * Its first `<dd>` is the value, the second (where there is one) the line under it.
  */
 export function stat(page: Page, label: string) {
@@ -202,6 +202,26 @@ export async function renameBuild(page: Page, name: string): Promise<void> {
   await expect(buildName(page, name)).toBeVisible();
 }
 
+/** The Auto build panel. */
+export function autoPanel(page: Page) {
+  return page.getByRole("region", { name: "Auto build", exact: true });
+}
+
+/** One of the builds Auto build offers by name: the button that opens it. */
+export function autoPick(page: Page, name: string) {
+  return autoPanel(page)
+    .getByRole("listitem")
+    .getByRole("button", { name: new RegExp(`^${name}`) });
+}
+
+/** Open Auto build on the current gun and wait for its builds. */
+export async function openAutoBuild(page: Page): Promise<void> {
+  await page.getByRole("tab", { name: "Auto build" }).click();
+  await expect(autoPanel(page).getByRole("list", { name: "Builds to pick from" })).toBeVisible({
+    timeout: 15_000,
+  });
+}
+
 /** Open the Share dialog and make the link; waits for it to be copied. */
 export async function shareBuild(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Share", exact: true }).click();
@@ -211,7 +231,7 @@ export async function shareBuild(page: Page): Promise<void> {
   await expect(dialog.getByLabel(/^(Link copied|Copy this link)/)).toHaveValue(/\/builder\/\w+$/);
 }
 
-/** Where a slot tree and its inspector live: the optimizer's page, or one side of Compare. */
+/** Where a slot tree and its inspector live: one side of Compare. */
 type Root = Page | Locator;
 
 /** The slot tree's row for `path`: a `treeitem` carrying the slot path. */

@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef } from "react";
 import type { SwapPlanned } from "@tarkov/data";
 import type { WeaponSpec } from "@tarkov/ballistics";
-import { Button, cn } from "@tarkov/ui";
+import { Button } from "@tarkov/ui";
 import { formatRub } from "../build-price.js";
 import { shownErgonomics } from "../ergonomics.js";
-import { oneDecimal } from "../stat-strip.js";
+import { oneDecimal } from "../figures.js";
 import { listNames } from "./areas.js";
+import { Figure } from "./figure.js";
 import { PartPicture } from "./part-picture.js";
 import type { FittedPart } from "./swap-options.js";
 
@@ -153,38 +154,5 @@ export function SwapDialog({
         </Button>
       </div>
     </section>
-  );
-}
-
-function Figure({
-  label,
-  from,
-  to,
-  format,
-  lowerIsBetter = false,
-}: {
-  label: string;
-  from: number;
-  to: number;
-  format: (value: number) => string;
-  lowerIsBetter?: boolean;
-}) {
-  const same = format(from) === format(to);
-  const better = lowerIsBetter ? to < from : to > from;
-  return (
-    <>
-      <dt className="text-[var(--color-muted-foreground)]">{label}</dt>
-      <dd className="font-mono tabular-nums">
-        {format(from)} to{" "}
-        <span
-          className={cn(
-            !same && (better ? "text-[var(--color-better)]" : "text-[var(--color-worse)]"),
-          )}
-        >
-          {format(to)}
-          {!same && <span className="sr-only"> ({better ? "better" : "worse"})</span>}
-        </span>
-      </dd>
-    </>
   );
 }

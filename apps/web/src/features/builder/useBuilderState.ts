@@ -22,7 +22,6 @@ import {
   type BuildContext,
   type BuilderMode,
   type AsidePart,
-  type BuildPrice,
   type History,
   type BuildV6,
   type ResolvedBuild,
@@ -38,7 +37,7 @@ import { weaponSpec, type WeaponSpec } from "@tarkov/ballistics";
 import { adaptMod, adaptWeapon, mountedMagazine } from "../data-adapters/adapters.js";
 import { priceBench, type BenchPrice } from "./bench/bench-price.js";
 import { specOf, type BenchParts } from "./bench/swap-options.js";
-import { priceBuild, pricesStatus, type PricesStatus } from "./build-price.js";
+import { pricesStatus, type PricesStatus } from "./build-price.js";
 import { usePendingSeed } from "./usePendingSeed.js";
 import { track } from "../../observability/track.js";
 
@@ -113,29 +112,23 @@ export interface UseBuilderStateResult {
   /** How many changes undo can still take back. */
   undoSteps: number;
   applyPreset: (next: Readonly<Record<string, string>>) => void;
-  acceptOptimized: (attachments: Readonly<Record<string, string>>) => void;
   /**
    * The build as it stands is committed, by a share or a Compare handoff: a seed waiting for
    * live prices is dropped, as an edit drops it, so the build on screen stays the one handed
    * on.
    */
   commit: () => void;
-  modNamesById: Record<string, string>;
   /** Every part's availability under {@link gate}. */
   availabilityById: Map<string, ReturnType<typeof itemAvailability>>;
 
   spec: WeaponSpec | null;
   /** The magazine in the weapon's magazine slot, or `null` with none fitted. */
   magazine: MountedMagazine | null;
-  /** The weapon with nothing on it: what the optimizer measures against. */
-  stockSpec: WeaponSpec | null;
   /** The weapon's default preset: what the build page measures against. `null` without one. */
   defaultSpec: WeaponSpec | null;
   /** The build as the swap list reads it; `null` until the weapon, tree and parts load. */
   bench: BenchParts | null;
   currentBuild: BuildV6;
-  /** What the build costs under {@link gate}; `null` until the weapon and its parts load. */
-  buildPrice: BuildPrice | null;
   /** What the parts the player can buy cost, and which it leaves out. */
   benchPrice: BenchPrice | null;
   prices: PricesStatus;
@@ -251,11 +244,6 @@ export function useBuilderState({
   );
   const placed = resolved?.placed;
 
-  const modNamesById = useMemo(
-    () => Object.fromEntries((catalog.data ?? []).map((m) => [m.id, m.name])),
-    [catalog.data],
-  );
-
   const availabilityById = useMemo(() => {
     const map = new Map<string, ReturnType<typeof itemAvailability>>();
     for (const m of catalog.data ?? []) {
@@ -273,11 +261,6 @@ export function useBuilderState({
   }, [selectedWeapon, placed]);
 
   const magazine = useMemo(() => mountedMagazine(placed ?? []), [placed]);
-
-  const stockSpec = useMemo(() => {
-    if (!selectedWeapon) return null;
-    return weaponSpec(adaptWeapon(selectedWeapon), []);
-  }, [selectedWeapon]);
 
   // Only meaningful for loaded builds; a fresh build is made from the data on hand. Parts that
   // have gone are not counted here: `loadSavedBuild` moved them to `orphaned`, and the orphan
@@ -302,14 +285,6 @@ export function useBuilderState({
   );
 
   const weaponPresets = presets.data?.[weaponId] ?? NO_PRESETS;
-  const buildPrice = useMemo(
-    () =>
-      catalog.data
-        ? priceBuild(gate, selectedWeapon, treeData, attachments, byId, weaponPresets)
-        : null,
-    [catalog.data, gate, selectedWeapon, treeData, attachments, byId, weaponPresets],
-  );
-
   const bench = useMemo<BenchParts | null>(
     () =>
       selectedWeapon && treeData && catalog.data
@@ -378,18 +353,14 @@ export function useBuilderState({
     undo: undoLast,
     undoSteps: history.past.length,
     applyPreset: replaceAll,
-    acceptOptimized: replaceAll,
     commit,
-    modNamesById,
     availabilityById,
 
     spec,
     magazine,
-    stockSpec,
     defaultSpec,
     bench,
     currentBuild,
-    buildPrice,
     benchPrice,
     prices,
 

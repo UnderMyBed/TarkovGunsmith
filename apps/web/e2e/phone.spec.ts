@@ -1,14 +1,15 @@
 import type { ConsoleMessage, Locator, Page } from "@playwright/test";
-import { test, expect, OPTIMIZER_CHANGED_SLOTS } from "./upstream.js";
+import { test, expect } from "./upstream.js";
 import { ROUTES } from "./routes.js";
 import {
+  autoPanel,
+  autoPick,
   cardButton,
-  choosePreset,
   expectFitted,
   HANDGUARD,
   MK10,
+  openAutoBuild,
   openM4A1With24Parts,
-  pickFirstWeapon,
   swapOption,
   swapPanel,
 } from "./builder-helpers.js";
@@ -164,46 +165,26 @@ test.describe("phone width", () => {
     await openM4A1With24Parts(page);
     await cardButton(page, "mod_magazine").tap();
     const view = page.getByRole("group", { name: "View" });
-    await expect(view.getByRole("button", { name: "Swap part" })).toHaveAttribute(
+    await expect(view.getByRole("button", { name: "Swap or auto build" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     await view.getByRole("button", { name: "All parts" }).tap();
     await expect(cardButton(page, "mod_magazine")).toBeFocused();
-    await view.getByRole("button", { name: "Swap part" }).tap();
+    await view.getByRole("button", { name: "Swap or auto build" }).tap();
     await expect(page.getByRole("heading", { level: 2, name: "Magazine" })).toBeVisible();
   });
 
-  test("optimize mode stacks the optimizer under the tree, runs, and fits", async ({ page }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await pickFirstWeapon(page);
-    await choosePreset(page, /^Empty/);
-    await expectFitted(page, 0);
-
-    await page.getByRole("button", { name: "Optimize", exact: true }).tap();
-    await expect(page).toHaveURL(/\?view=optimize/);
-    const optimizer = page.getByRole("complementary", { name: "Optimizer" });
-    await expect(optimizer).toBeVisible();
-    const tree = await box(page.getByRole("region", { name: "Build with proposed changes" }));
-    expect((await box(optimizer)).y).toBeGreaterThanOrEqual(tree.y + tree.height);
-    await expectFits(page, "optimize mode");
-
-    await optimizer.getByRole("button", { name: /^Run( again)?$/ }).tap();
-    await expect
-      .poll(
-        async () =>
-          await page
-            .getByRole("tree", { name: "Slots" })
-            .locator('[role="treeitem"][aria-checked]')
-            .count(),
-        { timeout: 15_000 },
-      )
-      .toBe(OPTIMIZER_CHANGED_SLOTS);
-    await expect(page.getByRole("region", { name: "Build stats, proposed" })).toBeVisible();
-    await expectFits(page, "optimize mode with a proposal");
-
-    await page.getByRole("button", { name: "Close the optimizer" }).tap();
-    await expect(optimizer).toBeHidden();
-    await expect(page.getByRole("region", { name: "All parts" })).toBeVisible();
+  test("Auto build runs, opens a pick, and fits", async ({ page }) => {
+    await openM4A1With24Parts(page);
+    await page.getByRole("button", { name: "Swap or auto build" }).tap();
+    await openAutoBuild(page);
+    await expectFits(page, "Auto build");
+    await autoPick(page, "Lowest recoil").tap();
+    await expectFits(page, "Auto build with a pick open");
+    const use = autoPanel(page).getByRole("button", { name: "Use this build" });
+    expect((await box(use)).height).toBeGreaterThanOrEqual(44);
+    await use.tap();
+    await expect(autoPick(page, "Lowest recoil")).toContainText("This is your build.");
   });
 });

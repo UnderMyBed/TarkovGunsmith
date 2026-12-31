@@ -156,6 +156,7 @@ export function CompareWorkspace({
     const raw = sessionStorage.getItem(HANDOFF_KEYS.left);
     const mode = sessionStorage.getItem(HANDOFF_KEYS.mode);
     const rightId = sessionStorage.getItem(HANDOFF_KEYS.rightBuildId);
+    const rawRight = sessionStorage.getItem(HANDOFF_KEYS.right);
     const rawProfile = sessionStorage.getItem(HANDOFF_KEYS.profile);
     if (!raw || !mode) return;
 
@@ -173,6 +174,9 @@ export function CompareWorkspace({
       draft.setProfile("right", profile);
       if (mode === "clone-both") {
         draft.setSide("right", structuredClone(left));
+      } else if (mode === "with-build" && rawRight !== null) {
+        const right = JSON.parse(rawRight) as BuildV6;
+        if (right.version === 6) draft.setSide("right", right);
       } else if (mode === "paste-url" && rightId) {
         // This used to be a `const { loadBuild } = await import("@tarkov/data")` — a dead
         // split. This file already statically imports six other bindings from the same

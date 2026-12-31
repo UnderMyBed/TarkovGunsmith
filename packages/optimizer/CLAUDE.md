@@ -66,14 +66,14 @@ accuracy modifiers out, so nothing confirms the factor matches the game.
   `timeoutMs` safety net (default 2 s), which returns `timeout` with no partial build. The
   optional `onProgress` callback observes how many candidate builds the run has checked; it
   never changes the result. The Builder runs `optimize` in a Web Worker
-  (`apps/web/src/features/builder/optimize/optimize.worker.ts`).
+  (`apps/web/src/features/builder/auto-build/auto-build.worker.ts`).
 - **Tests:** unit tests per module; `solve.property.test.ts` checks 400 random problems against
   a brute-force oracle; `optimize.property.test.ts` does the same from upstream-shaped records,
   with and without locks and mixed goals; `goldens.test.ts` runs real M4A1, AKM and RSASS records
   (`src/__fixtures__/goldens.json`, written by `scripts/optimizer-goldens.ts`) and pins the
   optima an independent MILP found. Coverage is enforced at 100% lines, branches, functions and
   statements.
-- **No React.** UI integration lives in `apps/web/src/features/builder/optimize/`.
+- **No React.** UI integration lives in `apps/web/src/features/builder/auto-build/`.
 
 ## Out of scope
 
