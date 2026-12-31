@@ -13,7 +13,7 @@
 ## What it does
 
 - **Weapon builder (`/builder`)** — pick a weapon, attach mods that actually fit its slots, see the stat deltas live.
-- **Optimizer** — set a budget and an objective; the solver picks the mods.
+- **Auto build** — lock the parts you want, set a budget if you have one, and see the best builds from most ergonomic to least recoil.
 - **Compare (`/builder/compare`)** — diff two builds, stat by stat and mod by mod.
 - **Share builds** — every build gets a short URL. Send it to your squad. Import on any device.
 

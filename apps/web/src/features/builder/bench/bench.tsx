@@ -8,7 +8,10 @@ import {
   type BuilderMode,
 } from "@tarkov/data";
 import type { WeaponSpec } from "@tarkov/ballistics";
-import { Button, cn } from "@tarkov/ui";
+import { Button, cn, focusRing } from "@tarkov/ui";
+import { AutoPanel } from "../auto-build/auto-panel.js";
+import type { AutoPoint } from "../auto-build/curve.js";
+import { useAutoPanel } from "../auto-build/use-auto-panel.js";
 import { PresetSelect } from "../preset-select.js";
 import { PricesLine } from "../prices-line.js";
 import { useQuestName } from "../quest-names.js";
@@ -34,6 +37,10 @@ export interface BenchProps {
   bench: BenchParts;
   spec: WeaponSpec;
   mode: BuilderMode;
+  /** Open on Auto build rather than on swapping a part. */
+  startOnAuto?: boolean;
+  /** Compare the build with another one for the same gun. */
+  onCompare: (attachments: Readonly<Record<string, string>>) => void;
 }
 
 const DATA_DATE = new Intl.DateTimeFormat("en-GB", {
@@ -60,7 +67,7 @@ interface AskedSwap {
  *
  * Keyed by weapon where it is mounted, so nothing selected on one gun carries to another.
  */
-export function Bench({ builder, bench, spec, mode }: BenchProps) {
+export function Bench({ builder, bench, spec, mode, startOnAuto = false, onCompare }: BenchProps) {
   const questName = useQuestName();
   const narrow = useNarrowLayout();
   const boardId = useId();
@@ -76,7 +83,9 @@ export function Bench({ builder, bench, spec, mode }: BenchProps) {
       : null;
 
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
-  const [view, setView] = useState<"parts" | "swap">("parts");
+  const [view, setView] = useState<"parts" | "panel">(startOnAuto ? "panel" : "parts");
+  const [tab, setTab] = useState<PanelTab>(startOnAuto ? "auto" : "swap");
+  const auto = useAutoPanel(builder, bench, tab === "auto" && (!narrow || view === "panel"));
   const [filter, setFilter] = useState<SwapFilter>({ search: "", sort: "recoil", buyable: false });
   const [said, setSaid] = useState("");
   const [focus, setFocus] = useState<FocusTarget | null>(null);
@@ -113,8 +122,9 @@ export function Bench({ builder, bench, spec, mode }: BenchProps) {
   const select = (path: string, follow: boolean) => {
     setSelectedPath(path);
     setAsked(null);
+    setTab("swap");
     setFilter((f) => ({ ...f, search: "" }));
-    if (narrow) setView("swap");
+    if (narrow) setView("panel");
     if (narrow || follow) setFocus({ to: "panel" });
   };
   const backToCard = (path: string) => {
@@ -137,7 +147,8 @@ export function Bench({ builder, bench, spec, mode }: BenchProps) {
     if (asks !== null && !confirmed) {
       setSelectedPath(asks.path);
       setAsked({ swap: next, attachments, aside: builder.aside });
-      if (narrow) setView("swap");
+      setTab("swap");
+      if (narrow) setView("panel");
       return;
     }
     let path: string;
@@ -249,7 +260,28 @@ export function Bench({ builder, bench, spec, mode }: BenchProps) {
     </div>
   );
 
-  const panel = (
+  const applyAuto = (point: AutoPoint) => {
+    dispatch({ type: "replaceAll", attachments: point.attachments });
+    auto.setSelected(null);
+    setSaid("Your build is now the one you picked. Undo takes it back.");
+    setFocus({ to: "panel" });
+  };
+
+  const autoPanel = (
+    <AutoPanel
+      ref={panelRef}
+      builder={builder}
+      bench={bench}
+      spec={spec}
+      auto={auto}
+      nameOf={nameOf}
+      onUse={applyAuto}
+      onCompare={(point) => onCompare(point.attachments)}
+      onEscape={() => backToCard(slot.path)}
+    />
+  );
+
+  const swapPanel = (
     <SwapPanel
       ref={panelRef}
       bench={bench}
@@ -345,16 +377,24 @@ export function Bench({ builder, bench, spec, mode }: BenchProps) {
               <ViewButton on={view === "parts"} onClick={() => backToCard(slot.path)}>
                 All parts
               </ViewButton>
-              <ViewButton on={view === "swap"} onClick={() => setView("swap")}>
-                Swap part
+              <ViewButton on={view === "panel"} onClick={() => setView("panel")}>
+                Swap or auto build
               </ViewButton>
             </div>
           )}
           {(!narrow || view === "parts") && board}
         </div>
-        {(!narrow || view === "swap") && (
+        {(!narrow || view === "panel") && (
           <div className="flex min-w-0 flex-col rounded-[var(--radius-panel)] border border-[var(--color-border)] bg-[var(--color-card)] lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)]">
-            {panel}
+            <PanelTabs
+              tab={tab}
+              onTab={(next) => {
+                setAsked(null);
+                setTab(next);
+              }}
+            >
+              {tab === "swap" ? swapPanel : autoPanel}
+            </PanelTabs>
           </div>
         )}
       </div>
@@ -394,5 +434,77 @@ function ViewButton({
     >
       {children}
     </Button>
+  );
+}
+
+type PanelTab = "swap" | "auto";
+
+const TABS: readonly { readonly id: PanelTab; readonly label: string }[] = [
+  { id: "swap", label: "Swap part" },
+  { id: "auto", label: "Auto build" },
+];
+
+/** The panel's tabs over the one that is open. Arrow keys move between them. */
+function PanelTabs({
+  tab,
+  onTab,
+  children,
+}: {
+  tab: PanelTab;
+  onTab: (tab: PanelTab) => void;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const list = useRef<HTMLDivElement>(null);
+  const move = (by: number) => {
+    const at = TABS.findIndex((t) => t.id === tab);
+    const next = (at + by + TABS.length) % TABS.length;
+    onTab(TABS[next]!.id);
+    list.current?.querySelectorAll("button")[next]?.focus();
+  };
+  return (
+    <>
+      <div
+        ref={list}
+        role="tablist"
+        aria-label="Change this build"
+        className="flex shrink-0 border-b border-[var(--color-border)] px-1.5"
+      >
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`${id}-${t.id}`}
+            aria-selected={t.id === tab}
+            aria-controls={`${id}-panel`}
+            tabIndex={t.id === tab ? 0 : -1}
+            onClick={() => onTab(t.id)}
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+              e.preventDefault();
+              move(e.key === "ArrowRight" ? 1 : -1);
+            }}
+            className={cn(
+              "-mb-px h-12 flex-1 border-b-2 text-sm",
+              t.id === tab
+                ? "border-[var(--color-primary)] font-semibold"
+                : "border-transparent text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]",
+              focusRing,
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div
+        role="tabpanel"
+        id={`${id}-panel`}
+        aria-labelledby={`${id}-${tab}`}
+        className="flex min-h-0 flex-col"
+      >
+        {children}
+      </div>
+    </>
   );
 }

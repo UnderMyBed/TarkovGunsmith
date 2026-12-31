@@ -86,11 +86,11 @@ function HomePage() {
         </div>
         <div>
           <div className="font-bold text-20 leading-tight text-[var(--color-foreground)]">
-            Set a budget. Pick an objective. The solver picks the mods.
+            Lock the parts you want. The solver picks the rest.
           </div>
           <div className="mt-1 text-13 leading-[1.5] text-[var(--color-muted-foreground)]">
-            Pin any slot to keep fixed. Respects your trader LLs and flea status. Pure-TS, runs
-            client-side.
+            See the best trade between ergonomics and recoil. Respects your trader LLs and flea
+            status. Pure-TS, runs client-side.
           </div>
         </div>
         <div className="flex gap-2">

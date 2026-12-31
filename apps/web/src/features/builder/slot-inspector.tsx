@@ -2,12 +2,11 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "rea
 import type { AttachablePart, BuilderMode, ItemAvailability, SlotNode } from "@tarkov/data";
 import { Button, Input, cn } from "@tarkov/ui";
 import { formatRub } from "./build-price.js";
-import { signedPercent } from "./percent.js";
+import { signedPercent, direction, formatDelta } from "./figures.js";
 import { Delta, type Direction } from "./delta.js";
 import { useQuestName } from "./quest-names.js";
 import { shownAvailability } from "./shown-availability.js";
 import { AvailabilityPill, formatRequirement } from "./slot-tree.js";
-import { direction, formatDelta } from "./stat-strip.js";
 import { priceOf, sellerOf } from "./where-to-get.js";
 
 export type InspectorSort = "ergonomics" | "recoil" | "weight" | "price";

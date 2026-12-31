@@ -113,7 +113,6 @@ export interface UseBuilderStateResult {
   /** How many changes undo can still take back. */
   undoSteps: number;
   applyPreset: (next: Readonly<Record<string, string>>) => void;
-  acceptOptimized: (attachments: Readonly<Record<string, string>>) => void;
   /**
    * The build as it stands is committed, by a share or a Compare handoff: a seed waiting for
    * live prices is dropped, as an edit drops it, so the build on screen stays the one handed
@@ -127,8 +126,6 @@ export interface UseBuilderStateResult {
   spec: WeaponSpec | null;
   /** The magazine in the weapon's magazine slot, or `null` with none fitted. */
   magazine: MountedMagazine | null;
-  /** The weapon with nothing on it: what the optimizer measures against. */
-  stockSpec: WeaponSpec | null;
   /** The weapon's default preset: what the build page measures against. `null` without one. */
   defaultSpec: WeaponSpec | null;
   /** The build as the swap list reads it; `null` until the weapon, tree and parts load. */
@@ -274,11 +271,6 @@ export function useBuilderState({
 
   const magazine = useMemo(() => mountedMagazine(placed ?? []), [placed]);
 
-  const stockSpec = useMemo(() => {
-    if (!selectedWeapon) return null;
-    return weaponSpec(adaptWeapon(selectedWeapon), []);
-  }, [selectedWeapon]);
-
   // Only meaningful for loaded builds; a fresh build is made from the data on hand. Parts that
   // have gone are not counted here: `loadSavedBuild` moved them to `orphaned`, and the orphan
   // banner names them.
@@ -378,14 +370,12 @@ export function useBuilderState({
     undo: undoLast,
     undoSteps: history.past.length,
     applyPreset: replaceAll,
-    acceptOptimized: replaceAll,
     commit,
     modNamesById,
     availabilityById,
 
     spec,
     magazine,
-    stockSpec,
     defaultSpec,
     bench,
     currentBuild,

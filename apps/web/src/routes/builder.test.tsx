@@ -177,51 +177,19 @@ describe("/builder", () => {
     );
   });
 
-  it("opens the optimizer once a weapon is picked, and round-trips back to the editor", async () => {
-    const user = userEvent.setup();
-    await renderRoute("/builder");
-    await selectFixtureWeapon(user);
-
-    await user.click(screen.getByRole("button", { name: "Optimize" }));
-
-    // The workbench switches into optimize mode: its panel takes the swap panel's place
-    // and the slot tree with pins the board's.
-    expect(await screen.findByRole("complementary", { name: "Optimizer" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Build with proposed changes" })).toBeInTheDocument();
-    expect(screen.getByRole("tree", { name: "Slots" })).toBeInTheDocument();
-    // The board is gone while the optimizer is showing, and so is Optimize.
-    expect(screen.queryByRole("region", { name: "All parts" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Optimize" })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Close the optimizer" }));
-    expect(await screen.findByRole("region", { name: "All parts" })).toBeInTheDocument();
-    expect(screen.queryByRole("complementary", { name: "Optimizer" })).not.toBeInTheDocument();
-  });
-
-  it("opens the progression panel from the optimizer's profile, and stays in the optimizer", async () => {
-    const user = userEvent.setup();
-    await renderRoute("/builder");
-    await selectFixtureWeapon(user);
-    await user.click(screen.getByRole("button", { name: "Optimize" }));
-
-    await user.click(
-      await screen.findByRole("button", { name: /^(Edit progression|Use my progression)$/ }),
-    );
-    const panel = screen.getByRole("dialog", { name: "Your progression" });
-    await user.click(within(panel).getByRole("button", { name: "Done" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("complementary", { name: "Optimizer" })).toBeInTheDocument();
-  });
-
-  it("falls back to a prompt when the optimizer is opened with no weapon selected, and returns to the editor", async () => {
+  it("opens the first gun on Auto build from the home page's link", async () => {
     const user = userEvent.setup();
     await renderRoute("/builder?view=optimize");
+    await screen.findByText("1 weapons available on your profile");
+    await pickWeapon(user);
+    expect(await screen.findByRole("tab", { name: "Auto build" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
 
-    expect(await screen.findByText("Pick a weapon above to optimize.")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: /Back to editor/ }));
-
-    // Back in the editor view: the empty page says what to do.
+  it("opens as usual for a view it does not know", async () => {
+    await renderRoute("/builder?view=editor");
     expect(await screen.findByText("No gun picked")).toBeInTheDocument();
   });
 
@@ -280,33 +248,6 @@ describe("/builder on a first visit", () => {
     await screen.findByText("1 weapons available on your profile");
     // LL1 can't buy the stock alone; it comes with the gun.
     expect(stock()).toHaveTextContent("Comes with the gun");
-  });
-});
-
-describe("/builder optimize mode, in theorycraft with a profile set", () => {
-  beforeEach(() => localStorage.clear());
-
-  it("switches straight to the stored progression from the optimizer's profile line", async () => {
-    const user = userEvent.setup();
-    await renderRoute("/builder");
-    await screen.findByText("1 weapons");
-    await pickWeapon(user);
-    await waitFor(() => expect(fittedParts()).toHaveLength(2));
-    // Set a profile, then go back to theorycraft: the profile is kept, set aside.
-    await user.click(screen.getByRole("button", { name: "My progression…" }));
-    const panel = screen.getByRole("dialog", { name: "Your progression" });
-    await user.click(within(panel).getByRole("button", { name: "LL1" }));
-    await user.click(within(panel).getByRole("button", { name: "Done" }));
-    await user.click(screen.getByRole("button", { name: "Theorycraft" }));
-
-    await user.click(screen.getByRole("button", { name: "Optimize" }));
-    await user.click(await screen.findByRole("button", { name: "Use my progression" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "My progression…" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(await screen.findByRole("button", { name: "Edit progression" })).toBeInTheDocument();
   });
 });
 

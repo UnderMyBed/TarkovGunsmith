@@ -11,7 +11,7 @@ A modern, AI-first rebuild of the defunct [TarkovGunsmith](https://github.com/Xe
 >
 > `/` `/builder` `/builder/:id` `/builder/compare` `/builder/compare/:pairId`
 >
-> The site is the Builder (builder, optimizer, compare). The calculator, simulator, armor, matrix,
+> The site is the Builder (builder, Auto build, compare). The calculator, simulator, armor, matrix,
 > data and chart pages are parked: their components live in `apps/web/src/features/`, and their old
 > URLs (`/calc` `/sim` `/adc` `/aec` `/matrix` `/data` `/charts` `/smoke`) redirect to `/builder`.
 >
@@ -88,7 +88,7 @@ apps/builds-api       CF Worker — KV-backed build sharing
 packages/ballistics   Pure TS — penetration & damage math
 packages/tarkov-data  Typed, Zod-validated query layer over json.tarkov.dev
 packages/ui           Shared shadcn components, design tokens
-packages/optimizer    Pure TS — constraint solver behind Builder's "optimize"
+packages/optimizer    Pure TS — constraint solver behind the Builder's Auto build
 packages/og           Pure TS — Open Graph share cards (satori → resvg → PNG)
 packages/repo-guards  Vitest guards over repo config; tests only, nothing ships
 docs/                 ADRs and operations runbooks

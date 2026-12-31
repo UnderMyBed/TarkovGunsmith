@@ -1,3 +1,4 @@
+import type { BuildV6 } from "@tarkov/data";
 import { useId, useState, type ReactElement } from "react";
 import { Button, Dialog, DialogBody, DialogPanel, DialogTitle, Input } from "@tarkov/ui";
 
@@ -6,7 +7,11 @@ const BUILD_ID_REGEX = /^[abcdefghjkmnpqrstuvwxyz23456789]{8}$/;
 type Mode = "clone-both" | "paste-url" | "empty-right";
 
 export type CompareFromBuildConfirm =
-  { mode: "clone-both" } | { mode: "paste-url"; rightBuildId: string } | { mode: "empty-right" };
+  | { mode: "clone-both" }
+  | { mode: "paste-url"; rightBuildId: string }
+  | { mode: "empty-right" }
+  /** Not a choice in the dialog: Auto build hands over the build it found. */
+  | { mode: "with-build"; right: BuildV6 };
 
 interface CompareFromBuildDialogProps {
   open: boolean;

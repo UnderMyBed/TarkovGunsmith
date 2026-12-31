@@ -222,6 +222,15 @@ describe("locks", () => {
     );
   });
 
+  it("lock and unlock several parts as one step", () => {
+    const paths = ["sight", "rail", "rail", "sight_rear"];
+    const s = bench(FULL, { locked: ["rail/grip"] });
+    const all = run(s, { type: "setLocks", paths, locked: true });
+    expect(all.locked).toEqual(["rail/grip", "sight", "rail"]);
+    expect(run(all, { type: "setLocks", paths, locked: true })).toBe(all);
+    expect(run(all, { type: "setLocks", paths, locked: false }).locked).toEqual(["rail/grip"]);
+  });
+
   it("stay with a part that moves across, and go with one that comes off", () => {
     const s = bench(FULL, { locked: ["rail", "rail/grip", "rail/light"] });
     expect(run(s, { type: "fit", path: "rail", itemId: "short" }).locked).toEqual(["rail/grip"]);

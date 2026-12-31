@@ -1,24 +1,21 @@
 import type { Progression } from "@tarkov/data";
-import type { Objective, OptimizationResult } from "@tarkov/optimizer";
+import type { OptimizationResult } from "@tarkov/optimizer";
 
 /**
- * How an optimizer run ended. `infeasible-*` is the solver's typed failure reason;
- * `error` is a worker that crashed or could not be reached; `abandoned` is a run still going
- * when the optimizer left the page.
+ * How an Auto build ended. `infeasible-*` is the solver's typed reason for no build; `error` is a
+ * worker that crashed or could not be reached; `abandoned` is a run its panel or its limits left
+ * before it finished.
  */
-export type OptimizerOutcome =
-  "ok" | "timeout" | "cancelled" | "abandoned" | "error" | `infeasible-${string}`;
+export type AutoBuildOutcome = "ok" | "timeout" | "abandoned" | "error" | `infeasible-${string}`;
 
-/** How a run ended without a result from the solver. */
-export type OptimizerRunEnding = "cancelled" | "abandoned" | "error";
-
-export interface OptimizerRunAttrs {
-  readonly objective: Objective;
-  readonly outcome: OptimizerOutcome;
-  /** Wall-clock milliseconds from Run to the outcome, rounded. */
+export interface AutoBuildRunAttrs {
+  readonly outcome: AutoBuildOutcome;
+  /** Wall-clock milliseconds from the start to the end, rounded. */
   readonly ms: number;
-  /** Whether the search finished: true for a result or a proven failure. */
-  readonly exact: boolean;
+  /** How many goals were answered. */
+  readonly answered: number;
+  /** How many of those ran out of time. */
+  readonly timeouts: number;
 }
 
 /**
@@ -28,7 +25,7 @@ export interface OptimizerRunAttrs {
 export interface TrackEvents {
   weapon_selected: { readonly weaponId: string };
   mode_changed: { readonly mode: Progression["mode"] };
-  optimizer_run: OptimizerRunAttrs;
+  optimizer_run: AutoBuildRunAttrs;
   build_shared: undefined;
   build_loaded: { readonly source: "link" | "draft" };
   compare_opened: undefined;
@@ -84,20 +81,24 @@ export function resetTrackingForTests(): void {
   pending = [];
 }
 
-/** The `optimizer_run` attributes for a run that ended in `ending` after `ms`. */
-export function optimizerRunAttrs(
-  objective: Objective,
-  ending: OptimizationResult | OptimizerRunEnding,
+/**
+ * The `optimizer_run` attributes for an Auto build that gave `results` in `ms`. A run that finished
+ * is `ok` when any goal found a build, and `timeout` when every one ran out of time.
+ */
+export function autoBuildRunAttrs(
+  results: readonly OptimizationResult[],
+  ending: "done" | "abandoned" | "error",
   ms: number,
-): OptimizerRunAttrs {
-  const outcome: OptimizerOutcome =
-    typeof ending === "string"
-      ? ending
-      : ending.ok
-        ? "ok"
-        : ending.reason === "timeout"
-          ? "timeout"
-          : `infeasible-${ending.reason.replace(/^infeasible-/, "")}`;
-  const exact = outcome === "ok" || outcome.startsWith("infeasible-");
-  return { objective, outcome, ms: Math.round(ms), exact };
+): AutoBuildRunAttrs {
+  const timeouts = results.filter((r) => !r.ok && r.reason === "timeout").length;
+  const outcome = (): AutoBuildOutcome => {
+    if (ending !== "done") return ending;
+    for (const r of results) {
+      if (!r.ok && r.reason !== "timeout") {
+        return `infeasible-${r.reason.replace(/^infeasible-/, "")}`;
+      }
+    }
+    return results.some((r) => r.ok) ? "ok" : "timeout";
+  };
+  return { outcome: outcome(), ms: Math.round(ms), answered: results.length, timeouts };
 }

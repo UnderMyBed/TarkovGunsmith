@@ -3,7 +3,8 @@ import { z } from "zod";
 import { DraftBuilderPage } from "../features/builder/draft-builder-page.js";
 
 const builderSearchSchema = z.object({
-  view: z.enum(["editor", "optimize"]).optional(),
+  /** `?view=optimize` opens Auto build. Anything else opens the page as it is. */
+  view: z.literal("optimize").optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/builder")({
@@ -29,5 +30,9 @@ function BuilderRouteLayout() {
   // with no child segments. Any deeper URL falls through to the `<Outlet />`.
   const isExactBuilder = matchRoute({ to: "/builder" });
   const search = Route.useSearch();
-  return isExactBuilder ? <DraftBuilderPage view={search.view} /> : <Outlet />;
+  return isExactBuilder ? (
+    <DraftBuilderPage startOnAuto={search.view === "optimize"} />
+  ) : (
+    <Outlet />
+  );
 }

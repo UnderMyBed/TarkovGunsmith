@@ -21,6 +21,8 @@ export type WorkbenchAction =
   | { readonly type: "refit"; readonly index: number }
   | { readonly type: "clearAside" }
   | { readonly type: "toggleLock"; readonly path: string }
+  /** Lock or unlock the parts at several paths, as one step. Paths with no part are ignored. */
+  | { readonly type: "setLocks"; readonly paths: readonly string[]; readonly locked: boolean }
   /** Every part at once: an Auto build or a preset. The tray stays as it is. */
   | { readonly type: "replaceAll"; readonly attachments: Readonly<Record<string, string>> }
   | {
@@ -107,6 +109,8 @@ export function applyWorkbenchAction(
       return state.aside.length === 0 ? state : { ...state, aside: [] };
     case "toggleLock":
       return toggleLock(state, action.path);
+    case "setLocks":
+      return setLocks(state, action.paths, action.locked);
     case "replaceAll":
       return change(state, action.attachments, state.aside, need(ctx, state.weaponId));
     case "takeOff": {
@@ -176,4 +180,15 @@ function toggleLock(state: Workbench, path: string): Workbench {
   }
   if (state.attachments[path] === undefined) throw new Error(`Nothing to lock at ${path}`);
   return { ...state, locked: [...state.locked, path] };
+}
+
+function setLocks(state: Workbench, paths: readonly string[], lock: boolean): Workbench {
+  const change = paths.filter(
+    (p) => state.attachments[p] !== undefined && state.locked.includes(p) !== lock,
+  );
+  if (change.length === 0) return state;
+  const locked = lock
+    ? [...state.locked, ...new Set(change)]
+    : state.locked.filter((p) => !change.includes(p));
+  return { ...state, locked };
 }

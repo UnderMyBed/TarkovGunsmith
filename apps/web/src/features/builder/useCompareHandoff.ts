@@ -29,6 +29,7 @@ export const HANDOFF_KEYS = {
   left: "compare:leftPrefill",
   mode: "compare:mode",
   rightBuildId: "compare:rightBuildId",
+  right: "compare:rightPrefill",
   profile: "compare:profile",
 } as const;
 
@@ -49,6 +50,11 @@ export function useCompareHandoff(args: UseCompareHandoffArgs): UseCompareHandof
       sessionStorage.setItem(HANDOFF_KEYS.rightBuildId, result.rightBuildId);
     } else {
       sessionStorage.removeItem(HANDOFF_KEYS.rightBuildId);
+    }
+    if (result.mode === "with-build") {
+      sessionStorage.setItem(HANDOFF_KEYS.right, JSON.stringify(result.right));
+    } else {
+      sessionStorage.removeItem(HANDOFF_KEYS.right);
     }
     // Removed in theorycraft, so a profile from an earlier handoff never consumed cannot leak in.
     if (args.gate !== null) {

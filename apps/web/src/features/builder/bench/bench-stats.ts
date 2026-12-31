@@ -3,7 +3,7 @@ import type { PricesStatus } from "../build-price.js";
 import { formatRub } from "../build-price.js";
 import type { Direction } from "../delta.js";
 import { ergonomicsFloorNote, shownErgonomics } from "../ergonomics.js";
-import { oneDecimal } from "../stat-strip.js";
+import { oneDecimal } from "../figures.js";
 import type { BenchPrice } from "./bench-price.js";
 
 export interface BenchStat {

@@ -3,7 +3,7 @@ import type { OptimizationResult } from "@tarkov/optimizer";
 import {
   PENDING_LIMIT,
   connectTracking,
-  optimizerRunAttrs,
+  autoBuildRunAttrs,
   resetTrackingForTests,
   track,
 } from "./track.js";
@@ -16,11 +16,11 @@ describe("track", () => {
     connectTracking(sink);
     track("weapon_selected", { weaponId: "5447a9cd4bdc2dbd208b4567" });
     track("build_shared");
-    track("optimizer_run", { objective: "min-recoil", outcome: "ok", ms: 412, exact: true });
+    track("optimizer_run", { outcome: "ok", ms: 412, answered: 13, timeouts: 0 });
     expect(sink.mock.calls).toEqual([
       ["weapon_selected", { weaponId: "5447a9cd4bdc2dbd208b4567" }],
       ["build_shared", {}],
-      ["optimizer_run", { objective: "min-recoil", outcome: "ok", ms: "412", exact: "true" }],
+      ["optimizer_run", { outcome: "ok", ms: "412", answered: "13", timeouts: "0" }],
     ]);
   });
 
@@ -53,49 +53,32 @@ describe("track", () => {
   });
 });
 
-describe("optimizerRunAttrs", () => {
+describe("autoBuildRunAttrs", () => {
   const ok = { ok: true } as unknown as OptimizationResult;
   const failure = (reason: string) => ({ ok: false, reason, message: "" }) as OptimizationResult;
 
-  it("maps a result to ok, exact", () => {
-    expect(optimizerRunAttrs("min-recoil", ok, 412.6)).toEqual({
-      objective: "min-recoil",
+  it("is ok when any goal found a build, counting the ones out of time", () => {
+    expect(autoBuildRunAttrs([ok, failure("timeout"), ok], "done", 412.6)).toEqual({
       outcome: "ok",
       ms: 413,
-      exact: true,
+      answered: 3,
+      timeouts: 1,
     });
+    expect(autoBuildRunAttrs([failure("timeout")], "done", 1).outcome).toBe("timeout");
   });
 
   it.each([
-    ["weapon-unavailable", "infeasible-weapon-unavailable"],
     ["required-slot", "infeasible-required-slot"],
-    ["pin-conflict", "infeasible-pin-conflict"],
     ["infeasible-budget", "infeasible-budget"],
-    ["pinned-unpriced", "infeasible-pinned-unpriced"],
-    ["no-valid-combinations", "infeasible-no-valid-combinations"],
-  ])("maps the typed failure %s to %s, exact", (reason, outcome) => {
-    expect(optimizerRunAttrs("max-ergonomics", failure(reason), 10)).toMatchObject({
+    ["lock-conflict", "infeasible-lock-conflict"],
+  ])("maps the solver's %s to %s", (reason, outcome) => {
+    expect(autoBuildRunAttrs([failure("timeout"), failure(reason)], "done", 1).outcome).toBe(
       outcome,
-      exact: true,
-    });
+    );
   });
 
-  it("marks a timeout, a cancel, an abandoned run and a worker error as not exact", () => {
-    expect(optimizerRunAttrs("min-weight", failure("timeout"), 2000)).toMatchObject({
-      outcome: "timeout",
-      exact: false,
-    });
-    expect(optimizerRunAttrs("min-weight", "cancelled", 5)).toMatchObject({
-      outcome: "cancelled",
-      exact: false,
-    });
-    expect(optimizerRunAttrs("min-recoil", "abandoned", 5)).toMatchObject({
-      outcome: "abandoned",
-      exact: false,
-    });
-    expect(optimizerRunAttrs("max-accuracy", "error", 5)).toMatchObject({
-      outcome: "error",
-      exact: false,
-    });
+  it("says a run was left, or broke, whatever it had found", () => {
+    expect(autoBuildRunAttrs([ok], "abandoned", 5).outcome).toBe("abandoned");
+    expect(autoBuildRunAttrs([ok], "error", 5).outcome).toBe("error");
   });
 });

@@ -12,7 +12,7 @@ import { clearDraft, DRAFT_KEY, hasDraft, readDraft } from "./build-draft.js";
  * `loadSavedBuild`, the same load a shared build takes, so a draft written against older data
  * keeps every part it no longer places, as orphans. "New build" discards it.
  */
-export function DraftBuilderPage({ view }: { view?: "editor" | "optimize" }) {
+export function DraftBuilderPage({ startOnAuto = false }: { startOnAuto?: boolean }) {
   const [generation, setGeneration] = useState(0);
   const snapshot = useBuilderSnapshot();
   const stored = hasDraft(DRAFT_KEY);
@@ -38,7 +38,12 @@ export function DraftBuilderPage({ view }: { view?: "editor" | "optimize" }) {
   };
 
   return (
-    <DraftEditor key={generation} snapshot={snapshot.data} view={view} onNewBuild={newBuild} />
+    <DraftEditor
+      key={generation}
+      snapshot={snapshot.data}
+      startOnAuto={startOnAuto}
+      onNewBuild={newBuild}
+    />
   );
 }
 
@@ -48,11 +53,11 @@ export function DraftBuilderPage({ view }: { view?: "editor" | "optimize" }) {
  */
 function DraftEditor({
   snapshot,
-  view,
+  startOnAuto,
   onNewBuild,
 }: {
   snapshot: BuilderSnapshot | undefined;
-  view: "editor" | "optimize" | undefined;
+  startOnAuto: boolean;
   onNewBuild: () => void;
 }) {
   const [initialBuild] = useState(() => {
@@ -63,7 +68,7 @@ function DraftEditor({
   return (
     <BuilderPage
       initialBuild={initialBuild}
-      view={view}
+      startOnAuto={startOnAuto}
       draftKey={DRAFT_KEY}
       onNewBuild={onNewBuild}
     />

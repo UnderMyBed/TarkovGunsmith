@@ -1,13 +1,11 @@
 import type { Page } from "@playwright/test";
+import { test, expect } from "./upstream.js";
 import {
-  test,
-  expect,
-  OPTIMIZER_CHANGED_SLOTS,
-  STRONGEST_OPTIMIZED_RECOIL_CELL,
-} from "./upstream.js";
-import {
+  autoPanel,
+  autoPick,
   choosePreset,
   expectFitted,
+  openAutoBuild,
   pickFirstWeapon as pickFirst,
   stat,
 } from "./builder-helpers.js";
@@ -47,29 +45,10 @@ test.describe("recoil is expressed as a percentage", () => {
     const picked = await pickFirstWeapon(page);
     expect(picked, "the captured document must offer a weapon on the seeded profile").toBeTruthy();
 
-    // Drive the optimizer rather than hand-clicking slots: min-recoil is its
-    // default objective, so whatever it accepts is a genuine reduction.
-    await page.getByRole("button", { name: "Optimize", exact: true }).click();
-    await expect(page).toHaveURL(/\?view=optimize/);
-    await page.getByRole("button", { name: "Run", exact: true }).click();
-
-    const changedRows = page.locator('[role="treeitem"][aria-checked]');
-    await expect
-      .poll(async () => await changedRows.count(), { timeout: 20_000 })
-      .toBe(OPTIMIZER_CHANGED_SLOTS);
-
-    // Each changed row's recoil effect must be a real percentage. A fraction once hit a
-    // zero-decimal formatter and every row read "−0". The strongest proposed mod is a -0.24
-    // fraction, so its row has to read exactly -24.0 percent — one assertion covering both the
-    // unit and the scale. Less recoil is an improvement, so the effect also carries the
-    // screen-reader "better" that keeps the direction from resting on colour alone.
-    const effects = page.locator("[data-effect]");
-    await expect
-      .poll(async () => await effects.allTextContents(), { timeout: 10_000 })
-      .toContain(`${STRONGEST_OPTIMIZED_RECOIL_CELL} better`);
-
-    await page.getByRole("button", { name: "Apply ticked changes" }).click();
-    await expect(page).not.toHaveURL(/\?view=optimize/);
+    // Drive Auto build rather than hand-picking parts: its lowest recoil is a genuine reduction.
+    await openAutoBuild(page);
+    await autoPick(page, "Lowest recoil").click();
+    await autoPanel(page).getByRole("button", { name: "Use this build" }).click();
 
     // The build's own recoil moved by whole points, not by the hundredths the 100x error left.
     for (const label of ["Vert. recoil", "Horiz. recoil"]) {
