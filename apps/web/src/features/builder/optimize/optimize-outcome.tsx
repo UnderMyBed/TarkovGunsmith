@@ -223,6 +223,17 @@ function describe({
         hint: failure.paths.length === 1 ? "Unpin it." : "Unpin all of them.",
         actions: unpin(failure.paths, failure.paths.map(pinLabel).join(", ")),
       };
+    case "lock-conflict":
+      return {
+        heading: "Locked parts in the way",
+        message: failure.message,
+        hint: null,
+        actions: (
+          <Button variant="secondary" onClick={onBack}>
+            Dismiss
+          </Button>
+        ),
+      };
     case "no-valid-combinations":
       return {
         heading: "No build fits together",

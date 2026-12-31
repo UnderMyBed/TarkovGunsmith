@@ -11,6 +11,18 @@ import type { BallisticWeapon, WeaponSpec } from "@tarkov/ballistics";
 /** What the solver optimizes first. Ties go to the cheaper build, then to the one with fewer parts. */
 export type Objective = "min-recoil" | "max-ergonomics" | "min-weight" | "max-accuracy";
 
+/**
+ * Ergonomics and recoil together: the build with the highest
+ * `(1 − recoilWeight) · ergonomics − recoilWeight · 100 · recoilModifier`, both summed over its
+ * parts. No build is better on both than the one it returns, unless the weight is 0 or 1, where
+ * the figure it leaves out is not looked at.
+ */
+export interface BlendObjective {
+  readonly type: "blend";
+  /** From 0 (only ergonomics) to 1 (only recoil). */
+  readonly recoilWeight: number;
+}
+
 export interface OptimizationConstraints {
   /**
    * Hard cap in RUB on the whole build — the weapon (or the preset it is bought as) plus its
@@ -28,6 +40,13 @@ export interface OptimizationConstraints {
    * the solver's to choose. The result's {@link PinReport} says which pins it kept.
    */
   readonly pinnedSlots: ReadonlyMap<string, string | null>;
+  /**
+   * Slot path → the part that stays there, in every build returned. What it sits on may change,
+   * but only to a part that still holds it. A locked part skips the availability gate; one with
+   * no price the profile can pay counts as nothing toward the price and the budget, and the
+   * result names it in `unpricedLocks`. A pin a lock contradicts is ignored.
+   */
+  readonly lockedSlots?: ReadonlyMap<string, string>;
 }
 
 export interface OptimizationInput {
@@ -42,7 +61,7 @@ export interface OptimizationInput {
   /** Every attachable part (output of `usePartCatalog`): mods, barrels, scopes, magazines, ammo. */
   readonly parts: readonly AttachablePart[];
   readonly constraints: OptimizationConstraints;
-  readonly objective: Objective;
+  readonly objective: Objective | BlendObjective;
   /** Wall-clock safety net in milliseconds. Default 2000. */
   readonly timeoutMs?: number;
   /**
@@ -88,6 +107,8 @@ export type OptimizationResult =
       readonly build: BuildV6;
       readonly stats: WeaponSpec;
       readonly pins: PinReport;
+      /** Locked parts the price leaves out: no price for them is known under the profile. */
+      readonly unpricedLocks: readonly string[];
     }
   | {
       /** The safety net fired before the search finished. */
@@ -112,6 +133,18 @@ export type OptimizationResult =
       readonly ok: false;
       readonly reason: "pin-conflict";
       readonly paths: readonly string[];
+      readonly message: string;
+    }
+  | {
+      /**
+       * Complete builds exist, but none keeps every locked part (or, under a budget, none that
+       * does has a known price). With `alone`, unlocking any one of `paths` is enough;
+       * otherwise `paths` are to be unlocked together.
+       */
+      readonly ok: false;
+      readonly reason: "lock-conflict";
+      readonly paths: readonly string[];
+      readonly alone: boolean;
       readonly message: string;
     }
   | {

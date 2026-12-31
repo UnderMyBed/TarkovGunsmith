@@ -18,7 +18,7 @@ import {
   type WeaponTree,
 } from "@tarkov/data";
 import { weaponSpec, type BallisticWeapon } from "@tarkov/ballistics";
-import type { Objective, OptimizationInput } from "../types.js";
+import type { BlendObjective, Objective, OptimizationInput } from "../types.js";
 
 /**
  * Random optimizer inputs in upstream's shapes — part records with trader offers, presets
@@ -299,6 +299,29 @@ export function randomRecords(rnd: () => number, limit: number): RecordsCase | n
   };
 }
 
+/**
+ * `c` with one to three locks, most on parts of one build of it so that some build keeps them
+ * all, the rest on any part or an unknown id; and half the time a mixed goal.
+ */
+export function withLocks(c: RecordsCase, rnd: () => number): RecordsCase {
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)]!;
+  const nonEmpty = c.builds.filter((b) => Object.keys(b).length > 0);
+  // Mostly from a build the rules allow, so that most cases have an answer.
+  const free = { budget: true, dropPins: new Set(c.input.constraints.pinnedSlots.keys()) };
+  const allowed = nonEmpty.filter((b) => judge(c, b, free) !== null);
+  const filled = Object.entries(pick(allowed.length > 0 && rnd() < 0.65 ? allowed : nonEmpty));
+  const lockedSlots = new Map<string, string>();
+  for (let k = 1 + Math.floor(rnd() * 3); k > 0; k--) {
+    const [path, id] = pick(filled);
+    const r = rnd();
+    lockedSlots.set(path, r < 0.9 ? id : r < 0.97 ? pick([...c.catalog.keys()]) : "ghost");
+  }
+  const objective: Objective | BlendObjective =
+    rnd() < 0.5 ? { type: "blend", recoilWeight: Math.floor(rnd() * 11) / 10 } : c.input.objective;
+  const constraints = { ...c.input.constraints, lockedSlots };
+  return { ...c, input: { ...c.input, objective, constraints } };
+}
+
 export interface Judged {
   readonly rating: number;
   /** Parts whose price is unknown. */
@@ -325,7 +348,12 @@ export interface Relax {
   readonly conflicts?: boolean;
   /** Pins, by path, to ignore. */
   readonly dropPins?: ReadonlySet<string>;
+  /** Locks, by path, to ignore. */
+  readonly dropLocks?: ReadonlySet<string>;
 }
+
+/** What a locked part nobody prices costs: nothing. */
+const UNPAID_OFFER: BuyForEntry = offer(0, 1);
 
 /** A listing the profile can use, at no known price: how a pinned part is placed. */
 const UNPRICED_OFFER: BuyForEntry = offer(null, 1);
@@ -334,8 +362,24 @@ const UNPRICED_OFFER: BuyForEntry = offer(null, 1);
  * How the Builder scores this build, or `null` when it is not one the optimizer may return:
  * a conflict, an empty required slot, an orphan, a broken pin, a part no weapon path can get,
  * or over the budget. A part kept on a pin skips the availability gate: where the profile
- * cannot buy it, it is priced as a listing of unknown price, as the optimizer places it.
+ * cannot buy it, it is priced as a listing of unknown price, as the optimizer places it. A
+ * locked part no price is known for costs nothing.
  */
+/** What the page's price rule says the build costs, or `null` when some part has no known price. */
+export function pagePrice(
+  c: RecordsCase,
+  attachments: Readonly<Record<string, string>>,
+): number | null {
+  const { slotTree, weaponItem, presets, constraints } = c.input;
+  const { placed } = resolveBuild(slotTree, attachments, c.catalog);
+  const price = buildPriceUnder(constraints.profile, {
+    weapon: { ...weaponItem, id: "w" },
+    parts: placed.map((p) => p.part),
+    presets,
+  });
+  return price.status === "priced" ? price.totalRUB : null;
+}
+
 export function judge(
   c: RecordsCase,
   attachments: Readonly<Record<string, string>>,
@@ -356,9 +400,15 @@ export function judge(
     }
   };
   walk("w", "");
+  const locks = new Map(
+    [...(input.constraints.lockedSlots ?? [])].filter(([at]) => !relax.dropLocks?.has(at)),
+  );
+  for (const [at, id] of locks) if (resolved.attachments[at] !== id) return null;
+  const contradicted = (at: string, pin: string | null) =>
+    locks.has(at) || (pin === null && [...locks.keys()].some((l) => l.startsWith(`${at}/`)));
   const kept = new Set<string>();
   for (const [at, pin] of relax.pins ? [] : input.constraints.pinnedSlots) {
-    if (relax.dropPins?.has(at)) continue;
+    if (relax.dropPins?.has(at) || contradicted(at, pin)) continue;
     const s = visible.get(at);
     if (s === undefined) continue;
     if (pin === null) {
@@ -376,9 +426,13 @@ export function judge(
   const unbuyablePin = (p: (typeof resolved.placed)[number]) =>
     (kept.has(p.path) || (relax.pins === true && pins.get(p.path) === p.itemId)) &&
     !itemAvailability(p.part, gate).available;
+  const unpaidLock = (p: (typeof resolved.placed)[number]) =>
+    locks.has(p.path) && priceUnder(gate, p.part) === null;
+  const priced = resolved.placed.filter((p) => !unpaidLock(p));
   const placed = [
-    ...resolved.placed.filter((p) => !unbuyablePin(p)).map((p) => p.part),
-    ...resolved.placed.filter(unbuyablePin).map((p) => ({ ...p.part, buyFor: [UNPRICED_OFFER] })),
+    ...priced.filter((p) => !unbuyablePin(p)).map((p) => p.part),
+    ...priced.filter(unbuyablePin).map((p) => ({ ...p.part, buyFor: [UNPRICED_OFFER] })),
+    ...resolved.placed.filter(unpaidLock).map((p) => ({ ...p.part, buyFor: [UNPAID_OFFER] })),
   ];
   const weapon = { ...input.weaponItem, id: "w" };
   const price = buildPriceUnder(gate, { weapon, parts: placed, presets: input.presets });
@@ -388,12 +442,18 @@ export function judge(
     if (price.status !== "priced" || price.totalRUB > budget) return null;
   }
   const spec = weaponSpec(input.weapon, placed.map(adaptMod));
-  const rating = {
-    "min-recoil": spec.verticalRecoil,
-    "max-ergonomics": -spec.ergonomics,
-    "min-weight": spec.weight,
-    "max-accuracy": spec.accuracy,
-  }[input.objective];
+  const { objective } = input;
+  const rating =
+    typeof objective === "object"
+      ? // The random weapon's vertical recoil is 100, so its spec reads 100 × (1 + Σ modifiers).
+        objective.recoilWeight * spec.verticalRecoil -
+        (1 - objective.recoilWeight) * spec.ergonomics
+      : {
+          "min-recoil": spec.verticalRecoil,
+          "max-ergonomics": -spec.ergonomics,
+          "min-weight": spec.weight,
+          "max-accuracy": spec.accuracy,
+        }[objective];
   return {
     rating,
     unknown: price.status === "priced" ? 0 : price.unpriced.length,
@@ -411,6 +471,7 @@ export function unpricedPinPaths(c: RecordsCase): Set<string> {
   const paths = weaponPaths(gate, c.input.weaponItem, c.input.presets);
   const found = new Set<string>();
   for (const [at, pin] of c.input.constraints.pinnedSlots) {
+    if (c.input.constraints.lockedSlots?.has(at) === true) continue;
     const part = pin === null ? undefined : c.catalog.get(pin);
     if (part === undefined || priceUnder(gate, part) !== null) continue;
     // A way to buy the gun prices the part only when its own price is known.

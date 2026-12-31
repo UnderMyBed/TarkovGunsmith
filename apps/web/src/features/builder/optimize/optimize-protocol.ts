@@ -1,4 +1,9 @@
-import { optimize, type OptimizationInput, type OptimizationResult } from "@tarkov/optimizer";
+import {
+  optimize,
+  type Objective,
+  type OptimizationInput,
+  type OptimizationResult,
+} from "@tarkov/optimizer";
 
 /**
  * The wall-clock limit the Builder gives the solver, in milliseconds. Sent with every run so
@@ -11,9 +16,12 @@ export const PROGRESS_INTERVAL_MS = 100;
 
 /**
  * What the main thread posts to the optimizer worker: the input `optimize()` takes, without
- * `onProgress` — a function cannot cross the thread boundary; the worker supplies its own.
+ * `onProgress` — a function cannot cross the thread boundary; the worker supplies its own — and
+ * with one of the goals the optimizer view offers.
  */
-export type OptimizeRequest = Omit<OptimizationInput, "onProgress">;
+export type OptimizeRequest = Omit<OptimizationInput, "onProgress" | "objective"> & {
+  readonly objective: Objective;
+};
 
 /** What the optimizer worker posts back: progress while it solves, then one result or error. */
 export type OptimizeReply =

@@ -1,5 +1,6 @@
 export { optimize } from "./optimize.js";
 export type {
+  BlendObjective,
   DroppedPin,
   DroppedPinReason,
   Objective,

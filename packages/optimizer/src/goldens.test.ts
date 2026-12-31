@@ -17,7 +17,7 @@ import {
 } from "@tarkov/data";
 import { weaponSpec } from "@tarkov/ballistics";
 import { optimize } from "./optimize.js";
-import type { Objective } from "./types.js";
+import type { BlendObjective, Objective } from "./types.js";
 
 /*
  * Real upstream records for three weapons (`scripts/optimizer-goldens.ts` writes them), built
@@ -49,9 +49,13 @@ const OBJECTIVES: Objective[] = ["min-recoil", "max-ergonomics", "min-weight", "
 
 function run(
   name: string,
-  objective: Objective,
+  objective: Objective | BlendObjective,
   profile: PriceGate,
-  extra: { budgetRub?: number; pins?: Record<string, string | null> } = {},
+  extra: {
+    budgetRub?: number;
+    pins?: Record<string, string | null>;
+    locks?: Record<string, string>;
+  } = {},
 ) {
   const id = idOf(name);
   const item = weapons.find((w) => w.id === id)!;
@@ -66,6 +70,7 @@ function run(
       profile,
       pinnedSlots: new Map(Object.entries(extra.pins ?? {})),
       ...(extra.budgetRub === undefined ? {} : { budgetRub: extra.budgetRub }),
+      ...(extra.locks === undefined ? {} : { lockedSlots: new Map(Object.entries(extra.locks)) }),
     },
     objective,
     // The safety net is not under test, and coverage on a shared runner is slow.
@@ -155,6 +160,40 @@ describe("goldens — real weapons", () => {
       const pinned = valid(name, run(name, "min-recoil", LL4, { pins: { [path]: itemId } }), LL4);
       expect(pinned.result.build.attachments[path], name).toBe(itemId);
       expect(pinned.result.pins, name).toEqual({ honoured: [path], dropped: [] });
+    }
+  }, 120_000);
+
+  it("trades ergonomics for recoil steadily as the weight moves, between the two extremes", () => {
+    for (const name of Object.values(fixture.weapons)) {
+      const stats = [0, 0.25, 0.5, 0.75, 1].map(
+        (recoilWeight) =>
+          valid(name, run(name, { type: "blend", recoilWeight }, LL4), LL4).result.stats,
+      );
+      const top = valid(name, run(name, "max-ergonomics", LL4), LL4).result.stats;
+      const low = valid(name, run(name, "min-recoil", LL4), LL4).result.stats;
+      expect(stats[0]!.ergonomics, name).toBeCloseTo(top.ergonomics, 9);
+      expect(stats.at(-1)!.verticalRecoil, name).toBeCloseTo(low.verticalRecoil, 9);
+      for (let i = 1; i < stats.length; i++) {
+        expect(stats[i]!.ergonomics, name).toBeLessThanOrEqual(stats[i - 1]!.ergonomics + 1e-9);
+        expect(stats[i]!.verticalRecoil, name).toBeLessThanOrEqual(
+          stats[i - 1]!.verticalRecoil + 1e-9,
+        );
+      }
+    }
+  }, 120_000);
+
+  it("keeps each part of the M4A1's fullest preset when it alone is locked", () => {
+    const name = "Colt M4A1";
+    const fullest = [...presets[idOf(name)]!].sort(
+      (a, b) => Object.keys(b.attachments).length - Object.keys(a.attachments).length,
+    )[0]!;
+    const nested = Object.entries(fullest.attachments).filter(([path]) => path.includes("/"));
+    expect(nested.length).toBeGreaterThan(5);
+    for (const [path, id] of nested) {
+      const outcome = run(name, { type: "blend", recoilWeight: 0.4 }, null, {
+        locks: { [path]: id },
+      });
+      expect(valid(name, outcome, null).result.build.attachments[path], path).toBe(id);
     }
   }, 120_000);
 });

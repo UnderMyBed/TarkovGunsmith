@@ -11,6 +11,7 @@ import {
 import { pinReport } from "./pins.js";
 import { buildProblem, UNKNOWN_PRICE, type Problem } from "./problem.js";
 import { SolveTimeout } from "./relaxed.js";
+import type { Found } from "./search.js";
 import { solve } from "./solve.js";
 import type { OptimizationInput, OptimizationResult } from "./types.js";
 
@@ -109,11 +110,46 @@ function unavailableMessage(input: OptimizationInput): string {
 }
 
 /**
+ * The locked parts the build's price leaves out: no price for them is known, and the cheapest
+ * way to buy the weapon comes with fewer copies than the build holds. Of ways that cost the
+ * same, the one that leaves out the least counts.
+ */
+function unpricedLocks(problem: Problem, attachments: Found["attachments"]): string[] {
+  const unsold = new Set(
+    [...problem.locks.values()].filter((id) => problem.parts.get(id)!.price >= UNKNOWN_PRICE),
+  );
+  const copies = new Map<string, number>();
+  for (const [at, id] of Object.entries(attachments)) {
+    const free = unsold.has(id) && problem.locks.has(at);
+    copies.set(id, (copies.get(id) ?? 0) + (free ? 0 : 1));
+  }
+  const free = (id: string) => [...problem.locks.values()].filter((l) => l === id).length;
+  const ways = problem.paths.map(({ price, covers }) => {
+    let total = price;
+    for (const [id, n] of copies) {
+      total += Math.max(0, n - (covers.get(id) ?? 0)) * problem.parts.get(id)!.price;
+    }
+    const left = [...unsold].filter((id) => copies.get(id)! + free(id) > (covers.get(id) ?? 0));
+    return { total, left };
+  });
+  ways.sort((a, b) => a.total - b.total || a.left.length - b.left.length);
+  return ways[0]!.left;
+}
+
+/**
  * The best build for the objective, exactly: no build that fills every required slot, has no
- * clashing parts, keeps the pins and fits the budget does better on the objective, and among
- * those that tie none is cheaper, and among those none has fewer parts. See `search.ts` for how.
+ * clashing parts, keeps the pins and the locks and fits the budget does better on the
+ * objective, and among those that tie none is cheaper, and among those none has fewer parts.
+ * See `search.ts` for how.
  */
 export function optimize(input: OptimizationInput): OptimizationResult {
+  const { objective } = input;
+  if (
+    typeof objective === "object" &&
+    !(objective.recoilWeight >= 0 && objective.recoilWeight <= 1)
+  ) {
+    throw new RangeError(`A recoil weight is from 0 to 1, not ${objective.recoilWeight}`);
+  }
   const deadline = Date.now() + (input.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   const catalog = partsById(input.parts);
   const problem = buildProblem(input, catalog);
@@ -152,9 +188,10 @@ export function optimize(input: OptimizationInput): OptimizationResult {
         input.weapon,
         placed.map((p) => adaptMod(p.part)),
       ),
-      pins: pinReport(tree.graph, tree.weaponId, attachments, input.constraints.pinnedSlots, (id) =>
+      pins: pinReport(tree.graph, tree.weaponId, attachments, problem.pins, (id) =>
         catalog.has(id),
       ),
+      unpricedLocks: unpricedLocks(problem, attachments),
     };
   } catch (error) {
     // A refusal is true of every build there is: it stands when the question of whether any

@@ -1,11 +1,12 @@
 # `@tarkov/optimizer`
 
 Pure-TypeScript solver for Tarkov weapon builds. Given a weapon, its slot tree, the part
-catalog, constraints (profile, budget, pinned slots) and an objective (min-recoil /
-max-ergonomics / min-weight / max-accuracy), `optimize` returns the best build exactly: every
-required slot filled, no two parts that clash, every pin kept wherever its path exists, inside
-the budget — and no such build scores better on the objective, then costs less, then has fewer
-parts. When none exists it says why.
+catalog, constraints (profile, budget, pinned slots, locked slots) and an objective (min-recoil
+/ max-ergonomics / min-weight / max-accuracy, or a weighted mix of ergonomics and recoil),
+`optimize` returns the best build exactly: every required slot filled, no two parts that clash,
+every pin kept wherever its path exists, every locked part kept, inside the budget — and no such
+build scores better on the objective, then costs less, then has fewer parts. When none exists it
+says why.
 
 ## How it works
 
@@ -32,7 +33,14 @@ parts. When none exists it says why.
   failure's `cause`), the pins (naming the ones the build that breaks the fewest breaks, found
   with the pins made soft: a pinned part still sits at its own path), a required slot nothing obtainable fills, parts that come only with the gun and are needed more
   often than any way to buy it supplies them, or parts that cannot be fitted together.
+  Locks no build keeps are named after the pins and before the required slots: each one that is
+  enough to undo alone, or else a set to undo together.
 - `pins.ts` — which pins the build keeps, and why it drops the rest.
+
+A **pin** and a **lock** differ in what they promise. A pin is kept only if the build still has
+its path; a lock always is, so whatever holds the locked part must have the slots for it. A
+locked part skips the availability gate. One nobody sells the profile, at no known price, counts
+as nothing toward the price and the budget, and the result names it in `unpricedLocks`.
 
 Prices follow `@tarkov/data`'s `buildPriceUnder` rule: the weapon by its cheapest path plus
 every part that path does not supply. An unknown price never fits a budget, and ranks after any
@@ -60,7 +68,8 @@ accuracy modifiers out, so nothing confirms the factor matches the game.
   never changes the result. The Builder runs `optimize` in a Web Worker
   (`apps/web/src/features/builder/optimize/optimize.worker.ts`).
 - **Tests:** unit tests per module; `solve.property.test.ts` checks 400 random problems against
-  a brute-force oracle; `goldens.test.ts` runs real M4A1, AKM and RSASS records
+  a brute-force oracle; `optimize.property.test.ts` does the same from upstream-shaped records,
+  with and without locks and mixed goals; `goldens.test.ts` runs real M4A1, AKM and RSASS records
   (`src/__fixtures__/goldens.json`, written by `scripts/optimizer-goldens.ts`) and pins the
   optima an independent MILP found. Coverage is enforced at 100% lines, branches, functions and
   statements.
