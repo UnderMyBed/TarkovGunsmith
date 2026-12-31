@@ -1,48 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { PricedPreset, WeaponListItem } from "@tarkov/data";
-import { tinyTree } from "../../test/tiny-tree.js";
-import {
-  coversOf,
-  describeBuildPrice,
-  formatRub,
-  priceBuild,
-  pricesStatus,
-  totalOf,
-} from "./build-price.js";
-
-const names: Record<string, string> = { gun: "M4A1", grip: "Grip", stock: "Stock" };
-const nameOf = (id: string) => names[id] ?? id;
-
-describe("describeBuildPrice", () => {
-  it("states a total only when every price is known", () => {
-    expect(describeBuildPrice({ status: "priced", totalRUB: 82_984, presetId: null }, nameOf)).toBe(
-      "₽82,984",
-    );
-    expect(
-      describeBuildPrice(
-        { status: "unknown", knownRUB: 29_985, unpriced: ["grip", "stock"], presetId: null },
-        nameOf,
-      ),
-    ).toBe("₽29,985 known; no price for Grip, Stock");
-    expect(describeBuildPrice({ status: "unobtainable", missing: ["gun"] }, nameOf)).toBe(
-      "Can't be bought: M4A1",
-    );
-  });
-
-  it("says when another way to buy the build, with a price not known, may cost less", () => {
-    expect(
-      describeBuildPrice(
-        {
-          status: "priced",
-          totalRUB: 55_000,
-          presetId: "p-default",
-          cheaperUnpriced: { presetId: null, knownRUB: 38_000, unpriced: ["grip"] },
-        },
-        nameOf,
-      ),
-    ).toBe("₽55,000; may cost less bought another way (no price for Grip)");
-  });
-});
+import type { PricedPreset } from "@tarkov/data";
+import { coversOf, formatRub, pricesStatus, totalOf } from "./build-price.js";
 
 describe("totalOf / formatRub", () => {
   it("is the total of a fully priced build, else null", () => {
@@ -64,24 +22,6 @@ describe("pricesStatus", () => {
       pricesStatus({ data: undefined, error: new Error("json.tarkov.dev answered 503") }),
     ).toEqual({ state: "error", message: "json.tarkov.dev answered 503" });
     expect(pricesStatus({ data: undefined, error: null })).toEqual({ state: "loading" });
-  });
-});
-
-describe("priceBuild", () => {
-  const tree = tinyTree("w1", [{ nameId: "muzzle", name: "Muzzle", items: ["m"] }]);
-  const weapon = { id: "w1", types: [], buyFor: [] } as unknown as WeaponListItem;
-
-  it("waits for the weapon and a tree of the same weapon", () => {
-    expect(priceBuild(null, undefined, tree, {}, new Map(), [])).toBeNull();
-    expect(priceBuild(null, weapon, undefined, {}, new Map(), [])).toBeNull();
-    expect(priceBuild(null, { ...weapon, id: "w2" }, tree, {}, new Map(), [])).toBeNull();
-  });
-
-  it("prices the weapon it is given", () => {
-    expect(priceBuild(null, weapon, tree, {}, new Map(), [])).toEqual({
-      status: "unobtainable",
-      missing: ["w1"],
-    });
   });
 });
 

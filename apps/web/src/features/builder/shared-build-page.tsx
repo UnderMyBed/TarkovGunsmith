@@ -6,7 +6,6 @@ import {
   loadSavedBuild,
   useBuilderSnapshot,
   useLoadBuild,
-  usePlayerProfile,
   visibleSlots,
   type BuildV6,
 } from "@tarkov/data";
@@ -16,7 +15,6 @@ import { createBuild } from "../builds/saved-builds.js";
 import { dataDate } from "../nav/data-date.js";
 import { PAGE } from "../nav/page.js";
 import { ProfileNotice } from "../profile/profile-notice.js";
-import { authorsProfile, profileText } from "../profile/profile-text.js";
 import { AREAS, areaOf } from "./bench/areas.js";
 import { benchStats, priceStat } from "./bench/bench-stats.js";
 import { BuildPicture } from "./bench/build-picture.js";
@@ -32,6 +30,8 @@ import { coversOf } from "./build-price.js";
 import { GameDataErrorCard } from "./game-data-error.js";
 import { PricesLine } from "./prices-line.js";
 import { QuestNameProvider, useQuestName } from "./quest-names.js";
+import { CopyLink } from "./share-link.js";
+import { useSharedGate } from "./shared-gate.js";
 import { useBuilderState, type UseBuilderStateResult } from "./useBuilderState.js";
 
 const HEADING = "text-[27px] font-bold leading-[1.15]";
@@ -74,14 +74,7 @@ export function SharedBuildPage({ id }: { id: string }) {
 
 function SharedBuild({ build }: { build: BuildV6 }) {
   const navigate = useNavigate();
-  const { profile, hasProfile } = usePlayerProfile();
-  const { profileSnapshot } = build;
-  const author = useMemo(
-    () => (profileSnapshot === undefined ? null : authorsProfile(profileSnapshot)),
-    [profileSnapshot],
-  );
-  // Checked against the reader's profile, or the author's when the reader has none.
-  const gate = hasProfile ? profile : (author?.gate ?? null);
+  const { gate, who, priceText } = useSharedGate(build.profileSnapshot);
   const builder = useBuilderState({
     initial: { build, locked: [], aside: [], bought: null },
     gate,
@@ -143,21 +136,13 @@ function SharedBuild({ build }: { build: BuildV6 }) {
           This build&apos;s gun is no longer in the game.
         </p>
       ) : bench ? (
-        <SharedBench
-          builder={builder}
-          bench={bench}
-          who={hasProfile || author === null ? "you" : "author"}
-        />
+        <SharedBench builder={builder} bench={bench} who={who} />
       ) : (
         <Skeleton rows={6} height="4rem" />
       )}
       <footer className="text-13 text-[var(--color-muted-foreground)]">
         <p>
-          {hasProfile
-            ? `Prices are the cheapest you can get at ${profileText(profile)}.`
-            : author !== null
-              ? `Prices are the cheapest at ${author.text}, as the author had when sharing.`
-              : "Prices are the cheapest with everything unlocked."}
+          {priceText}
           {builder.dataAsOf !== null && ` Data from tarkov.dev, ${dataDate(builder.dataAsOf)}.`}
         </p>
         <PricesLine prices={builder.prices} />
@@ -282,35 +267,6 @@ function SharedBench({
         })}
       </section>
     </div>
-  );
-}
-
-/** Copies this page's address, or shows it when the browser refuses the clipboard. */
-function CopyLink() {
-  const [copied, setCopied] = useState<"yes" | "refused" | null>(null);
-  const url = window.location.origin + window.location.pathname;
-  return (
-    <>
-      <span
-        role="status"
-        className={copied === null ? "sr-only" : "text-13 text-[var(--color-muted-foreground)]"}
-      >
-        {copied === "yes" && "Link copied"}
-        {copied === "refused" && url}
-      </span>
-      <Button
-        variant="secondary"
-        className="h-11"
-        onClick={() => {
-          void navigator.clipboard.writeText(url).then(
-            () => setCopied("yes"),
-            () => setCopied("refused"),
-          );
-        }}
-      >
-        Copy link
-      </Button>
-    </>
   );
 }
 

@@ -1,9 +1,8 @@
 import type { WeaponSpec } from "@tarkov/ballistics";
 import type { PricesStatus } from "../build-price.js";
 import { formatRub } from "../build-price.js";
-import type { Direction } from "../delta.js";
 import { ergonomicsFloorNote, shownErgonomics } from "../ergonomics.js";
-import { oneDecimal } from "../figures.js";
+import { oneDecimal, type Direction } from "../figures.js";
 import type { BenchPrice } from "./bench-price.js";
 import { cannot, type Buyer } from "./where-to-buy.js";
 
@@ -19,23 +18,31 @@ export interface BenchStat {
 
 const two = (value: number) => value.toFixed(2);
 
-/** How `now` compares with the default preset's `was`: "14.2 better", "Same as stock". */
-export function against(
+/** How `now` compares with `was`: "14.2 better", or `null` when no shown digit differs. */
+export function change(
+  now: number,
+  was: number,
+  lowerIsBetter: boolean,
+  format: (value: number) => string,
+): Pick<BenchStat, "note" | "direction"> | null {
+  const delta = now - was;
+  if (Math.abs(delta) < 0.005 || Number(format(Math.abs(delta))) === 0) return null;
+  const better = lowerIsBetter ? delta < 0 : delta > 0;
+  return {
+    note: `${format(Math.abs(delta))} ${better ? "better" : "worse"}`,
+    direction: better ? "better" : "worse",
+  };
+}
+
+/** {@link change} against the default preset, where there is one: "Same as stock". */
+function against(
   now: number,
   was: number | undefined,
   lowerIsBetter: boolean,
   format: (value: number) => string,
 ): Pick<BenchStat, "note" | "direction"> {
   if (was === undefined) return { note: "", direction: null };
-  const delta = now - was;
-  if (Math.abs(delta) < 0.005 || Number(format(Math.abs(delta))) === 0) {
-    return { note: "Same as stock", direction: null };
-  }
-  const better = lowerIsBetter ? delta < 0 : delta > 0;
-  return {
-    note: `${format(Math.abs(delta))} ${better ? "better" : "worse"}`,
-    direction: better ? "better" : "worse",
-  };
+  return change(now, was, lowerIsBetter, format) ?? { note: "Same as stock", direction: null };
 }
 
 /** The six measured stats of the strip, against `stock`: the gun's default preset. */

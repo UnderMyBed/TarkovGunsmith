@@ -46,8 +46,8 @@ export interface BenchProps {
   builder: UseBuilderStateResult;
   bench: BenchParts;
   spec: WeaponSpec;
-  /** Compare the build with another one for the same gun. */
-  onCompare: (attachments: Readonly<Record<string, string>>) => void;
+  /** Compare the build with another one for the same gun, called `name`. */
+  onCompare: (attachments: Readonly<Record<string, string>>, name: string) => void;
 }
 
 /** Where the focus goes once a change has rendered. */
@@ -276,7 +276,7 @@ export function Bench({ builder, bench, spec, onCompare }: BenchProps) {
       auto={auto}
       nameOf={nameOf}
       onUse={applyAuto}
-      onCompare={(point) => onCompare(point.attachments)}
+      onCompare={(point, name) => onCompare(point.attachments, name)}
       onEscape={() => backToCard(slot.path)}
       onActed={() => setFocus({ to: "panel" })}
       works={
@@ -385,7 +385,6 @@ export function Bench({ builder, bench, spec, onCompare }: BenchProps) {
                   const preset = builder.weaponPresets.find((p) => p.id === id);
                   return preset ? presetAvailability(preset, gate) : null;
                 }}
-                mode={gate === null ? "theorycraft" : "progression"}
                 onApply={(next) => {
                   setAsked(null);
                   builder.applyPreset(next);

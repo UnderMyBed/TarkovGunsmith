@@ -1,5 +1,12 @@
 import { useCallback, useState } from "react";
-import { useSaveBuild, ORPHANED_CAP, type BuildV6 } from "@tarkov/data";
+import {
+  ORPHANED_CAP,
+  SavePairError,
+  useSaveBuild,
+  useSavePair,
+  type BuildPair,
+  type BuildV6,
+} from "@tarkov/data";
 import { track } from "../../observability/track.js";
 
 /** Why a build cannot be shared as it stands, or `null` when it can. */
@@ -9,48 +16,53 @@ export function shareBlockedReason(build: Pick<BuildV6, "orphaned">): string | n
     : null;
 }
 
-export interface UseShareBuildArgs {
-  /** The build to share (`toBuildPayload`), or `null` when no weapon is selected. */
-  build: BuildV6 | null;
-}
-
-export interface UseShareBuildResult {
+/** A link being made, or made. */
+export interface ShareLink {
   /** The link, from a successful share until {@link reset}. */
   shareUrl: string | null;
   /** Whether the link reached the clipboard, which the browser may refuse. */
   copied: boolean;
   share: () => void;
-  /** Drops the link: the build it was made for has changed. */
+  /** Drops the link: what it was made for has changed. */
   reset: () => void;
   isSaving: boolean;
-  saveFailed: boolean;
+  /** Why the last try made no link, or `null`. */
+  failure: string | null;
   /** Why sharing is refused right now ({@link shareBlockedReason}), or `null`. */
   blocked: string | null;
 }
 
 /**
- * POSTs the current build to the builds-api and copies the resulting link to the clipboard.
- * `share()` reads `args` fresh on every call (it's a plain function, not memoized), and stamps
- * the build with the time it is shared.
+ * Stores `payload` with `save` and copies its link, which opens on this site at `path` and the id
+ * it was given. `share()` sends what `payload` is on that render, stamped with the time.
  *
  * A build holding more orphaned ids than a saved build may carry is not sent: the orphans are
  * the saved build's own data, so the user dismisses them rather than the share dropping some.
  */
-export function useShareBuild(args: UseShareBuildArgs): UseShareBuildResult {
-  const saveMutation = useSaveBuild();
+function useShareLink<T extends { createdAt: string }>(
+  save: Pick<
+    ReturnType<typeof useSaveBuild> | ReturnType<typeof useSavePair>,
+    "isPending" | "error" | "reset"
+  > & {
+    mutate: (payload: T, options: { onSuccess: (saved: { id: string }) => void }) => void;
+  },
+  payload: T | null,
+  path: string,
+  blocked: string | null,
+  onShared?: () => void,
+): ShareLink {
   const [link, setLink] = useState<{ url: string; copied: boolean } | null>(null);
-  const blocked = args.build === null ? null : shareBlockedReason(args.build);
-  const { reset: resetMutation } = saveMutation;
+  const { reset: resetMutation, error } = save;
 
   function share() {
-    if (args.build === null || blocked !== null) return;
-    saveMutation.mutate(
-      { ...args.build, createdAt: new Date().toISOString() },
+    if (payload === null || blocked !== null) return;
+    save.mutate(
+      { ...payload, createdAt: new Date().toISOString() },
       {
-        onSuccess: (result) => {
-          track("build_shared");
-          // The SPA's own origin, so the link opens /builder/$id and not the Worker's JSON.
-          const url = `${window.location.origin}/builder/${result.id}`;
+        onSuccess: ({ id }) => {
+          onShared?.();
+          // The SPA's own origin, so the link opens the page and not the Worker's JSON.
+          const url = `${window.location.origin}${path}/${id}`;
           setLink({ url, copied: false });
           void navigator.clipboard.writeText(url).then(
             () => setLink({ url, copied: true }),
@@ -73,8 +85,27 @@ export function useShareBuild(args: UseShareBuildArgs): UseShareBuildResult {
     copied: link?.copied ?? false,
     share,
     reset,
-    isSaving: saveMutation.isPending,
-    saveFailed: Boolean(saveMutation.error),
+    isSaving: save.isPending,
+    failure:
+      error === null
+        ? null
+        : error instanceof SavePairError && error.status === 429
+          ? "That's every link you can make today. Try again tomorrow."
+          : "The link couldn't be made. Try again.",
     blocked,
   };
+}
+
+/** Shares a build (`toBuildPayload`); `null` while there is none. */
+export function useShareBuild({ build }: { build: BuildV6 | null }): ShareLink {
+  const blocked = build === null ? null : shareBlockedReason(build);
+  return useShareLink(useSaveBuild(), build, "/builder", blocked, () => track("build_shared"));
+}
+
+/** Shares a comparison; `null` while either side is empty. */
+export function useSharePair(pair: BuildPair | null): ShareLink {
+  const blocked = [pair?.left, pair?.right]
+    .map((side) => (side && "orphaned" in side ? shareBlockedReason(side) : null))
+    .find((reason) => reason !== null);
+  return useShareLink(useSavePair(), pair, "/builder/compare", blocked ?? null);
 }

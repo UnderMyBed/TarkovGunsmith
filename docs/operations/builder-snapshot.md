@@ -146,12 +146,7 @@ already among its weapon's offers, tagged with the preset; its own flea listing 
 preset as the listing's player-level gate (`flea`), or `null` when upstream flags the preset
 `noFlea`, and priced from the preset's id.
 
-Starting a build of a gun starts it from the default. Choosing a weapon on a Compare side whose
-profile can't buy the default starts from the cheapest preset the profile can buy (known price
-first, then short name, then id), or from the default when it can buy none; a weapon chosen
-before live prices arrive is seeded again once they do, unless the side was edited in between.
-
-A weapon without presets starts empty. Loading
+Starting a build of a gun starts it from the default. A weapon without presets starts empty. Loading
 a saved build, a v1 link or a comparison never applies a preset, and applying a preset from the
 picker leaves a loaded build's orphaned parts listed until they are dismissed.
 

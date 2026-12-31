@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { savePair, loadPair, forkPair, LoadPairError, SavePairError } from "./pairsApi.js";
+import { savePair, loadPair, LoadPairError, SavePairError } from "./pairsApi.js";
 import type { BuildPairV1 } from "./pair-schema.js";
 import type { BuildV5 } from "./build-schema.js";
 
@@ -151,46 +151,6 @@ describe("loadPair", () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(200, { notAPair: true }));
     await expect(loadPair(fetchImpl, "abc23456")).rejects.toMatchObject({
       code: "invalid-schema",
-    });
-  });
-});
-
-describe("forkPair", () => {
-  it("POSTs to /api/pairs/:id/fork and returns { id, url }", async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockResolvedValue(jsonResponse(201, { id: "xyz98765", url: "https://x/pairs/xyz98765" }));
-    const res = await forkPair(fetchImpl, "abc23456");
-    expect(res).toEqual({ id: "xyz98765", url: "https://x/pairs/xyz98765" });
-    expect(fetchImpl).toHaveBeenCalledWith(
-      "/api/pairs/abc23456/fork",
-      expect.objectContaining({ method: "POST" }),
-    );
-  });
-
-  it("validates id format", async () => {
-    const fetchImpl = vi.fn();
-    await expect(forkPair(fetchImpl, "BAD-ID")).rejects.toMatchObject({
-      code: "invalid-id",
-    });
-  });
-
-  it("throws a SavePairError on a non-201 response", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(new Response("nope", { status: 500 }));
-    await expect(forkPair(fetchImpl, "abc23456")).rejects.toThrow(/forkPair failed.*500/);
-    await expect(forkPair(fetchImpl, "abc23456")).rejects.toMatchObject({
-      name: "SavePairError",
-      status: 500,
-    });
-  });
-
-  it("reports a status of null when the request never reaches the Worker", async () => {
-    const cause = new TypeError("Failed to fetch");
-    const fetchImpl = vi.fn().mockRejectedValue(cause);
-    await expect(forkPair(fetchImpl, "abc23456")).rejects.toMatchObject({
-      name: "SavePairError",
-      status: null,
-      cause,
     });
   });
 });

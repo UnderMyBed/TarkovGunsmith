@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { toBuildPayload, usePlayerProfile } from "@tarkov/data";
 import { Button, Skeleton } from "@tarkov/ui";
 import { ProfileNotice } from "../profile/profile-notice.js";
@@ -7,10 +8,9 @@ import { PAGE } from "../nav/page.js";
 import { Bench } from "./bench/bench.js";
 import { BuildHeading } from "./bench/build-heading.js";
 import { ShareDialog } from "./bench/share-dialog.js";
-import { CompareFromBuildDialog } from "./compare/compare-from-build-dialog.js";
+import { writeSides, type CompareSide } from "./compare/compare-sides.js";
 import { QuestNameProvider } from "./quest-names.js";
 import { useBuilderState, type OpenedBuild } from "./useBuilderState.js";
-import { useCompareHandoff } from "./useCompareHandoff.js";
 import { useSaveMetadata } from "./useSaveMetadata.js";
 import { useShareBuild } from "./useShareBuild.js";
 
@@ -19,9 +19,8 @@ const ACTION = "h-11 px-3 sm:px-4";
 
 /**
  * The editor of one of the player's builds: its heading and its {@link Bench}. Composition only:
- * the build lives in `useBuilderState`, its name and notes in `useSaveMetadata`, sharing in
- * `useShareBuild`, and the way to Compare in `useCompareHandoff`. Every edit is saved under `id`
- * as it is made; opening the page writes nothing.
+ * the build lives in `useBuilderState`, its name and notes in `useSaveMetadata`, and sharing in
+ * `useShareBuild`. Every edit is saved under `id` as it is made; opening the page writes nothing.
  */
 export function BuilderPage({ id, initial }: { id: string; initial: OpenedBuild }) {
   const { gate } = usePlayerProfile();
@@ -44,18 +43,18 @@ export function BuilderPage({ id, initial }: { id: string; initial: OpenedBuild 
     bought: builder.bought,
   });
   const shareBuild = useShareBuild({ build: builder.selectedWeapon ? builder.currentBuild : null });
-  const compareHandoff = useCompareHandoff({ build: builder.currentBuild, gate });
   const [sharing, setSharing] = useState(false);
   const [undone, setUndone] = useState("");
   const weapon = builder.selectedWeapon;
+  const navigate = useNavigate();
+  const compareWith = (right: CompareSide | null) => {
+    // A build this browser refused to save is not in the saved one.
+    writeSides({ left: kept ? { saved: id } : { build: builder.currentBuild }, right });
+    void navigate({ to: "/builder/compare" });
+  };
 
   return (
     <QuestNameProvider>
-      <CompareFromBuildDialog
-        open={compareHandoff.isOpen}
-        onClose={compareHandoff.close}
-        onConfirm={compareHandoff.confirm}
-      />
       <div className={PAGE}>
         {!kept && (
           <p
@@ -90,7 +89,7 @@ export function BuilderPage({ id, initial }: { id: string; initial: OpenedBuild 
               >
                 Undo
               </Button>
-              <Button variant="secondary" className={ACTION} onClick={compareHandoff.open}>
+              <Button variant="secondary" className={ACTION} onClick={() => compareWith(null)}>
                 Compare
               </Button>
               <Button
@@ -112,10 +111,12 @@ export function BuilderPage({ id, initial }: { id: string; initial: OpenedBuild 
                 builder={builder}
                 bench={builder.bench}
                 spec={builder.spec}
-                onCompare={(attachments) =>
-                  compareHandoff.confirm({
-                    mode: "with-build",
-                    right: toBuildPayload({ weaponId: weapon.id, attachments, orphaned: [] }, {}),
+                onCompare={(attachments, name) =>
+                  compareWith({
+                    build: toBuildPayload(
+                      { weaponId: weapon.id, attachments, orphaned: [] },
+                      { name },
+                    ),
                   })
                 }
               />
@@ -135,7 +136,6 @@ export function BuilderPage({ id, initial }: { id: string; initial: OpenedBuild 
         meta={saveMeta}
         share={shareBuild}
         canAttachProfile={gate !== null}
-        onShare={shareBuild.share}
       />
     </QuestNameProvider>
   );

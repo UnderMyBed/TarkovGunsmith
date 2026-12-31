@@ -1,28 +1,21 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { DEFAULT_PROFILE } from "@tarkov/data";
 import { renderRoute } from "../test/render-route.js";
+import { saveTestBuild } from "../test/saved-build.js";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  localStorage.clear();
+  sessionStorage.clear();
 });
 
-/**
- * `/builder/compare/$pairId`'s file-based parent is `/builder/compare`
- * (`routes/builder.compare.tsx`, confirmed via `getParentRoute` in the generated
- * `route-tree.gen.ts`). In TanStack Router, every ancestor in a matched route chain must
- * render `<Outlet />` for a descendant's component to mount — `builder.compare.tsx` now
- * does that (mirroring `BuilderRouteLayout` in `builder.tsx`), so `LoadedComparePage` —
- * the component that owns `useLoadPair`, the loading skeleton, and every `LoadErrorCard`
- * branch — actually mounts for a `/builder/compare/$pairId` URL.
- *
- * `useLoadPair` hits the builds-api Worker via the GLOBAL `fetch` (same-origin
- * `/api/pairs/:id`), NOT through the TarkovJsonClient — see `packages/tarkov-data/src/
- * hooks/useLoadPair.ts` and `pairsApi.ts`. So these tests stub `globalThis.fetch` rather
- * than the test client, same pattern as `builder.$id.test.tsx`.
- */
+/* A comparison opened from its link. `useLoadPair` asks the builds-api through the global `fetch`,
+ * so these tests stub that. */
 
 const VALID_ID = "abcdefgh"; // 8 chars from the builds-api id alphabet (pairsApi.ts's regex).
 
@@ -41,116 +34,112 @@ const leftBuild = {
   createdAt: new Date().toISOString(),
 };
 
+const card = (which: "Left" | "Right") =>
+  within(screen.getByRole("region", { name: `${which} build` }));
+
+/** Opens the link of a comparison stored as `pair`. */
+async function openPair(pair: object) {
+  const stored = { v: 1, createdAt: new Date().toISOString(), left: null, right: null, ...pair };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(stored)));
+  const rendered = await renderRoute(`/builder/compare/${VALID_ID}`);
+  await screen.findByRole("region", { name: "Left build" });
+  return { user: userEvent.setup(), ...rendered };
+}
+
 describe("/builder/compare/$pairId", () => {
-  it("shows a loading skeleton while the pair fetch is pending, and never falls back to the blank draft", async () => {
-    // A never-resolving fetch keeps the query in flight so the skeleton stays visible.
+  it("says it is loading, and doesn't offer to pick builds meanwhile", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(() => new Promise(() => {})),
     );
     await renderRoute(`/builder/compare/${VALID_ID}`);
-
     expect(await screen.findByRole("status", { busy: true })).toBeInTheDocument();
-    // The blank-draft toolbar (`ComparePage`'s "Save comparison") must NOT render — that
-    // was the bug: the parent swallowing the child and showing an empty draft instead.
-    expect(screen.queryByRole("button", { name: "Save comparison" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Pick a build" })).not.toBeInTheDocument();
   });
 
-  it("shows an invalid-id error without ever calling fetch", async () => {
-    // A segment that's URL-safe (unlike e.g. "???", which the URL parser would read as the
-    // start of a query string rather than a path segment) but fails `PAIR_ID_REGEX` — wrong
-    // alphabet and length, same shape as builder.$id.test.tsx's invalid-id case.
+  it("refuses an id that can't be one without asking for it", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     await renderRoute("/builder/compare/not-a-valid-id");
-    expect(await screen.findByText("Invalid comparison id")).toBeInTheDocument();
+    expect(await screen.findByText("This link isn’t right")).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("shows a not-found error on HTTP 404, with a link back to a fresh comparison", async () => {
+  it("says when there is none, with a way to compare builds of your own", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
     await renderRoute(`/builder/compare/${VALID_ID}`);
-    expect(await screen.findByText("Comparison not found")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Start a new comparison" })).toHaveAttribute(
+    expect(await screen.findByText("This comparison doesn’t exist")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Compare builds of yours" })).toHaveAttribute(
       "href",
       "/builder/compare",
     );
   });
 
-  it("shows an unreachable error when the network request itself fails, and Retry re-fetches", async () => {
+  it("tries again when it couldn't be reached", async () => {
     const fetchMock = vi.fn().mockRejectedValue(new Error("network down"));
     vi.stubGlobal("fetch", fetchMock);
     await renderRoute(`/builder/compare/${VALID_ID}`);
-    expect(await screen.findByText("Couldn't reach comparison storage")).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-
-    await (
-      await import("@testing-library/user-event")
-    ).default
-      .setup()
-      .click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("The comparison didn’t load")).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
 
-  it("loads a saved pair and renders CompareWorkspace with it — the actual regression this fixes", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        jsonResponse({
-          v: 1,
-          createdAt: new Date().toISOString(),
-          left: leftBuild,
-          right: null,
-        }),
-      ),
-    );
-    await renderRoute(`/builder/compare/${VALID_ID}`);
-
-    // `CompareToolbar` shows "Save as new link" (not "Save comparison") once a pairId is
-    // present — this is the loaded-pair toolbar, not the blank draft's.
-    expect(await screen.findByRole("button", { name: "Save as new link" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Save comparison" })).not.toBeInTheDocument();
-
-    // Side A hydrated from the loaded pair's `left` build (1 attachment); side B is the
-    // pair's `right: null`.
-    // "incomplete": the fixture M4A1's receiver slot is required, as it is upstream, and these
-    // builds leave it empty.
-    expect(await screen.findByText("1 attached · incomplete")).toBeInTheDocument();
-    expect(screen.getByText("No build selected.")).toBeInTheDocument();
+  it("shows both builds under its name and notes, against the author's profile", async () => {
+    await openPair({
+      name: "Budget or not",
+      description: "Same grip",
+      left: { ...leftBuild, name: "Cheap" },
+      right: { ...leftBuild, name: "Dear", attachments: {} },
+      leftProfile: DEFAULT_PROFILE,
+    });
+    expect(screen.getByRole("heading", { level: 1, name: "Budget or not" })).toBeInTheDocument();
+    expect(screen.getByText("Same grip")).toBeInTheDocument();
+    expect(card("Left").getByRole("heading", { name: "Cheap" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "1 part differs" })).toBeInTheDocument();
+    expect(screen.getByText(/as the author had when sharing/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
   });
 
-  it("keeps a v1 and a v2 side, migrated like /builder/$id, rather than dropping them", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        jsonResponse({
-          v: 1,
-          createdAt: new Date().toISOString(),
-          left: {
-            version: 1,
-            weaponId: "w-m4a1",
-            modIds: ["mod-muzzle", "mod-vanished"],
-            createdAt: new Date().toISOString(),
-          },
-          right: {
-            version: 2,
-            weaponId: "w-m4a1",
-            attachments: { mod_muzzle: "mod-muzzle", mod_stock: "mod-stock" },
-            orphaned: [],
-            createdAt: new Date().toISOString(),
-          },
-        }),
-      ),
-    );
-    await renderRoute(`/builder/compare/${VALID_ID}`);
+  it("carries on as the player's own comparison once another build is picked", async () => {
+    saveTestBuild({ weaponId: "w-m4a1", name: "Mine" });
+    const { user, router } = await openPair({ left: { ...leftBuild, name: "Cheap" } });
+    const yours = await screen.findByRole("list", { name: "Your builds" });
+    await user.click(within(yours).getByRole("button", { name: /^Mine/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/builder/compare"));
+    expect(await screen.findByRole("region", { name: "Stats" })).toBeInTheDocument();
+    expect(card("Left").getByRole("heading", { name: "Cheap" })).toBeInTheDocument();
+    expect(card("Right").getByRole("heading", { name: "Mine" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+  });
 
-    // Both sides are on screen: the v1 side places its muzzle and orphans the id the game data
-    // does not hold; the v2 side keeps both of its parts.
-    // "incomplete": the fixture M4A1's receiver slot is required, as it is upstream, and these
-    // builds leave it empty.
-    expect(await screen.findByText("1 attached · incomplete")).toBeInTheDocument();
-    expect(screen.getByText("2 attached · incomplete")).toBeInTheDocument();
-    expect(screen.queryByText("No build selected.")).not.toBeInTheDocument();
-    expect(screen.getByText("mod-vanished — not a part the Builder knows")).toBeInTheDocument();
+  it("opens one saved with both sides empty", async () => {
+    await openPair({ name: "Blank" });
+    expect(screen.getByRole("heading", { level: 1, name: "Blank" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Pick a build" })).toBeInTheDocument();
+  });
+
+  it("reads builds of the first two versions, and names a part it can't place", async () => {
+    await openPair({
+      left: {
+        version: 1,
+        weaponId: "w-m4a1",
+        modIds: ["mod-muzzle", "mod-vanished"],
+        createdAt: new Date().toISOString(),
+      },
+      right: {
+        version: 2,
+        weaponId: "w-m4a1",
+        attachments: { mod_muzzle: "mod-muzzle", mod_stock: "mod-stock" },
+        orphaned: [],
+        createdAt: new Date().toISOString(),
+      },
+    });
+    expect(card("Left").getByText("1 part")).toBeInTheDocument();
+    expect(
+      card("Left").getByText(/is no longer in the game|doesn't fit the gun/),
+    ).toBeInTheDocument();
+    expect(card("Right").getByText("2 parts")).toBeInTheDocument();
   });
 });

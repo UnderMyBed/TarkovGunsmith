@@ -141,10 +141,17 @@ test.describe("Auto build", () => {
     await autoPick(page, "Highest ergonomics").click();
     await autoPanel(page).getByRole("button", { name: "Compare" }).click();
     await expect(page).toHaveURL(/\/builder\/compare$/);
-    // Both sides hold a gun, and they are not the same build.
-    await expect(page.getByRole("tree", { name: "Slots" })).toHaveCount(2);
-    const parts = page.locator('[data-slot-path="mod_stock"] [data-fitted-part]');
-    const [yours, picked] = await parts.allTextContents();
-    expect(picked).not.toBe(yours);
+    await expect(page.getByRole("region", { name: "Left build" })).toContainText("24 parts, yours");
+    await expect(
+      page
+        .getByRole("region", { name: "Right build" })
+        .getByRole("heading", { name: /^Auto build, highest ergonomics/ }),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole("region", { name: "Stats" })
+        .getByRole("row")
+        .filter({ has: page.getByRole("rowheader", { name: "Ergonomics" }) }),
+    ).toContainText(/[\d.]+ better/);
   });
 });

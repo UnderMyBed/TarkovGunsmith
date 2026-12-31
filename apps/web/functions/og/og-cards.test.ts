@@ -194,9 +194,8 @@ describe("/og/pair/:pairId over stored records", () => {
   });
 
   it("gates each side on the pair's own profile for it, not the build's embedded one", async () => {
-    // Compare prices a side under `leftProfile` / `rightProfile`, or with every gate open when
-    // the pair has none (`compare-workspace.tsx`); a profile embedded in the side's build is
-    // not what it reads.
+    // A side is priced under `leftProfile` / `rightProfile`, or with every gate open when the
+    // pair has none; a profile embedded in the side's build is not what counts.
     const pairProfile = { ...DEFAULT_PROFILE, flea: true, level: 30 };
     const embedded = { ...DEFAULT_PROFILE, level: 2 };
     const side = {

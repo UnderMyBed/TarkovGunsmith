@@ -45,12 +45,11 @@ test.describe("design system — styles reach the browser", () => {
     page,
   }) => {
     await page.goto("/builder/compare", { waitUntil: "networkidle" });
-    // Rendered unconditionally by CompareToolbar, and enabled while no pair is loaded.
-    const save = page.getByRole("button", { name: "Save comparison" });
-    await expect(save).toBeEnabled({ timeout: 15_000 });
+    const button = page.getByRole("button", { name: "Pick a build" }).first();
+    await expect(button).toBeEnabled({ timeout: 15_000 });
 
-    await focusByKeyboard(page, save);
-    const { outlineStyle, boxShadow } = await focusStyles(save);
+    await focusByKeyboard(page, button);
+    const { outlineStyle, boxShadow } = await focusStyles(button);
 
     expect(outlineStyle, "focus-visible:outline-none did not apply").toBe("none");
     expect(boxShadow, "the focus ring that replaces the UA outline paints nothing").not.toBe(

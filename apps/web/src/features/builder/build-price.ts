@@ -1,34 +1,4 @@
-import {
-  buildPriceUnder,
-  resolveBuild,
-  type AttachablePart,
-  type BuildPrice,
-  type PriceGate,
-  type PricedPreset,
-  type WeaponListItem,
-  type WeaponTree,
-} from "@tarkov/data";
-
-/**
- * What a build costs under `gate`: the weapon by its cheapest path, preset or receiver, plus
- * every part on the weapon that path does not come with ({@link buildPriceUnder}). Only parts
- * on the weapon count, one per filled slot, as for stats.
- *
- * `null` until the weapon, its slot tree and the part catalog are all in hand. A missing
- * price is never `0`: see `price-under.ts` in `@tarkov/data`.
- */
-export function priceBuild(
-  gate: PriceGate,
-  weapon: WeaponListItem | undefined,
-  tree: WeaponTree | undefined,
-  attachments: Readonly<Record<string, string>>,
-  byId: ReadonlyMap<string, AttachablePart>,
-  presets: readonly PricedPreset[],
-): BuildPrice | null {
-  if (weapon === undefined || tree === undefined || tree.weaponId !== weapon.id) return null;
-  const parts = resolveBuild(tree, attachments, byId).placed.map((e) => e.part);
-  return buildPriceUnder(gate, { weapon, parts, presets });
-}
+import type { BuildPrice, PricedPreset } from "@tarkov/data";
 
 /** The total a build price can be compared by: known only when every price on it is. */
 export function totalOf(price: BuildPrice | null): number | null {
@@ -40,24 +10,6 @@ const RUB = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 /** `₽82,984`. */
 export function formatRub(value: number): string {
   return `₽${RUB.format(value)}`;
-}
-
-/**
- * One line saying what a build costs, naming what keeps it from a total: the parts with no
- * price, or the parts (or weapon) the gate cannot get. A total that another way of buying the
- * build, with prices not known, may undercut says so. `nameOf` names an item id.
- */
-export function describeBuildPrice(price: BuildPrice, nameOf: (id: string) => string): string {
-  switch (price.status) {
-    case "priced":
-      return price.cheaperUnpriced === undefined
-        ? formatRub(price.totalRUB)
-        : `${formatRub(price.totalRUB)}; may cost less bought another way (no price for ${price.cheaperUnpriced.unpriced.map(nameOf).join(", ")})`;
-    case "unknown":
-      return `${formatRub(price.knownRUB)} known; no price for ${price.unpriced.map(nameOf).join(", ")}`;
-    case "unobtainable":
-      return `Can't be bought: ${price.missing.map(nameOf).join(", ")}`;
-  }
 }
 
 /** Where live prices stand, for the line that says how old they are. */

@@ -258,8 +258,9 @@ describe("Auto build", () => {
     await user.click(await pick(/^Highest ergonomics/));
     await user.click(panel().getByRole("button", { name: "Compare" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/builder/compare"));
-    await waitFor(() => expect(sessionStorage.getItem("compare:rightPrefill")).toBeNull());
-    expect((await screen.findAllByText(/M4A1/)).length).toBeGreaterThan(1);
+    expect(
+      await screen.findByRole("heading", { name: /^Auto build, highest ergonomics/ }),
+    ).toBeInTheDocument();
   });
 
   it("offers another try when the solver breaks", async () => {

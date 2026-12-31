@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DEFAULT_PROFILE, SnapshotVersionError, type BuilderDataSource } from "@tarkov/data";
+import { readSides } from "../features/builder/compare/compare-sides.js";
 import { readSavedBuild } from "../features/builds/saved-builds.js";
 import { cardFor, fittedParts, optionFor, statOf } from "../test/build-page.js";
 import { renderRoute } from "../test/render-route.js";
@@ -143,9 +144,29 @@ describe("/builds/$id", () => {
     const { router } = await renderRoute(path);
     await bench();
     await user.click(screen.getByRole("button", { name: "Compare" }));
-    const dialog = screen.getByRole("dialog", { name: "Compare this build" });
-    await user.click(within(dialog).getByRole("button", { name: "Compare" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/builder/compare"));
+    expect(readSides()).toEqual({ left: { saved: "mine" }, right: null });
+    expect(await screen.findByRole("link", { name: "Back to the build" })).toHaveAttribute(
+      "href",
+      path,
+    );
+  });
+
+  it("hands Compare the build itself when the browser won't save it", async () => {
+    const user = userEvent.setup();
+    const path = saveTestBuild({ weaponId: GUN, attachments: STOCK_PARTS });
+    await renderRoute(path);
+    await bench();
+    const session = new Map<string, string>();
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation((key) => session.get(key) ?? null);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+      if (this === localStorage) throw new Error("full");
+      session.set(key, value);
+    });
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+    await user.type(screen.getByLabelText("Build name"), "Unsaved{Enter}");
+    await user.click(screen.getByRole("button", { name: "Compare" }));
+    expect(readSides().left).toMatchObject({ build: { name: "Unsaved" } });
   });
 });
 

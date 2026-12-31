@@ -121,35 +121,10 @@ export async function loadPair(fetchImpl: typeof fetch, id: string): Promise<Bui
   }
 
   // Pairs embed whole builds, so they need the same version upgrade `loadBuild` does.
-  // Without it an older embedded build reaches `useCompareDraft`, which drops any side
-  // that isn't the current version — the build disappears from the comparison with no
-  // error shown. That has been live since the v5 bump: every v4 side in a saved pair is
-  // already vanishing today.
   const pair = parsed.data;
   return {
     ...pair,
     left: pair.left === null ? null : upgradeLoadedBuild(pair.left),
     right: pair.right === null ? null : upgradeLoadedBuild(pair.right),
   };
-}
-
-/**
- * Fork an existing pair — server creates a fresh id pointing at a deep copy,
- * so the caller can safely mutate without affecting the original. Validates
- * the id format before the network call for symmetry with `loadPair`.
- */
-export async function forkPair(fetchImpl: typeof fetch, id: string): Promise<SavePairResponse> {
-  if (!PAIR_ID_REGEX.test(id)) {
-    throw new LoadPairError("invalid-id", `Pair id "${id}" is malformed`);
-  }
-  let res: Response;
-  try {
-    res = await fetchImpl(`${PAIRS_ENDPOINT}/${id}/fork`, { method: "POST" });
-  } catch (cause) {
-    throw new SavePairError(null, "forkPair failed: couldn't reach pair storage", cause);
-  }
-  if (res.status !== 201) {
-    throw new SavePairError(res.status, `forkPair failed: HTTP ${res.status}`);
-  }
-  return parseSaveResponse(await res.json());
 }

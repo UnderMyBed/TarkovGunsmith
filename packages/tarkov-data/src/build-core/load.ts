@@ -10,17 +10,16 @@ import {
 } from "../build-migrations.js";
 import type { BuilderSnapshot } from "../snapshot/types.js";
 import { snapshotPartsById, snapshotWeaponTree } from "../snapshot/views.js";
-import { applyBuildAction } from "./reducer.js";
+import { settle } from "./reducer.js";
 
 /**
  * A saved build of any version, brought to the current one and checked against the game data:
- * the one load path for `/builder/$id`, a loaded comparison's two sides, a build pasted into
- * Compare, and the Builder's handoff to Compare.
+ * the one load path for a player's own build, a shared one, and both sides of a comparison.
  *
  * - v1 places its bare mod ids on the frozen legacy tree (`migrateV1ToV2`): each one in the
  *   first free slot that allows it, and any with no free slot left in `orphaned`. v2 to v5
  *   step up through the migrations.
- * - Every attachment not on the weapon then moves to `orphaned` (`applyBuildAction`'s `load`):
+ * - Every attachment not on the weapon then moves to `orphaned` ({@link settle}):
  *   a part beneath an empty parent, one its slot no longer takes, or one the game data no
  *   longer holds. Nothing is dropped, and nothing is capped here. `orphaned` lists ids, so
  *   two copies of one part that are both off the weapon appear in it once.
@@ -34,11 +33,7 @@ export function loadSavedBuild(build: Build, snapshot: BuilderSnapshot): BuildV6
     : null;
   const v6 = toV6(build, tree === null ? null : legacyV1MigrationSlots(tree));
   if (tree === null) return orphanUnknown(v6, snapshotPartsById(snapshot));
-  const state = applyBuildAction(
-    { weaponId: v6.weaponId, attachments: {}, orphaned: [] },
-    { type: "load", build: { ...v6, attachments: v6.attachments, orphaned: v6.orphaned } },
-    { tree, parts: snapshotPartsById(snapshot) },
-  );
+  const state = settle(v6, v6.attachments, { tree, parts: snapshotPartsById(snapshot) });
   return { ...v6, attachments: state.attachments, orphaned: state.orphaned };
 }
 

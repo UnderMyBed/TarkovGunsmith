@@ -2,7 +2,6 @@ import type { BuildV6, PlayerProfile } from "../build-schema.js";
 import { CURRENT_BUILD_VERSION } from "../build-schema.js";
 import type { ConflictFields } from "../conflicts.js";
 import type { WeaponTree } from "../queries/slot-graph.js";
-import { attach } from "./attach.js";
 import { resolveBuild } from "./resolve.js";
 
 /** The part of a build its editor changes: the weapon, what is on it, and what is not. */
@@ -14,55 +13,10 @@ export interface BuildState {
   readonly orphaned: string[];
 }
 
-/** The weapon's slot tree and the parts it can hold: what the actions that read slots need. */
+/** The weapon's slot tree and the parts it can hold: what a change to its slots is checked against. */
 export interface BuildContext {
   readonly tree: WeaponTree;
   readonly parts: ReadonlyMap<string, ConflictFields>;
-}
-
-export type BuildAction =
-  /** A saved build arriving: whatever is not on the weapon moves to `orphaned`. */
-  | { readonly type: "load"; readonly build: BuildState }
-  /** A new weapon, starting from `seed` (a placed preset, or `{}`). Orphans go with the old one. */
-  | {
-      readonly type: "changeWeapon";
-      readonly weaponId: string;
-      readonly seed: Readonly<Record<string, string>>;
-    }
-  /** Fit `itemId` at `path`, or empty it with `null`. */
-  | { readonly type: "attach"; readonly path: string; readonly itemId: string | null }
-  | { readonly type: "dismissOrphaned" };
-
-/**
- * The one build reducer: each Compare side uses it as it is, and the Builder through
- * `applyWorkbenchAction`, which adds locks and the tray.
- *
- * Every action that sets attachments ends with them resolved against `ctx.tree`: what is on the
- * weapon stays, and anything else is moved to `orphaned`, never dropped. For a saved build that
- * is where a part beneath an empty parent, or one the game data no longer holds, ends up. An
- * edit only ever produces attachments that are on the weapon, so for edits nothing moves.
- *
- * `ctx` is the current weapon's; `changeWeapon` and `dismissOrphaned` do not read it, so it may
- * be `null` while that tree is not available. Any other action without it, or with the tree of
- * another weapon, throws: there is nothing to check the attachments against.
- */
-export function applyBuildAction(
-  state: BuildState,
-  action: BuildAction,
-  ctx: BuildContext | null,
-): BuildState {
-  switch (action.type) {
-    case "changeWeapon":
-      return { weaponId: action.weaponId, attachments: { ...action.seed }, orphaned: [] };
-    case "dismissOrphaned":
-      return { ...state, orphaned: [] };
-    case "load":
-      return settle(action.build, action.build.attachments, need(ctx, action.build.weaponId));
-    case "attach": {
-      const c = need(ctx, state.weaponId);
-      return settle(state, attach(state.attachments, action.path, action.itemId, c), c);
-    }
-  }
 }
 
 /** The weapon's context, or a throw when there is none to check a change against. */
@@ -73,7 +27,11 @@ export function need(ctx: BuildContext | null, weaponId: string): BuildContext {
   return ctx;
 }
 
-/** `attachments` resolved: placed parts kept, every other id appended to `orphaned` once. */
+/**
+ * `state` with `attachments` resolved: what is on the weapon stays, and every other id is added to
+ * `orphaned` once, never dropped. For a saved build that is where a part beneath an empty parent,
+ * or one the game data no longer holds, ends up.
+ */
 export function settle(
   state: BuildState,
   attachments: Readonly<Record<string, string>>,
@@ -98,8 +56,8 @@ export interface BuildMeta {
 }
 
 /**
- * The one way a build becomes a saved `BuildV6`: share, Compare handoff and the optimizer's
- * current build all go through here. A blank name or description is left out; both are
+ * The one way a build becomes a saved `BuildV6`: a share, a side of a comparison and Auto build's
+ * own builds all go through here. A blank name or description is left out; both are
  * trimmed.
  */
 export function toBuildPayload(state: BuildState, meta: BuildMeta = {}): BuildV6 {

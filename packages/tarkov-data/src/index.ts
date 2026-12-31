@@ -47,8 +47,8 @@ export type { AttachablePart, AttachablePartType, ModLikePart } from "./queries/
 export { conflictsWith } from "./conflicts.js";
 export type { Conflict, ConflictContext, ConflictFields } from "./conflicts.js";
 export { resolveBuild } from "./build-core/resolve.js";
-export { applyBuildAction, toBuildPayload } from "./build-core/reducer.js";
-export type { BuildAction, BuildContext, BuildMeta, BuildState } from "./build-core/reducer.js";
+export { toBuildPayload } from "./build-core/reducer.js";
+export type { BuildContext, BuildMeta, BuildState } from "./build-core/reducer.js";
 export { loadSavedBuild } from "./build-core/load.js";
 export { planSwap } from "./build-core/swap.js";
 export type { AsidePart, Swap, SwapPlan, SwapPlanned } from "./build-core/swap.js";
@@ -94,7 +94,6 @@ export { useSaveBuild } from "./hooks/useSaveBuild.js";
 export { useLoadBuild } from "./hooks/useLoadBuild.js";
 export { useLoadPair } from "./hooks/useLoadPair.js";
 export { useSavePair } from "./hooks/useSavePair.js";
-export { useForkPair } from "./hooks/useForkPair.js";
 
 // Builds API client
 export {
@@ -109,7 +108,6 @@ export {
 export {
   savePair,
   loadPair,
-  forkPair,
   LoadPairError,
   SavePairError,
   type LoadPairErrorCode,
@@ -162,7 +160,7 @@ export type {
   FetchedAtStore,
   PriceWorker,
 } from "./snapshot/source.js";
-export { buildPriceUnder, priceGate, priceUnder, weaponPaths } from "./price-under.js";
+export { buildPriceUnder, priceUnder, weaponPaths } from "./price-under.js";
 export type {
   BuildPrice,
   BuildPriceInput,
@@ -245,20 +243,11 @@ export type {
   PresetPlacement,
   PresetPlacementFailure,
 } from "./preset-placement.js";
-export { presetAvailability, seedAttachments, seedPreset } from "./preset-seed.js";
-export type { BuilderMode, PresetSeed } from "./preset-seed.js";
-
-// Slot diff (Build comparison)
-export { slotDiff } from "./slot-diff.js";
-export type { SlotDiffStatus, SlotDiffInput, SlotDiffMap } from "./slot-diff.js";
+export { presetAvailability } from "./preset-availability.js";
 
 // Ballistics input adapters (upstream item shape -> @tarkov/ballistics shape)
 export { adaptMod, adaptWeapon, mountedMagazine } from "./ballistic-adapters.js";
 export type { MountedMagazine } from "./ballistic-adapters.js";
-
-// Stat delta (Build comparison)
-export { statDelta } from "./stat-delta.js";
-export type { StatDeltaRow, StatDeltaResult, StatDirection, StatKey } from "./stat-delta.js";
 
 // TarkovTracker integration
 export {

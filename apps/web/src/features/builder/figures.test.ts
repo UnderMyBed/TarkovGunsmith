@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { direction, formatDelta, oneDecimal, signedPercent } from "./figures.js";
+import { formatDelta, oneDecimal, signedPercent } from "./figures.js";
 
 it.each([
   [16, "+16%"],
@@ -31,12 +31,5 @@ describe("stat formatting", () => {
     expect(formatDelta(0.3999, 1, true)).toBe("+0.4");
     expect(formatDelta(0.049, 1, true)).toBe("");
     expect(formatDelta(-0.04, 1, true)).toBe("");
-  });
-
-  it("calls a change better or worse by which way the stat runs", () => {
-    expect(direction(5, false)).toBe("better");
-    expect(direction(5, true)).toBe("worse");
-    expect(direction(-5, true)).toBe("better");
-    expect(direction(0, true)).toBeNull();
   });
 });

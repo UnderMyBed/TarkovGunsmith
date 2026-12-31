@@ -1,4 +1,5 @@
-import type { Direction } from "./delta.js";
+/** Whether a change is an improvement; `null` when it is neither. */
+export type Direction = "better" | "worse" | null;
 
 /** A signed percent as upstream reports it: "+16%", "−10.3%", "0%". */
 export function signedPercent(percent: number): string {
@@ -22,10 +23,4 @@ export function formatDelta(delta: number, decimals: number, trim = false): stri
   const fixed = Math.abs(delta).toFixed(decimals);
   const magnitude = trim ? String(Number(fixed)) : fixed;
   return `${delta > 0 ? "+" : "−"}${magnitude}`;
-}
-
-/** Whether a change of `delta` is an improvement, where a higher figure may be the worse one. */
-export function direction(delta: number, higherIsWorse: boolean): Direction {
-  if (Math.abs(delta) < 0.005) return null;
-  return delta > 0 !== higherIsWorse ? "better" : "worse";
 }

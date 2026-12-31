@@ -92,7 +92,7 @@ export function loadStoredBuild(raw: unknown, snapshot: BuilderSnapshot): BuildV
 /** A stored comparison: each side through {@link loadStoredBuild}'s path, with its profile. */
 export interface StoredPairSide {
   build: BuildV6;
-  /** The side's profile, which the Compare page prices it under (`compare-workspace.tsx`). */
+  /** The profile the author attached for this side. */
   profile: PlayerProfile | undefined;
 }
 
@@ -184,7 +184,7 @@ export function fetchOgRowsForBuild(
   // Builder. The same adapter the Builder uses: a barrel, scope or magazine counts here exactly
   // as it does on the page, and cylinder ammo adds weight but no stat modifiers.
   const parts = placed.map(({ itemId }) => priced.get(itemId)!);
-  // The weapon's presets, as the Builder passes them (`priceBuild`): a build bought as a preset
+  // The weapon's presets, as the Builder passes them: a build bought as a preset
   // does not pay again for the parts it comes with.
   const presets = snapshotWeaponPresets(snapshot, table)[args.weaponId] ?? [];
   const input = { weapon: found, parts, presets };

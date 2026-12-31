@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PROFILE, type PlayerProfile } from "./build-schema.js";
-import {
-  buildPriceUnder,
-  priceGate,
-  priceUnder,
-  weaponPaths,
-  type PricedPart,
-} from "./price-under.js";
+import { buildPriceUnder, priceUnder, weaponPaths, type PricedPart } from "./price-under.js";
 import type { BuyForEntry, OfferPreset } from "./queries/shared/buy-for.js";
 
 const LL4: PlayerProfile = {
@@ -49,13 +43,6 @@ const part = (id: string, ...buyFor: BuyForEntry[]): PricedPart => ({
 
 const DEFAULT: OfferPreset = { id: "p-default", normalizedName: "gun-default" };
 const FANCY: OfferPreset = { id: "p-fancy", normalizedName: "gun-fancy" };
-
-describe("priceGate", () => {
-  it("is no gate in theorycraft, and the profile in progression", () => {
-    expect(priceGate("theorycraft", LL4)).toBeNull();
-    expect(priceGate("progression", LL4)).toBe(LL4);
-  });
-});
 
 describe("priceUnder", () => {
   it("is the cheapest path the gate can use", () => {

@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { LL2_PROFILE, M4A1, M4A1_24 } from "../src/test/m4a1-24.js";
 import { expect } from "./upstream.js";
 
@@ -238,48 +238,4 @@ export async function shareBuild(page: Page): Promise<void> {
   await dialog.getByRole("button", { name: "Copy link" }).click();
   // Refused the clipboard, as headless Chromium may, the dialog gives the link to copy by hand.
   await expect(dialog.getByLabel(/^(Link copied|Copy this link)/)).toHaveValue(/\/builder\/\w+$/);
-}
-
-/** Where a slot tree and its inspector live: one side of Compare. */
-type Root = Page | Locator;
-
-/** The slot tree's row for `path`: a `treeitem` carrying the slot path. */
-export function slotRow(root: Root, path: string) {
-  return root.locator(`[role="treeitem"][data-slot-path="${path}"]`);
-}
-
-/** The part fitted in the slot at `path`, as its tree row names it (absent when empty). */
-export function fittedPart(root: Root, path: string) {
-  return slotRow(root, path).locator("[data-fitted-part]");
-}
-
-/** Every tree row's path, in the order the tree shows them. */
-export async function slotPaths(root: Root): Promise<string[]> {
-  return await root
-    .locator('[role="treeitem"][data-slot-path]')
-    .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-slot-path") ?? ""));
-}
-
-/** Select the slot at `path` in the tree, which shows its parts in the inspector. */
-export async function selectSlot(root: Root, path: string): Promise<void> {
-  const row = slotRow(root, path);
-  await row.click();
-  await expect(row).toHaveAttribute("aria-selected", "true");
-}
-
-/** A Compare side's slot inspector: the region named "<slot> options" beside its tree. */
-export function inspector(root: Root) {
-  return root.getByRole("region", { name: / options$/ });
-}
-
-/** The inspector's row for the part whose text matches `name` (a part name, or its start). */
-export function partRow(root: Root, name: string | RegExp) {
-  return inspector(root).getByRole("list", { name: "Parts" }).getByRole("listitem").filter({
-    hasText: name,
-  });
-}
-
-/** A part row's action: "Fit", or "Fitted" on the part in the slot. */
-export function fitButton(root: Root, name: string | RegExp) {
-  return partRow(root, name).first().locator("[data-part-action]");
 }

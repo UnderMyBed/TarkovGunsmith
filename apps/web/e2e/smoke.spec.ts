@@ -1,6 +1,5 @@
 import type { APIRequestContext, Page, ConsoleMessage } from "@playwright/test";
 import { test, expect } from "./upstream.js";
-import { fixtureBuildableWeaponCount } from "./upstream-fixtures.js";
 import { ROUTES } from "./routes.js";
 import { startBuild } from "./builder-helpers.js";
 
@@ -10,12 +9,6 @@ import { startBuild } from "./builder-helpers.js";
  * Google Fonts is the one deliberate exception, because the three font tests below assert
  * that the real `<link>` in `index.html` resolves.
  */
-
-/**
- * A Compare side's weapon <select>: its placeholder option plus one per buildable weapon in the
- * capture (signal pistols and cartridges are excluded).
- */
-const WEAPON_OPTION_COUNT = fixtureBuildableWeaponCount() + 1;
 
 /** Parked features: no route, no nav entry; the old URL lands on your builds (#210). */
 const PARKED_PATHS = [
@@ -128,17 +121,10 @@ test.describe("smoke — design system", () => {
     expect(loaded).toBe(true);
   });
 
-  test("landing shows the optimizer promo strip + feature grid", async ({ page }) => {
+  test("landing says what the site does", async ({ page }) => {
     await page.goto("/", { waitUntil: "networkidle" });
-    await expect(page.getByText("Try Optimizer", { exact: false })).toBeVisible({
-      timeout: 10_000,
-    });
-    await expect(page.getByRole("heading", { name: "What it does" })).toBeVisible({
-      timeout: 10_000,
-    });
-    await expect(page.getByText("Optimizer", { exact: true }).first()).toBeVisible({
-      timeout: 10_000,
-    });
+    await expect(page.getByRole("region", { name: "Auto build" })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("heading", { name: "What it does" })).toBeVisible();
   });
 });
 
@@ -158,14 +144,7 @@ test.describe("smoke — builder interaction", () => {
 });
 
 test.describe("smoke — /builder/compare/<pairId>", () => {
-  // Requires the Pages Function at `apps/web/functions/api/pairs/[[path]].ts`
-  // to be serving live — i.e. a `wrangler pages dev` webServer, which
-  // `playwright.config.ts`'s webServer has used since #89. This was
-  // previously skipped on a stale claim that the config still used `vite
-  // preview` (which doesn't proxy `/api/*`); that stopped being true when the
-  // webServer switched, and this test now passes end-to-end, including
-  // through the builds-api schema-validation + rate-limit boundary added in
-  // the pre-refactor hardening pass.
+  // `/api/pairs` is the Pages Function the `wrangler pages dev` webServer runs.
   test("seeds a pair via POST /api/pairs and loads it via deep link", async ({ page, request }) => {
     const seed = {
       v: 1,
@@ -179,99 +158,12 @@ test.describe("smoke — /builder/compare/<pairId>", () => {
     const body = (await res.json()) as { id: string };
     const { errors } = captureConsoleErrors(page);
     await page.goto(`/builder/compare/${body.id}`, { waitUntil: "networkidle" });
-    await expect(page.getByRole("button", { name: /save/i }).first()).toBeVisible({
+    await expect(page.getByRole("heading", { level: 1, name: "smoke-pair" })).toBeVisible({
       timeout: 10_000,
     });
     expect(errors, `Console errors on /builder/compare/${body.id}:\n${errors.join("\n")}`).toEqual(
       [],
     );
-  });
-});
-
-test.describe("smoke — compare interaction", () => {
-  test("selecting two different weapons shows stat deltas", async ({ page }) => {
-    const { errors } = captureConsoleErrors(page);
-    await page.goto("/builder/compare", { waitUntil: "networkidle" });
-
-    // Each CompareSide renders a <select id="compare-weapon-A|B"> for the
-    // weapon picker. Target both directly by id to avoid coupling to DOM
-    // order.
-    const leftPicker = page.locator("#compare-weapon-A");
-    const rightPicker = page.locator("#compare-weapon-B");
-    await expect(leftPicker).toBeVisible({ timeout: 10_000 });
-    await expect(rightPicker).toBeVisible({ timeout: 10_000 });
-
-    // Wait for the weapon list query to resolve. CompareSide lists every weapon in the
-    // document rather than gating on the profile (compare-side.tsx:57), so the count is
-    // exactly what the capture carries — a partially-parsed list fails here instead of
-    // quietly leaving a shorter picker to pass a `> 2`.
-    await expect
-      .poll(async () => await leftPicker.locator("option").count(), { timeout: 15_000 })
-      .toBe(WEAPON_OPTION_COUNT);
-    // The capture carries the SP-81 signal pistol and an RSP-30 cartridge; neither is a
-    // buildable weapon, so neither may reach a picker.
-    await expect(leftPicker.locator("option", { hasText: /signal/i })).toHaveCount(0);
-
-    // Grab two distinct real-weapon values (index 0 is the placeholder).
-    const leftValue = await leftPicker.locator("option").nth(1).getAttribute("value");
-    const rightValue = await rightPicker.locator("option").nth(2).getAttribute("value");
-    expect(leftValue, "expected at least one weapon option").toBeTruthy();
-    expect(rightValue, "expected at least two weapon options").toBeTruthy();
-    expect(leftValue).not.toBe(rightValue);
-
-    await leftPicker.selectOption(leftValue);
-    await rightPicker.selectOption(rightValue);
-
-    // Stat-delta strip renders `<span data-direction=...>` cells when both
-    // sides have a spec. Wait for at least one to appear.
-    const deltaCell = page.locator("[data-direction]").first();
-    await expect(deltaCell).toBeVisible({ timeout: 15_000 });
-
-    expect(errors, `Console errors on compare interaction:\n${errors.join("\n")}`).toEqual([]);
-  });
-});
-
-test.describe("smoke — compare save round-trip", () => {
-  // The label swap this asserts used to depend on the router finishing its transition.
-  // `navigate()` only *starts* one: the URL flips to `/builder/compare/<pairId>` straight
-  // away — which is what `waitForURL` below observes — while `builder.compare.tsx` keeps
-  // rendering the pairId-less draft workspace until the child route's match commits, and
-  // with `autoCodeSplitting` that window also covers fetching the child route's chunk.
-  // `compare-workspace.tsx` now holds the id the store minted, so the toolbar flips as soon
-  // as the pair exists rather than whenever the transition lands. See issue #163.
-  test("fills both sides, saves, follows redirect, state matches", async ({ page }) => {
-    await page.goto("/builder/compare", { waitUntil: "networkidle" });
-
-    const leftPicker = page.locator("#compare-weapon-A");
-    const rightPicker = page.locator("#compare-weapon-B");
-    await expect(leftPicker).toBeVisible({ timeout: 10_000 });
-    await expect(rightPicker).toBeVisible({ timeout: 10_000 });
-    await expect
-      .poll(async () => await leftPicker.locator("option").count(), { timeout: 15_000 })
-      .toBe(WEAPON_OPTION_COUNT);
-
-    const leftValue = await leftPicker.locator("option").nth(1).getAttribute("value");
-    const rightValue = await rightPicker.locator("option").nth(2).getAttribute("value");
-    expect(leftValue).toBeTruthy();
-    expect(rightValue).toBeTruthy();
-
-    await leftPicker.selectOption(leftValue);
-    await rightPicker.selectOption(rightValue);
-
-    await page.getByRole("button", { name: /save comparison/i }).click();
-
-    // Redirect to /builder/compare/<pairId> (builds-api mints an 8-char id
-    // from the `abcdefghjkmnpqrstuvwxyz23456789` alphabet).
-    await page.waitForURL(/\/builder\/compare\/[abcdefghjkmnpqrstuvwxyz23456789]{8}$/, {
-      timeout: 10_000,
-    });
-
-    // Once we have a pairId the one save button says it makes a new link.
-    await expect(page.getByRole("button", { name: "Save as new link" })).toBeVisible({
-      timeout: 10_000,
-    });
-
-    await expect(page.locator("[data-direction]").first()).toBeVisible();
   });
 });
 
