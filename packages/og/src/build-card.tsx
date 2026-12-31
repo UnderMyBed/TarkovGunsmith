@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { COLORS } from "./colors.js";
+import { drawableText } from "./drawable.js";
+import { embeddedFonts } from "./embedded-fonts.js";
 import { truncate } from "./truncate.js";
 import type { BuildCardViewModel } from "./view-model.js";
 
@@ -76,6 +78,10 @@ function fmt(n: number, digits = 0): string {
 }
 
 export function buildCard(vm: BuildCardViewModel): ReactNode {
+  // A name with nothing the card can draw leaves the weapon to head it, as an unnamed build does.
+  const name = drawableText(vm.title, embeddedFonts());
+  const title = name || (vm.subtitle ?? "");
+  const subtitle = name ? vm.subtitle : null;
   return (
     <div
       style={{
@@ -126,12 +132,14 @@ export function buildCard(vm: BuildCardViewModel): ReactNode {
             fontSize: 72,
             color: COLORS.foreground,
             lineHeight: 1,
+            // 22 wide capitals can overrun the card; a second line would land on the pills.
+            lineClamp: 1,
           }}
         >
-          {truncate(vm.title, 22)}
+          {truncate(title, 22)}
         </div>
-        {vm.subtitle && (
-          <div style={{ fontFamily: fontSans, fontSize: 24, color: COLORS.dim }}>{vm.subtitle}</div>
+        {subtitle && (
+          <div style={{ fontFamily: fontSans, fontSize: 24, color: COLORS.dim }}>{subtitle}</div>
         )}
       </div>
 

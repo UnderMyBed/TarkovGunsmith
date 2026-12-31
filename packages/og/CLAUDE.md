@@ -15,13 +15,14 @@ JSX → SVG, `@resvg/resvg-wasm` for SVG → PNG.
 - `src/render.ts` — `renderPng(jsx, fonts, { width, height })`.
 - `src/fonts.ts` — `loadFonts()` reads the bundled `.ttf` files.
 - `src/colors.ts` — Graphite hex constants mirroring the SPA tokens.
+- `src/drawable.ts` — `drawableText(text, fonts)` drops the characters no bundled font has.
 - `src/truncate.ts` — single-line headline truncate with `…`.
 - `src/__test-utils__/svg.ts` — shared test helpers: `renderSvg()` forces
   `embedFont: false` so text survives as `<text>` in the SVG; `textContent()`
   concatenates all `<text>` inner content so multi-word assertions work.
 - `assets/fallback-card.png` — pre-rendered `Build not found` card, served by
   the Pages Function on KV-miss / render failure.
-- `fonts/` — the four `.ttf` files satori loads at render time.
+- `fonts/` — the five `.ttf` files satori loads at render time.
 - `scripts/build-fallback-png.tsx` — regenerate the fallback; run manually.
 
 ## Conventions
@@ -51,6 +52,11 @@ JSX → SVG, `@resvg/resvg-wasm` for SVG → PNG.
   numbers, Bungee for the wordmark only. The cards bundle Chivo at 700 only, so
   card labels are bold. A redesign that changes those rules needs a manual pass
   over both card layouts; nothing catches that drift automatically.
+- **A build name can hold any character.** `buildCard` passes it through `drawableText`, because
+  satori draws a character no font has as the last font's missing-glyph shape. Chivo has no
+  Cyrillic, so satori falls back to Golos Text for it; that file is a Cyrillic-only subset, which
+  keeps it from changing how any Latin text or `₽` is drawn. Any other user-written text added to
+  a card needs `drawableText` too.
 - **No DOM.** This package runs in Workers; no `window`, no `document`.
 
 ## Testing notes

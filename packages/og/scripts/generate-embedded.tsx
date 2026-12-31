@@ -16,6 +16,11 @@ const ASSETS: Asset[] = [
   { label: "Chivo 700", varName: "CHIVO_700_B64", path: "fonts/Chivo-700.ttf" },
   { label: "Azeret Mono 500", varName: "AZERET_MONO_500_B64", path: "fonts/AzeretMono-500.ttf" },
   { label: "Azeret Mono 700", varName: "AZERET_MONO_700_B64", path: "fonts/AzeretMono-700.ttf" },
+  {
+    label: "Golos Text 700 (Cyrillic)",
+    varName: "GOLOS_TEXT_700_B64",
+    path: "fonts/GolosText-700-cyrillic.ttf",
+  },
   { label: "Fallback card", varName: "FALLBACK_CARD_B64", path: "assets/fallback-card.png" },
 ];
 

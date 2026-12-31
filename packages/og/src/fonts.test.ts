@@ -41,21 +41,29 @@ describe("loadBytes", () => {
 });
 
 describe("fontsFromBytes", () => {
-  it("builds satori's four-entry font list, preserving the supplied byte data", () => {
+  it("builds satori's five-entry font list, preserving the supplied byte data", () => {
     const bungee400 = new Uint8Array([1]).buffer;
     const chivo700 = new Uint8Array([2]).buffer;
     // Uint8Array directly (not `.buffer`-sliced), the Cloudflare-bundler-import shape
     // fontsFromBytes's doc comment says callers should be able to pass as-is.
     const azeretMono500 = new Uint8Array([3]);
     const azeretMono700 = new Uint8Array([4]);
+    const golosText700 = new Uint8Array([5]);
 
-    const fonts = fontsFromBytes({ bungee400, chivo700, azeretMono500, azeretMono700 });
+    const fonts = fontsFromBytes({
+      bungee400,
+      chivo700,
+      azeretMono500,
+      azeretMono700,
+      golosText700,
+    });
 
     expect(fonts).toEqual([
       { name: "Bungee", weight: 400, style: "normal", data: bungee400 },
       { name: "Chivo", weight: 700, style: "normal", data: chivo700 },
       { name: "Azeret Mono", weight: 500, style: "normal", data: azeretMono500 },
       { name: "Azeret Mono", weight: 700, style: "normal", data: azeretMono700 },
+      { name: "Golos Text", weight: 700, style: "normal", data: golosText700 },
     ]);
   });
 });
