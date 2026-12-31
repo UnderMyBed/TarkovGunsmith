@@ -28,6 +28,8 @@ export const UPSTREAM_FLOORS = {
    * parse: every offer would simply lose its gate and read as unlocked.
    */
   questOffers: 45,
+  /** 27 on 2026-12-30. A renamed `buildWeapon` objective would leave none. */
+  gunsmithQuests: 13,
 } as const;
 
 /**

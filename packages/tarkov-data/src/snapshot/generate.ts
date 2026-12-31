@@ -4,6 +4,14 @@ import type { BartersDocument, ItemsDocument, TasksDocument } from "../queries/d
 import { barterSchema, type Barter } from "../queries/barters.js";
 import { PART_TYPES, partRecord, snapshotPartSchema } from "../queries/parts.js";
 import { buildSlotGraph, type SlotOwner } from "../queries/slot-graph.js";
+import {
+  questBuilds,
+  questGateSchema,
+  type GunsmithQuest,
+  type QuestBuild,
+  type QuestPartType,
+  type RawQuestGate,
+} from "../queries/gunsmith.js";
 import { taskListItemSchema, type TaskListItem } from "../queries/tasks.js";
 import {
   traderListItemSchema,
@@ -100,6 +108,123 @@ function sortedRecord<T>(entries: Iterable<readonly [string, T]>): Record<string
   return Object.fromEntries([...entries].sort(([a], [b]) => compareStrings(a, b)));
 }
 
+interface QuestInputs {
+  readonly tasks: Readonly<Record<string, unknown>>;
+  /** Every task that parsed, by the key upstream files it under. */
+  readonly parsed: ReadonlyMap<string, TaskListItem>;
+  readonly traderNameById: ReadonlyMap<string, string>;
+  readonly items: Readonly<Record<string, unknown>>;
+  readonly categories: Readonly<Record<string, unknown>>;
+  readonly weaponIds: ReadonlySet<string>;
+  readonly parts: readonly SnapshotPart[];
+  readonly source: SnapshotSource;
+}
+
+/**
+ * The Gunsmith quests for the snapshot's guns, the kinds of part they ask for, and the names of
+ * every quest that has to be done before one of them.
+ *
+ * A quest gun the snapshot does not hold is drift in upstream's data and expected in the
+ * captures, which hold a handful of guns: there the gun is left out, and a quest with none left
+ * with it.
+ */
+function gunsmithQuests(
+  input: QuestInputs,
+  fail: (line: string) => void,
+): {
+  quests: GunsmithQuest[];
+  partTypes: Record<string, QuestPartType>;
+  names: ReadonlySet<string>;
+} {
+  const { tasks, parsed, traderNameById, items, categories, weaponIds, parts } = input;
+  const partIds = new Set(parts.map((p) => p.id));
+  const partTypes = new Map<string, QuestPartType>();
+  const names = new Set<string>();
+
+  const gateOf = (id: string): RawQuestGate | null => {
+    const gate = questGateSchema.safeParse(tasks[id]);
+    if (gate.success) return gate.data;
+    fail(`tasks/${id}: ${describeIssues(gate.error)}`);
+    return null;
+  };
+  /** Name the quest and everything before it. */
+  const addWithLeads = (id: string): void => {
+    const task = parsed.get(id);
+    if (task === undefined || names.has(task.normalizedName)) return;
+    names.add(task.normalizedName);
+    for (const { task: before } of gateOf(id)?.taskRequirements ?? []) addWithLeads(before);
+  };
+  const checkBuild = (at: string, build: QuestBuild): void => {
+    for (const id of build.parts) {
+      if (!partIds.has(id)) fail(`${at}: asks for ${id}, which is not a part a gun can take`);
+    }
+    for (const id of build.partTypes) {
+      const name = (categories[id] as { name?: unknown } | undefined)?.name;
+      if (!isNonEmptyString(name)) {
+        fail(`${at}: asks for part type ${id}, which has no name`);
+        continue;
+      }
+      if (name === translationKey(id, "Name")) fail(untranslated(`itemCategories/${id}`, "name"));
+      const ofType = parts.filter((p) => {
+        const own = (items[p.id] as { categories?: unknown }).categories;
+        return Array.isArray(own) && own.includes(id);
+      });
+      if (ofType.length === 0) fail(`${at}: asks for part type ${id}, which no part is`);
+      partTypes.set(id, { name, partIds: ofType.map((p) => p.id) });
+    }
+  };
+
+  const quests: GunsmithQuest[] = [];
+  for (const [id, task] of parsed) {
+    const at = `tasks/${id}`;
+    const { builds, problem } = questBuilds((tasks[id] as { objectives?: unknown }).objectives);
+    if (builds === null) {
+      fail(`${at}: ${problem}`);
+      continue;
+    }
+    const known = builds.filter((build) => {
+      if (weaponIds.has(build.weaponId)) return true;
+      if (input.source === "upstream") {
+        fail(`${at}: asks for gun ${build.weaponId}, which is not a buildable weapon`);
+      }
+      return false;
+    });
+    if (known.length === 0) continue;
+    const gate = gateOf(id);
+    if (gate === null) continue;
+    for (const build of known) checkBuild(at, build);
+    addWithLeads(id);
+    quests.push({
+      name: task.name,
+      normalizedName: task.normalizedName,
+      trader: task.trader.normalizedName,
+      faction: gate.factionName === "Any" ? null : gate.factionName,
+      minPlayerLevel: gate.minPlayerLevel,
+      traderLevels: gate.traderRequirements.flatMap(({ requirementType, trader, value }) => {
+        const name = traderNameById.get(trader);
+        if (requirementType === "level" && name !== undefined) {
+          return [{ trader: name, level: value }];
+        }
+        fail(`${at}: cannot read its requirement of trader ${trader} (${requirementType})`);
+        return [];
+      }),
+      after: gate.taskRequirements.flatMap(({ task: before, status }) => {
+        const name = parsed.get(before)?.normalizedName;
+        if (name !== undefined) return [{ quest: name, active: status.includes("active") }];
+        fail(`${at}: comes after ${before}, which is not in the tasks document`);
+        return [];
+      }),
+      hiddenGate: gate.otherRequirements.length > 0,
+      builds: known,
+    });
+  }
+  return {
+    quests: quests.sort((a, b) => compareStrings(a.normalizedName, b.normalizedName)),
+    partTypes: sortedRecord(partTypes),
+    names,
+  };
+}
+
 const byId = (a: { id: string }, b: { id: string }) => compareStrings(a.id, b.id);
 
 /** What upstream leaves in a text field whose translation did not apply. */
@@ -168,12 +293,12 @@ export function floorProblems(
 }
 
 /**
- * A problem when more quests gate offers than a profile's `completedQuests` can hold: past
+ * A problem when the snapshot keeps more quests than a profile's `completedQuests` can hold: past
  * that, a player could not record every quest the Builder asks about.
  */
-export function gatingQuestProblems(count: number, cap: number = COMPLETED_QUESTS_CAP): string[] {
+export function keptQuestProblems(count: number, cap: number = COMPLETED_QUESTS_CAP): string[] {
   return count > cap
-    ? [`tasks: ${count} quests gate an offer, more than a profile can record (${cap})`]
+    ? [`tasks: ${count} quests kept, more than a profile can record (${cap})`]
     : [];
 }
 
@@ -214,8 +339,9 @@ function slotShapeProblems(ownerId: string, raw: unknown): string[] {
  * documents.
  *
  * Strict for everything the snapshot holds or derives from: every trader and task, and their
- * names (only the tasks that gate an offer are kept, and no more of them than a profile can
- * record); every buildable weapon; every part a weapon's slots reach, its `conflictingSlotIds`
+ * names (only the tasks that gate an offer, the Gunsmith quests and the quests before those are
+ * kept, and no more of them than a profile can record); every Gunsmith quest's guns, limits,
+ * parts, part types and requirements; every buildable weapon; every part a weapon's slots reach, its `conflictingSlotIds`
  * and `updated`; the slots of every reached item (`id`, `nameId`, `name`, `required`,
  * `filters.allowedItems`); every preset's `baseItem`, and the `normalizedName` of each preset
  * of a snapshot item; every buildable weapon's presets, which must place into the slot graph
@@ -267,6 +393,7 @@ export function buildBuilderSnapshot(
   const traderNameById = new Map(traders.map((t) => [t.id, t.normalizedName]));
 
   const tasks: TaskListItem[] = [];
+  const taskByKey = new Map<string, TaskListItem>();
   for (const [key, raw] of Object.entries(docs.tasks.tasks)) {
     const traderId = (raw as { trader?: unknown } | null)?.trader;
     const normalizedName = typeof traderId === "string" ? traderNameById.get(traderId) : undefined;
@@ -280,6 +407,7 @@ export function buildBuilderSnapshot(
       continue;
     }
     tasks.push(parsed.data);
+    taskByKey.set(key, parsed.data);
     if (parsed.data.name === translationKey(key, "name"))
       fail(untranslated(`tasks/${key}`, "name"));
   }
@@ -404,8 +532,8 @@ export function buildBuilderSnapshot(
   const offers = new Map<string, UnpricedOffer[]>();
   for (const { id } of [...weapons, ...parts]) offers.set(id, collect(items[id]));
 
-  // The quests a profile can mark done are the ones that gate an offer here; nothing else in
-  // the snapshot reads a task.
+  // The quests a profile can mark done: the ones that gate an offer here, the Gunsmith quests,
+  // and whatever comes before those. Nothing else in the snapshot reads a task.
   const gatingQuests = new Set<string>();
   for (const list of offers.values()) {
     for (const offer of list) {
@@ -414,7 +542,21 @@ export function buildBuilderSnapshot(
       }
     }
   }
-  gatingQuestProblems(gatingQuests.size).forEach(fail);
+  const gunsmith = gunsmithQuests(
+    {
+      tasks: docs.tasks.tasks,
+      parsed: taskByKey,
+      traderNameById,
+      items,
+      categories: docs.items.itemCategories ?? {},
+      weaponIds,
+      parts,
+      source,
+    },
+    fail,
+  );
+  const keptQuests = new Set([...gatingQuests, ...gunsmith.names]);
+  keptQuestProblems(keptQuests.size).forEach(fail);
 
   // Every buildable weapon's presets, placed into the same slot graph. A preset that fails
   // its schema or cannot be placed, and a weapon without exactly one default, is drift: a
@@ -495,6 +637,7 @@ export function buildBuilderSnapshot(
       presets: Object.values(presets).flat().length,
       presetWeapons: Object.keys(presets).length,
       questOffers: all.filter((o) => o.kind !== "flea" && o.vendor.taskUnlock !== null).length,
+      gunsmithQuests: gunsmith.quests.length,
     };
     for (const problem of floorProblems(counts)) fail(problem);
   }
@@ -515,8 +658,9 @@ export function buildBuilderSnapshot(
     traders: traders.sort(byId),
     // Stable sort, so tasks sharing a normalizedName keep the document's order.
     tasks: tasks
-      .filter((t) => gatingQuests.has(t.normalizedName))
+      .filter((t) => keptQuests.has(t.normalizedName))
       .sort((a, b) => compareStrings(a.normalizedName, b.normalizedName)),
+    gunsmith: { quests: gunsmith.quests, partTypes: gunsmith.partTypes },
   };
   const prices: BuilderPrices = {
     schema: BUILDER_SNAPSHOT_SCHEMA,

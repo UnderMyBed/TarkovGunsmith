@@ -60,14 +60,17 @@ function DraftEditor({
   startOnAuto: boolean;
   onNewBuild: () => void;
 }) {
-  const [initialBuild] = useState(() => {
+  const [{ initialBuild, bought }] = useState(() => {
     const draft = readDraft(DRAFT_KEY);
-    return draft && snapshot ? loadSavedBuild(draft, snapshot) : undefined;
+    return draft && snapshot
+      ? { initialBuild: loadSavedBuild(draft.build, snapshot), bought: draft.bought }
+      : { initialBuild: undefined, bought: null };
   });
   useTrackOnce(initialBuild !== undefined, "build_loaded", { source: "draft" });
   return (
     <BuilderPage
       initialBuild={initialBuild}
+      initialBought={bought}
       startOnAuto={startOnAuto}
       draftKey={DRAFT_KEY}
       onNewBuild={onNewBuild}

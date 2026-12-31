@@ -22,7 +22,8 @@ the OG card Functions repeated the whole fetch and join server-side, per isolate
 - **A build-time snapshot.** `apps/web/scripts/builder-snapshot.ts` generates
   `/data/builder-snapshot.json` on every build: buildable weapons, every part reachable through
   their slots, the slot graph, each weapon's presets placed into that graph, every offer with
-  its price left out, traders, the tasks that gate one of those offers, and
+  its price left out, traders, the tasks that gate one of those offers, the Gunsmith quests with their build rules
+  and the quests before them, and
   `dataAsOf` (the newest `updated` timestamp upstream — in effect the time the snapshot was
   taken, since upstream refreshes some item every few minutes). The Builder, Compare, and the OG cards
   read it instead of the upstream documents.
@@ -86,8 +87,7 @@ the OG card Functions repeated the whole fetch and join server-side, per isolate
   unrelated. That is deliberate: the alternative ships a Builder with records missing.
 - A shared build may name a part a later snapshot no longer holds. Those ids move to the build's
   orphaned list on load rather than staying on the weapon.
-- The brotli headroom is 45 KB on the 2026-10-16 data (255 KB with the weapon presets and
-  weapon stats).
+- The brotli headroom is 33 KB on the 2026-12-30 data (267 KB of 300 KB).
   Sustained growth in parts or offers upstream will reach it and need a deliberate decision.
 - A release build depends on `json.tarkov.dev` answering. Each request times out and is retried
   once; a longer outage fails the build, and production keeps the previous release.

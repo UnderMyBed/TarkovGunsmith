@@ -6,7 +6,7 @@ import {
   buildBuilderSnapshot,
   fetchSnapshotDocuments,
   floorProblems,
-  gatingQuestProblems,
+  keptQuestProblems,
   SnapshotDriftError,
   type SnapshotDocuments,
 } from "./generate.js";
@@ -23,6 +23,7 @@ const SP81 = "620109578d82e67e7911abf2";
 const TT_GOLD = "5b3b713c5acfc4330140bd8d";
 const BARREL_10_3 = "55d35ee94bdc2d61338b4568";
 const GRENADE = "5448be9a4bdc2dfd2f8b456a";
+const SILENCER = "550aa4cd4bdc2dd8348b456c"; // the category
 const SCREW_NUTS = "57347c77245977448d35f6e2"; // the PM preset barter's input
 
 const PM_DEFAULT = "58414967245977598f1ad391"; // the PM's default preset
@@ -70,8 +71,8 @@ describe("buildBuilderSnapshot over the captured documents", () => {
       .map((i) => i.updated ?? "")
       .sort()
       .at(-1);
-    expect(snapshot).toMatchObject({ schema: 4, source: "fixtures", dataAsOf: newest });
-    expect(prices).toMatchObject({ schema: 4, source: "fixtures", dataAsOf: newest });
+    expect(snapshot).toMatchObject({ schema: 5, source: "fixtures", dataAsOf: newest });
+    expect(prices).toMatchObject({ schema: 5, source: "fixtures", dataAsOf: newest });
   });
 
   it("keeps buildable weapons only, sorted by id", async () => {
@@ -140,27 +141,93 @@ describe("buildBuilderSnapshot over the captured documents", () => {
     expect(snapshot.ingredientNames).not.toHaveProperty(M4A1);
   });
 
-  it("keeps exactly the tasks that gate an offer, joined to their trader, and every trader", async () => {
-    const input = await docs();
-    const { snapshot } = buildBuilderSnapshot(input, "fixtures");
-    // The captures hold 8 tasks; 4 of them gate an offer on a captured part.
-    expect(Object.keys(input.tasks.tasks)).toHaveLength(8);
+  it("keeps the tasks that gate an offer or lead to a Gunsmith quest, and every trader", async () => {
+    const { snapshot } = buildBuilderSnapshot(await docs(), "fixtures");
+    const gating = Object.values(snapshot.offers)
+      .flat()
+      .flatMap((o) => (o.kind !== "flea" && o.vendor.taskUnlock ? [o.vendor.taskUnlock] : []))
+      .map((q) => q.normalizedName);
+    expect([...new Set(gating)].sort()).toEqual([
+      "gunsmith-master-part-7",
+      "i-need-more-power",
+      "night-sweep",
+      "the-guide",
+    ]);
+    // "Eagle Eye" and "Setup" are captured too, and nothing reads them.
     expect(snapshot.tasks.map((t) => [t.normalizedName, t.trader.normalizedName])).toEqual([
-      ["gunsmith-master-part-7", "mechanic"],
+      ["gunsmith-m4a1-usec", "mechanic"],
+      ...Array.from({ length: 9 }, (_, i) => [`gunsmith-master-part-${i + 1}`, "mechanic"]),
       ["i-need-more-power", "peacekeeper"],
       ["night-sweep", "skier"],
       ["the-guide", "peacekeeper"],
     ]);
-    const gating = new Set(
-      Object.values(snapshot.offers)
-        .flat()
-        .flatMap((o) => (o.kind !== "flea" && o.vendor.taskUnlock ? [o.vendor.taskUnlock] : []))
-        .map((q) => q.normalizedName),
-    );
-    expect([...gating].sort()).toEqual(snapshot.tasks.map((t) => t.normalizedName));
     expect(snapshot.traders.map((t) => t.normalizedName)).toEqual(
       expect.arrayContaining(["prapor", "ref", "fence"]),
     );
+  });
+
+  it("carries the Gunsmith quests for its guns, with the kinds of part they ask for", async () => {
+    const { snapshot } = buildBuilderSnapshot(await docs(), "fixtures");
+    // Parts 1 to 8 ask for guns the captures do not hold.
+    expect(snapshot.gunsmith.quests).toEqual([
+      {
+        name: "Gunsmith - M4A1",
+        normalizedName: "gunsmith-m4a1-usec",
+        trader: "mechanic",
+        faction: "USEC",
+        minPlayerLevel: 26,
+        traderLevels: [{ trader: "mechanic", level: 3 }],
+        after: [],
+        hiddenGate: false,
+        builds: [
+          {
+            weaponId: M4A1,
+            limits: [
+              { stat: "durability", compare: ">=", value: 60 },
+              { stat: "effectiveDistance", compare: ">=", value: 800 },
+              { stat: "ergonomics", compare: ">=", value: 37 },
+              { stat: "magazineCapacity", compare: ">=", value: 60 },
+              { stat: "recoil", compare: "<=", value: 300 },
+              { stat: "weight", compare: "<=", value: 3.8 },
+            ],
+            parts: [],
+            partTypes: [SILENCER],
+          },
+        ],
+      },
+      {
+        name: "Gunsmith Master - Part 9",
+        normalizedName: "gunsmith-master-part-9",
+        trader: "mechanic",
+        faction: null,
+        minPlayerLevel: 40,
+        traderLevels: [],
+        after: [{ quest: "gunsmith-master-part-8", active: false }],
+        hiddenGate: false,
+        builds: [
+          {
+            weaponId: M4A1,
+            limits: [
+              { stat: "durability", compare: ">=", value: 60 },
+              { stat: "ergonomics", compare: ">=", value: 40 },
+              { stat: "magazineCapacity", compare: ">=", value: 60 },
+              { stat: "recoil", compare: "<=", value: 280 },
+              { stat: "weight", compare: "<=", value: 5 },
+            ],
+            parts: [
+              "57dbb57e2459774673234890",
+              "5b2cfa535acfc432ff4db7a0",
+              "5a1eaa87fcdbcb001865f75e",
+            ],
+            partTypes: [],
+          },
+        ],
+      },
+    ]);
+    const silencers = snapshot.gunsmith.partTypes[SILENCER]!;
+    expect(silencers.name).toBe("Silencer");
+    expect(silencers.partIds).toContain("57dbb57e2459774673234890");
+    expect(silencers.partIds).not.toContain(BARREL_10_3);
   });
 
   it("resolves each weapon's default ammo and keeps every stat the Builder shows", async () => {
@@ -524,7 +591,9 @@ describe("buildBuilderSnapshot on drift", () => {
     (m4Slots as unknown[]).push(null);
     (items[PM]!.properties as Record<string, unknown>).slots = { mod_magazine: {} };
     const at = `items/${M4A1}: properties.slots`;
-    expect(driftOf(() => buildBuilderSnapshot(input, "fixtures"))).toEqual([
+    // Parts those slots no longer reach are also missed by the quests that ask for them.
+    const problems = driftOf(() => buildBuilderSnapshot(input, "fixtures"));
+    expect(problems.filter((p) => !p.startsWith("tasks/"))).toEqual([
       `${at}[0].nameId is not a non-empty string`,
       `${at}[1].name is not a non-empty string`,
       `${at}[2].filters.allowedItems is not an array`,
@@ -657,6 +726,96 @@ describe("buildBuilderSnapshot on drift", () => {
     ]);
   });
 
+  describe("a Gunsmith quest", () => {
+    const QUEST = "5ac244eb86f7741356335af1"; // Gunsmith - M4A1
+    const PART_9 = "5b47825886f77468074618d3";
+    type Task = Record<string, unknown> & { objectives: Record<string, unknown>[] };
+    const after = async (change: (task: Task, input: SnapshotDocuments) => void, id = QUEST) => {
+      const input = structuredClone(await docs());
+      change(input.tasks.tasks[id] as Task, input);
+      return driftOf(() => buildBuilderSnapshot(input, "fixtures"));
+    };
+
+    it("fails on objectives, limits or requirements it cannot read", async () => {
+      expect(await after((t) => delete (t as Partial<Task>).objectives)).toEqual([
+        `tasks/${QUEST}: objectives is not an array`,
+      ]);
+      expect(
+        await after((t) => {
+          (t.objectives[0]!.buildAttributes as Mutable).recoil!.compareMethod = "<";
+        }),
+      ).toEqual([
+        expect.stringContaining(
+          `tasks/${QUEST}: objectives[0].buildAttributes.recoil.compareMethod`,
+        ),
+      ]);
+      expect(
+        await after((t) => {
+          (t.objectives[0]!.buildAttributes as Mutable).colour = { value: 1, compareMethod: ">=" };
+        }),
+      ).toEqual([expect.stringContaining("colour")]);
+      expect(await after((t) => (t.factionName = "Scav"))).toEqual([
+        expect.stringContaining(`tasks/${QUEST}: factionName`),
+      ]);
+      expect(
+        await after((t) => {
+          t.traderRequirements = [{ requirementType: "reputation", value: 1, trader: PRAPOR }];
+        }),
+      ).toEqual([`tasks/${QUEST}: cannot read its requirement of trader ${PRAPOR} (reputation)`]);
+    });
+
+    it("fails on a part, part type or earlier quest that is not there", async () => {
+      expect(await after((t) => (t.objectives[0]!.containsAll = [M855A1]))).toEqual([
+        `tasks/${QUEST}: asks for ${M855A1}, which is not a part a gun can take`,
+      ]);
+      expect(await after((t) => (t.objectives[0]!.containsCategory = ["nope"]))).toEqual([
+        `tasks/${QUEST}: asks for part type nope, which has no name`,
+      ]);
+      expect(
+        await after((t, input) => {
+          input.items.itemCategories!["empty"] = { name: "empty Name" };
+          t.objectives[0]!.containsCategory = ["empty"];
+        }),
+      ).toEqual([
+        "itemCategories/empty: name is still its translation key; the _en document did not apply",
+        `tasks/${QUEST}: asks for part type empty, which no part is`,
+      ]);
+      expect(
+        await after((t) => (t.taskRequirements = [{ task: "gone", status: ["complete"] }]), PART_9),
+      ).toEqual([`tasks/${PART_9}: comes after gone, which is not in the tasks document`]);
+    });
+
+    it("fails when an earlier quest cannot be read, or the document has no part types", async () => {
+      const PART_8 = "63987301e11ec11ff5504036";
+      expect(await after((t) => delete t.minPlayerLevel, PART_8)).toEqual([
+        expect.stringContaining(`tasks/${PART_8}: minPlayerLevel`),
+      ]);
+      expect(await after((_, input) => delete input.items.itemCategories)).toEqual([
+        `tasks/${QUEST}: asks for part type ${SILENCER}, which has no name`,
+      ]);
+    });
+
+    it("carries a hidden gate, and a quest that only has to be active", async () => {
+      const input = structuredClone(await docs());
+      const task = input.tasks.tasks[PART_9] as Task;
+      task.otherRequirements = [{ type: "globalVariable" }];
+      task.taskRequirements = [{ task: QUEST, status: ["complete", "active"] }];
+      const { snapshot } = buildBuilderSnapshot(input, "fixtures");
+      expect(snapshot.gunsmith.quests[1]).toMatchObject({
+        hiddenGate: true,
+        after: [{ quest: "gunsmith-m4a1-usec", active: true }],
+      });
+    });
+
+    it("fails on a gun the snapshot does not hold, from upstream only", async () => {
+      const input = await docs();
+      const problems = driftOf(() => buildBuilderSnapshot(input, "upstream"));
+      expect(problems).toContain(
+        "tasks/639872fe8871e1272b10ccf6: asks for gun 5bb2475ed4351e00853264e3, which is not a buildable weapon",
+      );
+    });
+  });
+
   it("prices an ingredient at its flea price only, ignoring its own trader offers", async () => {
     // Screws and nuts: the PM preset barter's input, and no weapon or part.
     const input = await docs();
@@ -686,8 +845,11 @@ describe("buildBuilderSnapshot from upstream", () => {
     const questOffers = all.filter((o) => o.kind !== "flea" && o.vendor.taskUnlock !== null).length;
     const note = "rows went unrecognised";
     const input = await docs();
-    expect(driftOf(() => buildBuilderSnapshot(input, "upstream"))).toEqual([
+    // The captured quests for guns that are not captured are drift from upstream.
+    const problems = driftOf(() => buildBuilderSnapshot(input, "upstream"));
+    expect(problems.filter((p) => !p.startsWith("tasks/"))).toEqual([
       `floors: barterOffers ${barterOffers}, below the floor of ${UPSTREAM_FLOORS.barterOffers}; ${note}`,
+      `floors: gunsmithQuests 2, below the floor of ${UPSTREAM_FLOORS.gunsmithQuests}; ${note}`,
       `floors: parts ${snapshot.parts.length}, below the floor of ${UPSTREAM_FLOORS.parts}; ${note}`,
       `floors: presetOffers ${presetOffers}, below the floor of ${UPSTREAM_FLOORS.presetOffers}; ${note}`,
       `floors: presetWeapons ${Object.keys(snapshot.presets).length}, below the floor of ${UPSTREAM_FLOORS.presetWeapons}; ${note}`,
@@ -710,6 +872,7 @@ describe("floorProblems", () => {
     presets: 399,
     presetWeapons: 164,
     questOffers: 90,
+    gunsmithQuests: 27,
   };
   it("passes live-sized counts, and counts exactly at a floor", () => {
     expect(floorProblems(live)).toEqual([]);
@@ -723,12 +886,12 @@ describe("floorProblems", () => {
   });
 });
 
-describe("gatingQuestProblems", () => {
+describe("keptQuestProblems", () => {
   it("passes up to a profile's completedQuests cap and names a count above it", () => {
-    expect(gatingQuestProblems(71)).toEqual([]);
-    expect(gatingQuestProblems(COMPLETED_QUESTS_CAP)).toEqual([]);
-    expect(gatingQuestProblems(4, 3)).toEqual([
-      "tasks: 4 quests gate an offer, more than a profile can record (3)",
+    expect(keptQuestProblems(71)).toEqual([]);
+    expect(keptQuestProblems(COMPLETED_QUESTS_CAP)).toEqual([]);
+    expect(keptQuestProblems(4, 3)).toEqual([
+      "tasks: 4 quests kept, more than a profile can record (3)",
     ]);
   });
 });

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Build, toBuildPayload } from "@tarkov/data";
+import type { Bought } from "./buy/buy-plan.js";
 
 /** The in-progress build at `/builder`. */
 export const DRAFT_KEY = "tg:builder-draft";
@@ -26,6 +27,18 @@ export const DRAFT_ORPHANED_MAX = 256;
 /** The bound on a draft's attachments: well above any weapon's slot count. */
 export const DRAFT_ATTACHMENTS_MAX = 256;
 
+/** The most of one part a draft can hold as bought: no gun takes more parts than this. */
+const BOUGHT_MAX = DRAFT_ATTACHMENTS_MAX;
+
+const BoughtSchema = z.object({
+  weaponId: z.string().min(1),
+  presetId: z.string().min(1).nullable(),
+  gun: z.boolean(),
+  parts: z
+    .record(z.string().min(1), z.number().int().min(1).max(BOUGHT_MAX))
+    .refine((p) => Object.keys(p).length <= BOUGHT_MAX, "too many parts bought"),
+});
+
 /**
  * The stored envelope. `draft` versions the envelope; the build inside carries its own
  * `version` and goes through `loadSavedBuild` like any saved build, so a draft written by an
@@ -43,15 +56,24 @@ const DraftEnvelope = z.object({
         .refine((a) => Object.keys(a).length <= DRAFT_ATTACHMENTS_MAX, "too many attachments"),
     })
     .passthrough(),
+  /** The Buy list's ticks. Unreadable ones are dropped: the build is worth more than they are. */
+  bought: BoughtSchema.nullable().catch(null).default(null),
 });
 
-/** What a draft records: the build alone. No profile, no mode. */
+/** What a draft records: the build, and what has been bought of it. No profile, no mode. */
 export interface DraftBuild {
   readonly weaponId: string;
   readonly attachments: Readonly<Record<string, string>>;
   readonly orphaned: readonly string[];
   readonly name: string;
   readonly description: string;
+  readonly bought: Bought | null;
+}
+
+/** A draft as it was stored. */
+export interface StoredDraft {
+  readonly build: Build;
+  readonly bought: Bought | null;
 }
 
 /** A draft without a weapon is not kept: there is no build yet. */
@@ -64,7 +86,7 @@ export function isEmptyDraft(d: DraftBuild): boolean {
  * shape, too long) is also `null`, with one warning naming the key and why: the Builder then
  * starts empty, and the stored value stays until the next edit replaces it.
  */
-export function parseDraft(key: string, raw: string | null): Build | null {
+export function parseDraft(key: string, raw: string | null): StoredDraft | null {
   if (raw === null) return null;
   const reject = (why: string): null => {
     console.warn(`Ignoring the saved draft in ${key}: ${why}`);
@@ -83,11 +105,11 @@ export function parseDraft(key: string, raw: string | null): Build | null {
   const build = Build.safeParse({ ...rest, orphaned: [] });
   if (!build.success) return reject(build.error.issues[0]?.message ?? "unknown build shape");
   if (build.data.version === 1) return reject("it is a v1 build");
-  return { ...build.data, orphaned };
+  return { build: { ...build.data, orphaned }, bought: envelope.data.bought };
 }
 
 /** Read the draft at `key`. Storage that cannot be read counts as no draft, with a warning. */
-export function readDraft(key: string): Build | null {
+export function readDraft(key: string): StoredDraft | null {
   let raw: string | null;
   try {
     raw = window.localStorage.getItem(key);
@@ -104,7 +126,7 @@ export function serializeDraft(d: DraftBuild, writtenAt: number): string {
     { weaponId: d.weaponId, attachments: { ...d.attachments }, orphaned: [...d.orphaned] },
     { name: d.name, description: d.description, createdAt: new Date(writtenAt).toISOString() },
   );
-  return JSON.stringify({ draft: 1, writtenAt, build });
+  return JSON.stringify({ draft: 1, writtenAt, build, bought: d.bought });
 }
 
 /**

@@ -25,6 +25,7 @@ import { fetchAmmoList } from "../queries/ammoList.js";
 import { useArmorList } from "./useArmorList.js";
 import { fetchArmorList } from "../queries/armorList.js";
 import { usePartCatalog } from "./usePartCatalog.js";
+import { useGunsmith } from "./useGunsmith.js";
 import { useTasks } from "./useTasks.js";
 import { useTraders } from "./useTraders.js";
 import { useWeaponList } from "./useWeaponList.js";
@@ -242,6 +243,12 @@ describe("Builder hooks", () => {
     const { snapshot } = await fixtureSnapshot();
     expect(await resolveBuilderHook(() => useTasks())).toEqual(snapshot.tasks);
     expect(await rejectBuilderHook(() => useTasks())).toBe("game data down");
+  });
+
+  it("useGunsmith returns the quests that ask for a built gun", async () => {
+    const { snapshot } = await fixtureSnapshot();
+    expect(await resolveBuilderHook(() => useGunsmith())).toEqual(snapshot.gunsmith);
+    expect(await rejectBuilderHook(() => useGunsmith())).toBe("game data down");
   });
 
   it("useTraders returns the profile traders only", async () => {

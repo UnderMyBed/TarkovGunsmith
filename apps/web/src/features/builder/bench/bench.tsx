@@ -4,6 +4,7 @@ import {
   planRefit,
   presetAvailability,
   resolveBuild,
+  useGunsmith,
   visibleSlots,
   type BuilderMode,
 } from "@tarkov/data";
@@ -27,6 +28,9 @@ import { closestPicture } from "./picture.js";
 import { MoreStats, StatRow } from "./stat-row.js";
 import { SwapDialog, type BuildFigures } from "./swap-dialog.js";
 import { specOf, type BenchParts, type SwapFilter } from "./swap-options.js";
+import { BuyPanel } from "../buy/buy-panel.js";
+import { questsFor } from "../quest/quest-check.js";
+import { QuestPanel } from "../quest/quest-panel.js";
 import { SwapPanel } from "./swap-panel.js";
 import { swapQuestion, type PendingSwap } from "./swap-question.js";
 import { WarningBar } from "./warning-bar.js";
@@ -97,6 +101,8 @@ export function Bench({ builder, bench, spec, mode, startOnAuto = false, onCompa
   const [focus, setFocus] = useState<FocusTarget | null>(null);
 
   const slots = useMemo(() => visibleSlots(tree, attachments), [tree, attachments]);
+  const { data: gunsmith } = useGunsmith();
+  const asks = useMemo(() => questsFor(gunsmith?.quests ?? [], weapon.id), [gunsmith, weapon.id]);
   const titles = useMemo(() => slotTitles(slots), [slots]);
   const slot = nearestSlot(tree, attachments, selectedPath);
   const nameOf = useCallback(
@@ -293,6 +299,26 @@ export function Bench({ builder, bench, spec, mode, startOnAuto = false, onCompa
     />
   );
 
+  const sidePanel = () =>
+    tab === "buy" ? (
+      <BuyPanel
+        ref={panelRef}
+        builder={builder}
+        bench={bench}
+        onEscape={() => backToCard(slot.path)}
+      />
+    ) : gunsmith === undefined ? null : (
+      <QuestPanel
+        ref={panelRef}
+        asks={asks}
+        partTypes={gunsmith.partTypes}
+        builder={builder}
+        bench={bench}
+        spec={spec}
+        onEscape={() => backToCard(slot.path)}
+      />
+    );
+
   const swapPanel = (
     <SwapPanel
       ref={panelRef}
@@ -390,7 +416,7 @@ export function Bench({ builder, bench, spec, mode, startOnAuto = false, onCompa
                 All parts
               </ViewButton>
               <ViewButton on={view === "panel"} onClick={() => setView("panel")}>
-                Swap or auto build
+                Swap, auto, buy
               </ViewButton>
             </div>
           )}
@@ -399,13 +425,14 @@ export function Bench({ builder, bench, spec, mode, startOnAuto = false, onCompa
         {(!narrow || view === "panel") && (
           <div className="flex min-w-0 flex-col rounded-[var(--radius-panel)] border border-[var(--color-border)] bg-[var(--color-card)] lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)]">
             <PanelTabs
+              tabs={asks.length === 0 ? TABS.filter((t) => t.id !== "quest") : TABS}
               tab={tab}
               onTab={(next) => {
                 setAsked(null);
                 setTab(next);
               }}
             >
-              {tab === "swap" ? swapPanel : autoPanel}
+              {tab === "swap" ? swapPanel : tab === "auto" ? autoPanel : sidePanel()}
             </PanelTabs>
           </div>
         )}
@@ -449,19 +476,23 @@ function ViewButton({
   );
 }
 
-type PanelTab = "swap" | "auto";
+type PanelTab = "swap" | "auto" | "buy" | "quest";
 
 const TABS: readonly { readonly id: PanelTab; readonly label: string }[] = [
   { id: "swap", label: "Swap part" },
   { id: "auto", label: "Auto build" },
+  { id: "buy", label: "Buy list" },
+  { id: "quest", label: "Quest" },
 ];
 
 /** The panel's tabs over the one that is open. Arrow keys move between them. */
 function PanelTabs({
+  tabs,
   tab,
   onTab,
   children,
 }: {
+  tabs: typeof TABS;
   tab: PanelTab;
   onTab: (tab: PanelTab) => void;
   children: ReactNode;
@@ -469,9 +500,9 @@ function PanelTabs({
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const move = (by: number) => {
-    const at = TABS.findIndex((t) => t.id === tab);
-    const next = (at + by + TABS.length) % TABS.length;
-    onTab(TABS[next]!.id);
+    const at = tabs.findIndex((t) => t.id === tab);
+    const next = (at + by + tabs.length) % tabs.length;
+    onTab(tabs[next]!.id);
     list.current?.querySelectorAll("button")[next]?.focus();
   };
   return (
@@ -482,7 +513,7 @@ function PanelTabs({
         aria-label="Change this build"
         className="flex shrink-0 border-b border-[var(--color-border)] px-1.5"
       >
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             type="button"

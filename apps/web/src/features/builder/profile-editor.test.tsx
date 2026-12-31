@@ -105,6 +105,7 @@ const TASKS_DOC = {
       normalizedName: "gunsmith-master-part-1",
       kappaRequired: true,
       trader: "t-mechanic",
+      objectives: [],
     },
     t2: {
       id: "t2",
@@ -112,6 +113,7 @@ const TASKS_DOC = {
       normalizedName: "setup",
       kappaRequired: true,
       trader: "t-prapor",
+      objectives: [],
     },
     t3: {
       id: "t3",
@@ -119,6 +121,7 @@ const TASKS_DOC = {
       normalizedName: "debut",
       kappaRequired: false,
       trader: "t-prapor",
+      objectives: [],
     },
   },
 };

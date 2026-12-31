@@ -113,6 +113,11 @@
     border-color: var(--color-border);
   }
 
+  /* Checkboxes, select lists and scrollbars are drawn by the browser: have it draw them dark. */
+  html {
+    color-scheme: dark;
+  }
+
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);

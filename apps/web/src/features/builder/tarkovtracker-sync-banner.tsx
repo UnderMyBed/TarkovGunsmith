@@ -97,7 +97,7 @@ export function TarkovTrackerSyncBanner({
       <Shell tone="accent">
         <div className="flex flex-col gap-0.5 text-xs">
           <span className="text-[var(--color-primary-text)]">
-            ▲ TarkovTracker · {detail.questCount}/{detail.questTotal} gear quests · PMC lv{" "}
+            ▲ TarkovTracker · {detail.questCount}/{detail.questTotal} quests · PMC lv{" "}
             {detail.playerLevel}
           </span>
           <span className="text-[var(--color-muted-foreground)]">

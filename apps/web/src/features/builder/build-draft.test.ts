@@ -19,7 +19,9 @@ const DRAFT: DraftBuild = {
   orphaned: ["mod-gone"],
   name: "  Night raid  ",
   description: "",
+  bought: null,
 };
+const BOUGHT = { weaponId: "w-m4a1", presetId: "p-1", gun: false, parts: { "mod-muzzle": 1 } };
 
 let warn: ReturnType<typeof vi.spyOn>;
 
@@ -39,12 +41,35 @@ describe("draft round trip", () => {
     expect(stored).toMatchObject({ draft: 1, writtenAt: Date.UTC(2026, 9, 16) });
 
     expect(readDraft(DRAFT_KEY)).toEqual({
-      version: 6,
-      weaponId: "w-m4a1",
-      attachments: { mod_muzzle: "mod-muzzle" },
-      orphaned: ["mod-gone"],
-      createdAt: "2026-10-16T00:00:00.000Z",
-      name: "Night raid",
+      build: {
+        version: 6,
+        weaponId: "w-m4a1",
+        attachments: { mod_muzzle: "mod-muzzle" },
+        orphaned: ["mod-gone"],
+        createdAt: "2026-10-16T00:00:00.000Z",
+        name: "Night raid",
+      },
+      bought: null,
+    });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps what is ticked off the Buy list, outside the build a share carries", () => {
+    writeDraft(DRAFT_KEY, { ...DRAFT, bought: BOUGHT });
+    const draft = readDraft(DRAFT_KEY)!;
+    expect(draft.bought).toEqual(BOUGHT);
+    expect(draft.build).not.toHaveProperty("bought");
+  });
+
+  it.each([
+    ["from before there were any", undefined],
+    ["that cannot be read", { ...BOUGHT, parts: { "mod-muzzle": -1 } }],
+    ["of far too many parts", { ...BOUGHT, parts: { "mod-muzzle": 1e9 } }],
+  ])("reads a build whose ticks are %s, without them", (_, bought) => {
+    const raw = JSON.parse(serializeDraft(DRAFT, 1)) as Record<string, unknown>;
+    expect(parseDraft(DRAFT_KEY, JSON.stringify({ ...raw, bought }))).toMatchObject({
+      build: { weaponId: "w-m4a1" },
+      bought: null,
     });
     expect(warn).not.toHaveBeenCalled();
   });
@@ -52,7 +77,7 @@ describe("draft round trip", () => {
   it("keeps more orphans than a share may carry", () => {
     const orphaned = Array.from({ length: 100 }, (_, i) => `gone-${i}`);
     writeDraft(DRAFT_KEY, { ...DRAFT, orphaned });
-    expect(readDraft(DRAFT_KEY)).toMatchObject({ orphaned });
+    expect(readDraft(DRAFT_KEY)).toMatchObject({ build: { orphaned } });
   });
 
   it("reads a draft whose build is an older version, for the migrations to bring up", () => {
@@ -67,7 +92,9 @@ describe("draft round trip", () => {
         createdAt: "2026-01-01T00:00:00.000Z",
       },
     });
-    expect(parseDraft(DRAFT_KEY, raw)).toMatchObject({ version: 2, weaponId: "w-m4a1" });
+    expect(parseDraft(DRAFT_KEY, raw)).toMatchObject({
+      build: { version: 2, weaponId: "w-m4a1" },
+    });
   });
 
   it("does not keep a draft without a weapon, and removes the one there", () => {

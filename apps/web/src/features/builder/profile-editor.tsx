@@ -61,7 +61,7 @@ export function useTaskList(data: readonly TaskListItem[] | undefined): readonly
 
 /**
  * The player's profile: basic or advanced checking, trader levels, flea access, PMC level and,
- * in advanced, the quests that unlock gear. Drawn without a card or title of its own: it lives
+ * in advanced, the quests that unlock gear or ask for a gun. Drawn without a card or title of its own: it lives
  * in the workbench's progression panel, which has both.
  */
 export function ProfileEditor({ profile, onChange, sync }: ProfileEditorProps): ReactElement {
@@ -72,7 +72,7 @@ export function ProfileEditor({ profile, onChange, sync }: ProfileEditorProps): 
 
   const completedSet = useCompletedQuestSet(profile.completedQuests);
 
-  // The snapshot's tasks are the quests that gate an offer, so this is the whole list.
+  // The snapshot's tasks are the quests the Builder reads, so this is the whole list.
   const allTasks = useTaskList(tasks.data);
   const visibleTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -83,7 +83,7 @@ export function ProfileEditor({ profile, onChange, sync }: ProfileEditorProps): 
     });
   }, [allTasks, filter, search, completedSet]);
 
-  // Only quests that gate gear count; a stored quest that gates nothing stays stored.
+  // Only quests the snapshot holds count; any other stays stored.
   const doneCount = useMemo(
     () => allTasks.filter((t) => completedSet.has(t.normalizedName)).length,
     [allTasks, completedSet],
@@ -226,7 +226,7 @@ export function ProfileEditor({ profile, onChange, sync }: ProfileEditorProps): 
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">
-                  Quests that unlock gear{" "}
+                  Quests that matter to a build{" "}
                   <span className="text-xs font-normal text-[var(--color-muted-foreground)]">
                     — {doneCount} of {allTasks.length} complete
                   </span>

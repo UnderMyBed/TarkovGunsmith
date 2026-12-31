@@ -114,11 +114,11 @@ function SharedBuildEditor({
   onRevert: () => void;
 }) {
   const draftKey = sharedDraftKey(id);
+  const [stored] = useState(() => readDraft(draftKey));
   const [initialBuild] = useState<BuildV6>(() => {
-    const stored = readDraft(draftKey);
     if (stored === null) return shared;
     return {
-      ...loadSavedBuild(stored, snapshot),
+      ...loadSavedBuild(stored.build, snapshot),
       ...(shared.profileSnapshot ? { profileSnapshot: shared.profileSnapshot } : {}),
     };
   });
@@ -167,6 +167,7 @@ function SharedBuildEditor({
   return (
     <BuilderPage
       initialBuild={initialBuild}
+      initialBought={stored?.bought ?? null}
       notice={notice}
       startOnAuto={startOnAuto}
       draftKey={draftKey}
