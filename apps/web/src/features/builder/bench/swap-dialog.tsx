@@ -30,6 +30,8 @@ export interface BuildFigures {
   readonly spec: WeaponSpec;
   /** `null` when it is not known. */
   readonly priceRUB: number | null;
+  /** Item ids the price leaves out, because the player cannot buy them. */
+  readonly leftOut: readonly string[];
 }
 
 /**
@@ -135,6 +137,12 @@ export function SwapDialog({
             />
           )}
         </dl>
+        {before.priceRUB !== null && after.priceRUB !== null && after.leftOut.length > 0 && (
+          <p className="mb-2.5 text-13 text-[var(--color-worse)]">
+            The price leaves out {listNames(after.leftOut.map((id) => `the ${nameOf(id)}`))}, which
+            you can&apos;t buy yet.
+          </p>
+        )}
       </div>
       <div className="flex gap-2">
         <Button ref={confirm} className="h-11 flex-1" onClick={onConfirm}>

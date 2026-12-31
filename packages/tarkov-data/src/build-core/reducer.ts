@@ -38,7 +38,8 @@ export type BuildAction =
   | { readonly type: "dismissOrphaned" };
 
 /**
- * The one build reducer the Builder and each Compare side use.
+ * The one build reducer: each Compare side uses it as it is, and the Builder through
+ * `applyWorkbenchAction`, which adds locks and the tray.
  *
  * Every action that sets attachments ends with them resolved against `ctx.tree`: what is on the
  * weapon stays, and anything else is moved to `orphaned`, never dropped. For a saved build that

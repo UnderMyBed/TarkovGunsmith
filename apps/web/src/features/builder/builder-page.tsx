@@ -135,6 +135,7 @@ export function BuilderPage({
 
   const weapon = builder.selectedWeapon;
   const [sharing, setSharing] = useState(false);
+  const [undone, setUndone] = useState("");
   const [confirmingNew, setConfirmingNew] = useState(false);
 
   const optimizing =
@@ -263,7 +264,10 @@ export function BuilderPage({
                         variant="secondary"
                         className={ACTION}
                         disabled={builder.undo === null}
-                        onClick={() => builder.undo?.()}
+                        onClick={() => {
+                          builder.undo?.();
+                          setUndone(`Change undone. ${builder.undoSteps - 1} left to undo.`);
+                        }}
                       >
                         Undo
                       </Button>
@@ -287,6 +291,9 @@ export function BuilderPage({
                         Share
                       </Button>
                     </BuildHeading>
+                    <p role="status" className="sr-only">
+                      {undone}
+                    </p>
                     {onNewBuild && confirmingNew && (
                       <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
                         <span>Discard this build and start a new one?</span>

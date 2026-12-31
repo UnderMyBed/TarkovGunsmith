@@ -172,6 +172,41 @@ describe("swapping a part", () => {
     expect(tray()).toHaveTextContent("BRAVO4With AMM and T-1Fits MUR-1S");
     await user.click(within(tray()).getByRole("button", { name: "Clear" }));
     expect(screen.queryByRole("region", { name: "Set aside" })).not.toBeInTheDocument();
+    expect(cardFor("Add sight")).toHaveFocus();
+  });
+
+  it("drops the question when undo takes away the slot it was about", async () => {
+    const user = await open();
+    await user.click(cardFor("Upper receiver:"));
+    await user.click(screen.getByRole("button", { name: "Take off" }));
+    expect(screen.getByText(/^Took off the MUR-1S and the \d+ parts on it\.$/)).toBeInTheDocument();
+    await user.click(within(tray()).getByRole("button", { name: "Refit MUR-1S" }));
+    await user.click(cardFor("Handguard:"));
+    await user.click(fit(MK10));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await user.click(undo());
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(cardFor("Add upper receiver")).toBeInTheDocument();
+    expect(screen.getByText("Change undone. 1 left to undo.")).toBeInTheDocument();
+  });
+
+  it("says what the price in a question leaves out", async () => {
+    const user = await open();
+    await user.click(cardFor("Handguard:"));
+    await user.click(fit(MK10));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "The price leaves out the PMAG D60, which you can't buy yet.",
+    );
+  });
+
+  it("keeps showing only what can be bought from one slot to the next", async () => {
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "Can buy now" }));
+    await user.click(cardFor("Handguard:"));
+    expect(screen.getByRole("button", { name: "Can buy now" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("searches, and offers the whole list again when nothing matches", async () => {
@@ -219,6 +254,13 @@ describe("problems", () => {
     expect(screen.getByRole("list", { name: "Problems with this build" })).toHaveTextContent(
       "This gun has no barrel. It won't work until you add one.",
     );
+    expect(statOf("Accuracy, MOA")).toHaveTextContent("None");
+  });
+
+  it("shows no accuracy with the part that holds the barrel off either", async () => {
+    const user = await open();
+    await user.click(cardFor("Upper receiver:"));
+    await user.click(screen.getByRole("button", { name: "Take off" }));
     expect(statOf("Accuracy, MOA")).toHaveTextContent("None");
   });
 });

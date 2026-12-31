@@ -92,7 +92,6 @@ export interface UseBuilderStateResult {
   tree: ReturnType<typeof useWeaponTree>;
   /** Every slot-attachable part: mods, barrels, scopes, magazines, cylinder ammo. */
   parts: AttachablePart[];
-  partsById: ReadonlyMap<string, AttachablePart>;
 
   attachments: Record<string, string>;
   /** The build resolved against its slot tree; `null` until the tree and parts load. */
@@ -111,6 +110,8 @@ export interface UseBuilderStateResult {
   dispatch: (action: WorkbenchAction) => void;
   /** Takes back the last change; `null` when there is none. */
   undo: (() => void) | null;
+  /** How many changes undo can still take back. */
+  undoSteps: number;
   applyPreset: (next: Readonly<Record<string, string>>) => void;
   acceptOptimized: (attachments: Readonly<Record<string, string>>) => void;
   /**
@@ -366,7 +367,6 @@ export function useBuilderState({
 
     tree,
     parts: catalog.data ?? EMPTY_PARTS,
-    partsById: byId,
 
     attachments,
     resolved,
@@ -376,6 +376,7 @@ export function useBuilderState({
     aside: build.aside,
     dispatch,
     undo: undoLast,
+    undoSteps: history.past.length,
     applyPreset: replaceAll,
     acceptOptimized: replaceAll,
     commit,

@@ -4,6 +4,7 @@ import {
   type AttachablePart,
   type ItemAvailability,
   type PriceGate,
+  type PricedPreset,
   type ResolvedBuild,
   type SlotNode,
   type WeaponListItem,
@@ -37,6 +38,23 @@ export function missingBarrel(
     slotKind(s.path).startsWith("mod_barrel"),
   );
   return barrels.some((s) => attachments[s.path] !== undefined) ? null : (barrels[0] ?? null);
+}
+
+/**
+ * Whether the build has no barrel, so no accuracy to show. With the part that holds the barrel off
+ * too there is no slot to be empty, so the gun's default preset says whether it takes one.
+ */
+export function lacksBarrel(
+  tree: WeaponTree,
+  attachments: Readonly<Record<string, string>>,
+  presets: readonly Pick<PricedPreset, "isDefault" | "attachments">[],
+): boolean {
+  if (missingBarrel(tree, attachments) !== null) return true;
+  const isBarrel = (path: string) => slotKind(path).startsWith("mod_barrel");
+  const stock = presets.find((p) => p.isDefault);
+  return (
+    Object.keys(stock?.attachments ?? {}).some(isBarrel) && !Object.keys(attachments).some(isBarrel)
+  );
 }
 
 export function benchWarnings({

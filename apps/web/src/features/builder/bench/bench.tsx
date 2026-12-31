@@ -27,7 +27,7 @@ import { specOf, type BenchParts, type SwapFilter } from "./swap-options.js";
 import { SwapPanel } from "./swap-panel.js";
 import { swapQuestion, type PendingSwap } from "./swap-question.js";
 import { WarningBar } from "./warning-bar.js";
-import { benchWarnings, missingBarrel, nearestSlot, type BenchWarning } from "./warnings.js";
+import { benchWarnings, lacksBarrel, nearestSlot, type BenchWarning } from "./warnings.js";
 
 export interface BenchProps {
   builder: UseBuilderStateResult;
@@ -46,6 +46,13 @@ const DATA_DATE = new Intl.DateTimeFormat("en-GB", {
 /** Where the focus goes once a change has rendered. */
 type FocusTarget = { readonly to: "panel" } | { readonly to: "card"; readonly path: string };
 
+/** A swap waiting for an answer, and the build it was asked of. */
+interface AskedSwap {
+  readonly swap: PendingSwap;
+  readonly attachments: UseBuilderStateResult["attachments"];
+  readonly aside: UseBuilderStateResult["aside"];
+}
+
 /**
  * The build on the bench: its picture, stats, problems and parts, with the panel that swaps the
  * selected part. With room for one column only, the parts and the panel take turns: selecting a
@@ -58,13 +65,19 @@ export function Bench({ builder, bench, spec, mode }: BenchProps) {
   const narrow = useNarrowLayout();
   const boardId = useId();
   const panelRef = useRef<HTMLElement>(null);
+  const [asked, setAsked] = useState<AskedSwap | null>(null);
   const { attachments, gate, resolved, dispatch } = builder;
   const { tree, parts, weapon } = bench;
+  // A question is about the build it was asked of. Undo is outside the bench, and may since have
+  // taken away its slot, or moved another part into its place in the tray.
+  const pending =
+    asked !== null && asked.attachments === attachments && asked.aside === builder.aside
+      ? asked.swap
+      : null;
 
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [view, setView] = useState<"parts" | "swap">("parts");
   const [filter, setFilter] = useState<SwapFilter>({ search: "", sort: "recoil", buyable: false });
-  const [pending, setPending] = useState<PendingSwap | null>(null);
   const [said, setSaid] = useState("");
   const [focus, setFocus] = useState<FocusTarget | null>(null);
 
@@ -99,22 +112,22 @@ export function Bench({ builder, bench, spec, mode }: BenchProps) {
 
   const select = (path: string, follow: boolean) => {
     setSelectedPath(path);
-    setPending(null);
-    setFilter((f) => ({ ...f, search: "", buyable: false }));
+    setAsked(null);
+    setFilter((f) => ({ ...f, search: "" }));
     if (narrow) setView("swap");
     if (narrow || follow) setFocus({ to: "panel" });
   };
   const backToCard = (path: string) => {
-    setPending(null);
+    setAsked(null);
     setView("parts");
     setFocus({ to: "card", path });
   };
 
   const figuresOf = (build: Readonly<Record<string, string>>): BuildFigures => {
     const on = resolveBuild(tree, build, parts).placed.map((p) => p.part);
-    const { price } = priceBench(gate, weapon, on, builder.weaponPresets);
+    const { price, leftOut } = priceBench(gate, weapon, on, builder.weaponPresets);
     const priced = builder.prices.state === "ready" && price.status === "priced";
-    return { spec: specOf(bench, build), priceRUB: priced ? price.totalRUB : null };
+    return { spec: specOf(bench, build), priceRUB: priced ? price.totalRUB : null, leftOut };
   };
   const question = pending === null ? null : swapQuestion(pending, builder, bench, figuresOf);
 
@@ -123,7 +136,7 @@ export function Bench({ builder, bench, spec, mode }: BenchProps) {
     const asks = swapQuestion(next, builder, bench, figuresOf);
     if (asks !== null && !confirmed) {
       setSelectedPath(asks.path);
-      setPending(next);
+      setAsked({ swap: next, attachments, aside: builder.aside });
       if (narrow) setView("swap");
       return;
     }
@@ -139,20 +152,23 @@ export function Bench({ builder, bench, spec, mode }: BenchProps) {
       ({ itemId } = part);
     }
     dispatch(next);
-    setPending(null);
+    setAsked(null);
     setSelectedPath(path);
     setSaid(
       asks === null
         ? `Fitted the ${nameOf(itemId)}.`
-        : `Fitted the ${nameOf(itemId)} and set ${asks.aside} parts aside.`,
+        : `Fitted the ${nameOf(itemId)} and set ${asks.aside} ${asks.aside === 1 ? "part" : "parts"} aside.`,
     );
     if (narrow) backToCard(path);
     else setFocus({ to: "panel" });
   };
 
-  const barrel = missingBarrel(tree, resolved.attachments);
   const stats = [
-    ...benchStats(spec, builder.defaultSpec, barrel !== null),
+    ...benchStats(
+      spec,
+      builder.defaultSpec,
+      lacksBarrel(tree, resolved.attachments, builder.weaponPresets),
+    ),
     priceStat(builder.benchPrice, builder.prices, builder.attachedCount, nameOf),
   ];
   const pricesIn = builder.prices.state === "ready" ? builder.benchPrice : null;
@@ -171,10 +187,12 @@ export function Bench({ builder, bench, spec, mode }: BenchProps) {
   const act = (action: NonNullable<BenchWarning["action"]>) => {
     if (action.type === "dismissOrphaned") {
       dispatch({ type: "dismissOrphaned" });
+      // Its own button has gone, and the focus with it.
+      setFocus({ to: "card", path: slot.path });
       return;
     }
     select(action.path, true);
-    setFilter({ search: "", sort: filter.sort, buyable: action.buyable });
+    if (action.buyable) setFilter((f) => ({ ...f, buyable: true }));
   };
 
   const areas = AREAS.map((area) => {
@@ -184,7 +202,7 @@ export function Bench({ builder, bench, spec, mode }: BenchProps) {
   const openArea = (area: Area) => {
     const path = areas.find((a) => a.area === area)?.own[0]?.path;
     if (path === undefined) return;
-    setPending(null);
+    setAsked(null);
     setSelectedPath(path);
     setView("parts");
     setFocus({ to: "card", path });
@@ -220,7 +238,10 @@ export function Bench({ builder, bench, spec, mode }: BenchProps) {
         planOf={(part) => planRefit(builder, part, bench)}
         nameOf={nameOf}
         onRefit={(index) => swap({ type: "refit", index }, false)}
-        onClear={() => dispatch({ type: "clearAside" })}
+        onClear={() => {
+          dispatch({ type: "clearAside" });
+          setFocus({ to: "card", path: slot.path });
+        }}
       />
       <p className="mt-3 text-13 text-[var(--color-bench-ink-2)]">
         A closed lock means Auto build leaves that part alone.
@@ -245,9 +266,16 @@ export function Bench({ builder, bench, spec, mode }: BenchProps) {
       onFit={(itemId) => swap({ type: "fit", path: slot.path, itemId }, false)}
       onTakeOff={() => {
         const itemId = attachments[slot.path]!;
+        const under = Object.keys(resolved.attachments).filter((p) =>
+          p.startsWith(`${slot.path}/`),
+        ).length;
         dispatch({ type: "takeOff", path: slot.path });
-        setPending(null);
-        setSaid(`Took off the ${nameOf(itemId)}.`);
+        setAsked(null);
+        setSaid(
+          under === 0
+            ? `Took off the ${nameOf(itemId)}.`
+            : `Took off the ${nameOf(itemId)} and ${under === 1 ? "the part" : `the ${under} parts`} on it.`,
+        );
         setFocus({ to: "panel" });
       }}
       onEscape={() => backToCard(slot.path)}
@@ -260,7 +288,7 @@ export function Bench({ builder, bench, spec, mode }: BenchProps) {
             nameOf={nameOf}
             onConfirm={() => swap(pending, true)}
             onCancel={() => {
-              setPending(null);
+              setAsked(null);
               setFocus({ to: "panel" });
             }}
           />
@@ -301,7 +329,7 @@ export function Bench({ builder, bench, spec, mode }: BenchProps) {
                 }}
                 mode={mode}
                 onApply={(next) => {
-                  setPending(null);
+                  setAsked(null);
                   builder.applyPreset(next);
                 }}
               />

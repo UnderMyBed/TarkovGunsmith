@@ -5,7 +5,7 @@ import { LL2_PROFILE, M4A1, M4A1_24 } from "../../../test/m4a1-24.js";
 import { priceBench } from "./bench-price.js";
 import { benchStats, priceStat } from "./bench-stats.js";
 import { specOf } from "./swap-options.js";
-import { benchWarnings, missingBarrel, nearestSlot } from "./warnings.js";
+import { benchWarnings, lacksBarrel, missingBarrel, nearestSlot } from "./warnings.js";
 import { buyLine, cannotBuy } from "./where-to-buy.js";
 
 let captured: Awaited<ReturnType<typeof capturedBench>>;
@@ -58,6 +58,13 @@ describe("benchStats", () => {
       value: "None",
       note: "Needs a barrel",
     });
+  });
+  it("asks the default preset whether a gun with no barrel slot takes one", () => {
+    const { bench, presets } = captured;
+    expect(lacksBarrel(bench.tree, M4A1_24, presets)).toBe(false);
+    expect(lacksBarrel(bench.tree, {}, presets)).toBe(true);
+    // A gun whose presets have no barrel is one that comes with its own.
+    expect(lacksBarrel(bench.tree, {}, [])).toBe(false);
   });
   it("says so when nothing differs, and claims nothing without a default preset", () => {
     const spec = specOf(captured.bench, M4A1_24);
