@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fixtureSnapshot } from "../__test-utils__/fixture-snapshot.js";
 import itemsCapture from "../__fixtures__/items-sample.json" with { type: "json" };
+import { packSnapshot } from "./packed.js";
 import { PriceFetchError, type PriceReply, type PriceRequest } from "../prices/fetch.js";
 import {
   createBuilderDataSource,
@@ -29,7 +30,7 @@ async function fakeUpstream() {
   const fetchImpl = vi.fn((input: RequestInfo | URL) => {
     const url = urlOf(input);
     calls.push(url);
-    if (url === SNAPSHOT_URL) return Promise.resolve(json(snapshot, snapshotStatus));
+    if (url === SNAPSHOT_URL) return Promise.resolve(json(packSnapshot(snapshot), snapshotStatus));
     return Promise.resolve(json(itemsBody, itemsStatus));
   }) as unknown as typeof fetch;
   return {

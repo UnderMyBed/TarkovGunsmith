@@ -45,17 +45,22 @@ export const SELF_CONFLICTING_PRESETS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Size budget for `builder-snapshot.json`, which every Builder visit downloads. Brotli is
- * measured at quality 4, roughly what Cloudflare's edge serves the file at.
+ * Size budget for `builder-snapshot.json`, which every Builder visit downloads.
  *
- * - 300 KB brotli. Live data, weapon presets and stats included, measured 255 KB on 2026-10-16: 45 KB
- *   of headroom for upstream growth before a deliberate decision is needed.
- * - 6 MB raw. What the browser parses on load: 3991 KB on 2026-10-16 (`JSON.parse` about
- *   10 ms on a desktop), 2153 KB of headroom. The raw cap guards a payload that compresses
- *   well but costs parse time and memory.
+ * The download is measured as gzip at level 8, because that is what Cloudflare Pages serves:
+ * on 2026-12-31 it matched the edge's gzip within 0.2% on this file and on four others from the
+ * site. Browsers ask for brotli, which the edge sent 2% smaller than its gzip here and at
+ * most 2% larger on the others. No Node brotli setting reproduces the edge's brotli: quality 4
+ * gave 267 KB for a file the edge sent at 425 KB.
+ *
+ * - 300 KB gzip. Live data measured 275 KB on 2026-12-31: 25 KB of
+ *   headroom for upstream growth before a deliberate decision is needed.
+ * - 6 MB raw. What the browser parses on load: 2893 KB on 2026-12-31 (parsed and unpacked in
+ *   about 17 ms on a desktop). The raw cap guards a payload that compresses well but costs
+ *   parse time and memory.
  */
 export const SNAPSHOT_BUDGET = {
-  brotliQuality: 4,
-  brotliBytes: 300 * 1024,
+  gzipLevel: 8,
+  gzipBytes: 300 * 1024,
   rawBytes: 6 * 1024 * 1024,
 } as const;

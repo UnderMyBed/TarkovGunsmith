@@ -1,3 +1,4 @@
+import { unpackSnapshot, type PackedSnapshot } from "./packed.js";
 import { BUILDER_SNAPSHOT_SCHEMA, type BuilderPrices, type BuilderSnapshot } from "./types.js";
 
 /**
@@ -25,24 +26,24 @@ function header(json: unknown, label: string): Record<string, unknown> {
 }
 
 /**
- * Check a fetched `builder-snapshot.json` and type it.
+ * Check a fetched `builder-snapshot.json` and unpack it.
  *
  * Only the header and the top-level containers are checked. The body was validated field by
- * field when the generator built it, in the same deploy as this code; running a 3.5 MB
+ * field when the generator built it, in the same deploy as this code; running a 3 MB
  * document through Zod again on every page load would cost more than the parse itself.
  */
 export function parseBuilderSnapshot(json: unknown): BuilderSnapshot {
   const record = header(json, "builder-snapshot.json");
-  for (const key of ["weapons", "parts", "traders", "tasks"]) {
+  for (const key of ["weapons", "parts", "slots", "offers", "traders", "tasks"]) {
     if (!Array.isArray(record[key])) throw new Error(`builder-snapshot.json has no ${key} list`);
   }
-  for (const key of ["slots", "offers", "presets", "ingredientNames", "gunsmith"]) {
+  for (const key of ["presets", "ingredientNames", "gunsmith"]) {
     const value = record[key];
     if (value === null || typeof value !== "object" || Array.isArray(value)) {
       throw new Error(`builder-snapshot.json has no ${key} map`);
     }
   }
-  return record as unknown as BuilderSnapshot;
+  return unpackSnapshot(record as unknown as PackedSnapshot);
 }
 
 /** Check a fetched `builder-prices.json` and type it. */

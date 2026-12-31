@@ -39,7 +39,7 @@ import {
   UBR_GEN2_STOCK,
   VP09_MUZZLE_BRAKE,
 } from "../packages/ballistics/src/__fixtures__/weapons.js";
-import { brotliCompressSync, constants } from "node:zlib";
+import { gzipSync } from "node:zlib";
 import { createTarkovClient } from "../packages/tarkov-data/src/client.js";
 import { fetchAmmoList } from "../packages/tarkov-data/src/queries/ammoList.js";
 import { fetchArmorList } from "../packages/tarkov-data/src/queries/armorList.js";
@@ -49,6 +49,8 @@ import {
   SnapshotDriftError,
 } from "../packages/tarkov-data/src/snapshot/generate.js";
 import { SNAPSHOT_BUDGET, UPSTREAM_FLOORS } from "../packages/tarkov-data/src/snapshot/limits.js";
+import { parseBuilderSnapshot } from "../packages/tarkov-data/src/snapshot/load.js";
+import { packSnapshot } from "../packages/tarkov-data/src/snapshot/packed.js";
 import { COMPLETED_QUESTS_CAP } from "../packages/tarkov-data/src/build-schema.js";
 import {
   snapshotPartCatalog,
@@ -413,11 +415,9 @@ async function checkSelectorsAcceptLiveDocument(): Promise<void> {
   notes.push(`selectors parsed: ${counts.ammo} ammo, ${counts.armor} armor`);
 }
 
-/** Brotli at the quality the budget is measured at, roughly what Cloudflare's edge serves. */
-const edgeBrotli = (text: string): number =>
-  brotliCompressSync(text, {
-    params: { [constants.BROTLI_PARAM_QUALITY]: SNAPSHOT_BUDGET.brotliQuality },
-  }).length;
+/** Gzip at the level the budget is measured at, which is what Cloudflare's edge serves. */
+const edgeGzip = (text: string): number =>
+  gzipSync(text, { level: SNAPSHOT_BUDGET.gzipLevel }).length;
 
 /**
  * The Builder snapshot still generates from the live documents, and still fits its budget.
@@ -444,29 +444,29 @@ async function checkBuilderSnapshot(): Promise<void> {
   }
   const { snapshot, prices } = generated;
   // The floors are enforced inside generation, which reports them as drift above.
-  const text = JSON.stringify(snapshot);
+  const text = JSON.stringify(packSnapshot(snapshot));
   const raw = Buffer.byteLength(text);
-  const brotli = edgeBrotli(text);
+  const gzip = edgeGzip(text);
   const kb = (bytes: number) => `${(bytes / 1024).toFixed(0)} KB`;
   check(
     "snapshot/size",
-    brotli <= SNAPSHOT_BUDGET.brotliBytes && raw <= SNAPSHOT_BUDGET.rawBytes,
-    `builder-snapshot.json is ${kb(raw)} raw / ${kb(brotli)} brotli, over the budget of ` +
-      `${kb(SNAPSHOT_BUDGET.rawBytes)} raw / ${kb(SNAPSHOT_BUDGET.brotliBytes)} brotli`,
+    gzip <= SNAPSHOT_BUDGET.gzipBytes && raw <= SNAPSHOT_BUDGET.rawBytes,
+    `builder-snapshot.json is ${kb(raw)} raw / ${kb(gzip)} gzip, over the budget of ` +
+      `${kb(SNAPSHOT_BUDGET.rawBytes)} raw / ${kb(SNAPSHOT_BUDGET.gzipBytes)} gzip`,
   );
   const startedAt = performance.now();
-  JSON.parse(text);
+  parseBuilderSnapshot(JSON.parse(text));
   const parseMs = performance.now() - startedAt;
   const pricesText = JSON.stringify(prices);
   notes.push(
     `builder snapshot: ${snapshot.weapons.length} weapons, ${snapshot.parts.length} parts, ` +
-      `${kb(raw)} raw, ${kb(brotli)} brotli (q4), JSON.parse ${parseMs.toFixed(1)} ms ` +
-      `(budget ${kb(SNAPSHOT_BUDGET.rawBytes)} raw / ${kb(SNAPSHOT_BUDGET.brotliBytes)} brotli q4; ` +
-      `headroom ${kb(SNAPSHOT_BUDGET.rawBytes - raw)} raw, ${kb(SNAPSHOT_BUDGET.brotliBytes - brotli)} brotli)`,
+      `${kb(raw)} raw, ${kb(gzip)} gzip, parsed and unpacked in ${parseMs.toFixed(1)} ms ` +
+      `(budget ${kb(SNAPSHOT_BUDGET.rawBytes)} raw / ${kb(SNAPSHOT_BUDGET.gzipBytes)} gzip; ` +
+      `headroom ${kb(SNAPSHOT_BUDGET.rawBytes - raw)} raw, ${kb(SNAPSHOT_BUDGET.gzipBytes - gzip)} gzip)`,
   );
   notes.push(
     `builder prices: ${kb(Buffer.byteLength(pricesText))} raw, ` +
-      `${kb(edgeBrotli(pricesText))} brotli (q4); data as of ${snapshot.dataAsOf}`,
+      `${kb(edgeGzip(pricesText))} gzip; data as of ${snapshot.dataAsOf}`,
   );
   checkQuestGating(snapshot);
   // Presets are checked against the weapons and parts the Builder actually reads: the snapshot.

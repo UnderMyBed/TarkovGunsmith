@@ -131,6 +131,7 @@ export {
 } from "./snapshot/generate.js";
 export type { SnapshotDocuments } from "./snapshot/generate.js";
 export { SNAPSHOT_BUDGET, UPSTREAM_FLOORS } from "./snapshot/limits.js";
+export { packSnapshot, type PackedSnapshot } from "./snapshot/packed.js";
 export {
   parseBuilderPrices,
   parseBuilderSnapshot,

@@ -5,6 +5,7 @@ import {
   buildPriceUnder,
   resolveBuild,
   BUILDER_SNAPSHOT_SCHEMA,
+  packSnapshot,
   buildBuilderSnapshot,
   DEFAULT_PROFILE,
   partsById,
@@ -567,7 +568,7 @@ describe("loadOgData", () => {
   function assets(status = 200) {
     const data = ogData();
     const bodies: Record<string, unknown> = {
-      [OG_SNAPSHOT_PATH]: data.snapshot,
+      [OG_SNAPSHOT_PATH]: packSnapshot(data.snapshot),
       [OG_PRICES_PATH]: data.prices,
     };
     const calls: string[] = [];

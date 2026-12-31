@@ -10,11 +10,11 @@ import type { TraderListItem } from "../queries/traders.js";
 import type { WeaponPreset } from "../queries/presets.js";
 
 /**
- * Version of the snapshot file shape. Bump it with any change to {@link BuilderSnapshot} or
- * {@link BuilderPrices}: the snapshot ships in the same deploy as the code that reads it, so
+ * Version of the snapshot file shape. Bump it with any change to {@link BuilderSnapshot},
+ * `PackedSnapshot` or {@link BuilderPrices}: the snapshot ships in the same deploy as the code that reads it, so
  * the only reader that can ever see a different version is a tab opened before a deploy.
  */
-export const BUILDER_SNAPSHOT_SCHEMA = 6;
+export const BUILDER_SNAPSHOT_SCHEMA = 7;
 
 /** Where a snapshot's documents came from: live `json.tarkov.dev`, or the committed captures. */
 export type SnapshotSource = "upstream" | "fixtures";
@@ -41,7 +41,7 @@ export interface SnapshotPreset extends WeaponPreset {
  * Every shape inside is one the rest of this package already uses, minus prices: weapons are
  * `WeaponListItem`s and parts `AttachablePart`s without `buyFor`, `slots` is `SlotGraph.owners`
  * verbatim, and `offers` are `UnpricedOffer`s that {@link priceOffers} turns into `buyFor`.
- * Served as `/data/builder-snapshot.json`.
+ * Served as `/data/builder-snapshot.json`, in the smaller form `packed.ts` writes.
  */
 export interface BuilderSnapshot {
   readonly schema: typeof BUILDER_SNAPSHOT_SCHEMA;

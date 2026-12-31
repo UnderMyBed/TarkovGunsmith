@@ -71,8 +71,8 @@ describe("buildBuilderSnapshot over the captured documents", () => {
       .map((i) => i.updated ?? "")
       .sort()
       .at(-1);
-    expect(snapshot).toMatchObject({ schema: 6, source: "fixtures", dataAsOf: newest });
-    expect(prices).toMatchObject({ schema: 6, source: "fixtures", dataAsOf: newest });
+    expect(snapshot).toMatchObject({ schema: 7, source: "fixtures", dataAsOf: newest });
+    expect(prices).toMatchObject({ schema: 7, source: "fixtures", dataAsOf: newest });
   });
 
   it("keeps buildable weapons only, sorted by id", async () => {
