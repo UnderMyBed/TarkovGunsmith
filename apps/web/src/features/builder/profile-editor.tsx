@@ -61,7 +61,7 @@ export function useTaskList(data: readonly TaskListItem[] | undefined): readonly
 
 /**
  * The player's profile: basic or advanced checking, trader levels, flea access, PMC level and,
- * in advanced, the quests that unlock gear. Drawn without a card or title of its own: it lives
+ * in advanced, the quests that unlock gear or ask for a gun. Drawn without a card or title of its own: it lives
  * in the workbench's progression panel, which has both.
  */
 export function ProfileEditor({ profile, onChange, sync }: ProfileEditorProps): ReactElement {
@@ -226,7 +226,7 @@ export function ProfileEditor({ profile, onChange, sync }: ProfileEditorProps): 
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">
-                  Quests that unlock gear{" "}
+                  Quests that matter to a build{" "}
                   <span className="text-xs font-normal text-[var(--color-muted-foreground)]">
                     — {doneCount} of {allTasks.length} complete
                   </span>

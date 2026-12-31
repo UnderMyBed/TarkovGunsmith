@@ -38,6 +38,7 @@ import { adaptMod, adaptWeapon, mountedMagazine } from "../data-adapters/adapter
 import { priceBench, type BenchPrice } from "./bench/bench-price.js";
 import { specOf, type BenchParts } from "./bench/swap-options.js";
 import { pricesStatus, type PricesStatus } from "./build-price.js";
+import type { Bought } from "./buy/buy-plan.js";
 import { usePendingSeed } from "./usePendingSeed.js";
 import { track } from "../../observability/track.js";
 
@@ -59,6 +60,8 @@ export interface UseBuilderStateArgs {
    * attachment on the weapon, the rest in `orphaned`. `undefined` for a new build.
    */
   initialBuild: BuildV6 | undefined;
+  /** What was ticked off that build's Buy list. */
+  initialBought?: Bought | null;
   /** The player's profile: what gates everything in progression mode. */
   profile: PlayerProfile;
   /**
@@ -118,6 +121,12 @@ export interface UseBuilderStateResult {
    * on.
    */
   commit: () => void;
+  /**
+   * What is ticked off the Buy list. Not a step of undo, which is for the build; ticks made on
+   * another gun are held, not shown, so undoing a change of gun brings them back.
+   */
+  bought: Bought | null;
+  setBought: (bought: Bought | null) => void;
   /** Every part's availability under {@link gate}. */
   availabilityById: Map<string, ReturnType<typeof itemAvailability>>;
 
@@ -148,6 +157,7 @@ export interface UseBuilderStateResult {
  */
 export function useBuilderState({
   initialBuild,
+  initialBought = null,
   profile,
   mode,
   buildName,
@@ -170,6 +180,7 @@ export function useBuilderState({
     ),
   );
   const build = history.present;
+  const [ticks, setBought] = useState(initialBought);
   const { weaponId, attachments, orphaned } = build;
   const gate = priceGate(mode, profile);
   const prices = pricesStatus(livePrices);
@@ -354,6 +365,8 @@ export function useBuilderState({
     undoSteps: history.past.length,
     applyPreset: replaceAll,
     commit,
+    bought: ticks?.weaponId === weaponId ? ticks : null,
+    setBought,
     availabilityById,
 
     spec,

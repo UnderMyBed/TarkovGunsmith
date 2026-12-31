@@ -10,6 +10,7 @@ import { Bench } from "./bench/bench.js";
 import { BuildHeading } from "./bench/build-heading.js";
 import { ShareDialog } from "./bench/share-dialog.js";
 import { writeDraft, type DraftBuild } from "./build-draft.js";
+import type { Bought } from "./buy/buy-plan.js";
 import { CompareFromBuildDialog } from "./compare/compare-from-build-dialog.js";
 import { ModeSwitch } from "./mode-switch.js";
 import { ProgressionPanel, ProgressionStatus } from "./progression-panel.js";
@@ -31,6 +32,8 @@ export interface BuilderPageProps {
    * on the weapon). Its name, description and embedded profile seed the page too.
    */
   initialBuild?: BuildV6;
+  /** What was ticked off its Buy list. */
+  initialBought?: Bought | null;
   notice?: React.ReactNode;
   /** Open the first gun on Auto build. */
   startOnAuto?: boolean;
@@ -60,6 +63,7 @@ const ACTION = "h-11 px-3 sm:px-4";
  */
 export function BuilderPage({
   initialBuild,
+  initialBought = null,
   notice,
   startOnAuto = false,
   draftKey,
@@ -84,6 +88,7 @@ export function BuilderPage({
 
   const builder = useBuilderState({
     initialBuild,
+    initialBought,
     profile,
     mode,
     buildName: saveMeta.buildName,
@@ -99,6 +104,7 @@ export function BuilderPage({
       orphaned: builder.orphaned,
       name: saveMeta.buildName,
       description: saveMeta.buildDescription,
+      bought: builder.bought,
     },
     onDraftWritten,
   );

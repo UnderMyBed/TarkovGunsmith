@@ -872,6 +872,7 @@ describe("floorProblems", () => {
     presets: 399,
     presetWeapons: 164,
     questOffers: 90,
+    gunsmithQuests: 27,
   };
   it("passes live-sized counts, and counts exactly at a floor", () => {
     expect(floorProblems(live)).toEqual([]);

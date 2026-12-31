@@ -165,19 +165,19 @@ test.describe("phone width", () => {
     await openM4A1With24Parts(page);
     await cardButton(page, "mod_magazine").tap();
     const view = page.getByRole("group", { name: "View" });
-    await expect(view.getByRole("button", { name: "Swap or auto build" })).toHaveAttribute(
+    await expect(view.getByRole("button", { name: "Swap, auto, buy" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     await view.getByRole("button", { name: "All parts" }).tap();
     await expect(cardButton(page, "mod_magazine")).toBeFocused();
-    await view.getByRole("button", { name: "Swap or auto build" }).tap();
+    await view.getByRole("button", { name: "Swap, auto, buy" }).tap();
     await expect(page.getByRole("heading", { level: 2, name: "Magazine" })).toBeVisible();
   });
 
   test("Auto build runs, opens a pick, and fits", async ({ page }) => {
     await openM4A1With24Parts(page);
-    await page.getByRole("button", { name: "Swap or auto build" }).tap();
+    await page.getByRole("button", { name: "Swap, auto, buy" }).tap();
     await openAutoBuild(page);
     await expectFits(page, "Auto build");
     await autoPick(page, "Lowest recoil").tap();
@@ -186,5 +186,19 @@ test.describe("phone width", () => {
     expect((await box(use)).height).toBeGreaterThanOrEqual(44);
     await use.tap();
     await expect(autoPick(page, "Lowest recoil")).toContainText("This is your build.");
+  });
+
+  test("the Buy list ticks and the Quest check reads at phone width", async ({ page }) => {
+    await openM4A1With24Parts(page);
+    await page.getByRole("button", { name: "Swap, auto, buy" }).tap();
+    await page.getByRole("tab", { name: "Buy list" }).tap();
+    await expectFits(page, "the Buy list");
+    const row = page.getByRole("region", { name: "Flea market" }).locator("label").first();
+    expect((await box(row)).height).toBeGreaterThanOrEqual(44);
+    await row.tap();
+    await expect(row.getByRole("checkbox")).toBeChecked();
+    await page.getByRole("tab", { name: "Quest" }).tap();
+    await expect(page.getByRole("status").getByText("This build passes")).toBeVisible();
+    await expectFits(page, "the Quest check");
   });
 });

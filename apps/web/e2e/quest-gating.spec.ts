@@ -15,7 +15,7 @@ import {
  *
  * Basic mode assumes the quests gating an offer at the profile's loyalty level are done and
  * says so; advanced mode asks for the quest, which the profile editor lists among the
- * captures' four quests that gate gear.
+ * captures' quests: the four that gate gear, and Gunsmith ones.
  */
 
 const PROFILE_KEY = "tg:player-profile";
@@ -76,13 +76,13 @@ test.describe("quest gating", () => {
 
     await openProgression(page);
     await progressionPanel(page).getByText("Edit profile").click();
-    // The captures hold four quests that gate gear, and the editor lists exactly those.
-    await expect(page.getByText("— 0 of 4 complete")).toBeVisible();
+    // The captures' quests: four that gate gear, the Gunsmith ones, and those before them.
+    await expect(page.getByText("— 0 of 13 complete")).toBeVisible();
     const quests = page.locator("ul").filter({ has: page.getByLabel("I Need More Power") });
-    await expect(quests.getByRole("checkbox")).toHaveCount(4);
+    await expect(quests.getByRole("checkbox")).toHaveCount(13);
 
     await page.getByLabel("I Need More Power").check();
-    await expect(page.getByText("— 1 of 4 complete")).toBeVisible();
+    await expect(page.getByText("— 1 of 13 complete")).toBeVisible();
     await expect(option).toContainText("Peacekeeper LL3, ₽");
   });
 });

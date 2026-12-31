@@ -460,9 +460,9 @@ test.describe("smoke — TarkovTracker import", () => {
     await page.getByPlaceholder("Paste token").fill("fake-token");
     await page.getByRole("button", { name: "Connect" }).last().click();
 
-    // The progression completes "I Need More Power", one of the captures' 4 quests that gate
-    // gear, plus two the snapshot does not hold.
-    const banner = page.getByText("TarkovTracker · 1/4 gear quests · PMC lv 25");
+    // The progression completes "I Need More Power", one of the captures' 13 quests,
+    // plus two the snapshot does not hold.
+    const banner = page.getByText("TarkovTracker · 1/13 quests · PMC lv 25");
     await expect(banner).toBeVisible({ timeout: 10_000 });
 
     expect(errors, `Console errors on TarkovTracker connect:\n${errors.join("\n")}`).toEqual([]);
