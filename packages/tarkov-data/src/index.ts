@@ -212,6 +212,14 @@ export { tasksSchema } from "./queries/tasks.js";
 export type { TaskListItem } from "./queries/tasks.js";
 export { useTraders } from "./hooks/useTraders.js";
 export { useTasks } from "./hooks/useTasks.js";
+export { useGunsmith } from "./hooks/useGunsmith.js";
+export type {
+  GunsmithQuest,
+  QuestBuild,
+  QuestLimit,
+  QuestPartType,
+  QuestStat,
+} from "./queries/gunsmith.js";
 export { FLEA_UNLOCK_LEVEL, loyaltyProfile, useProgression } from "./hooks/useProgression.js";
 export type { LoyaltyLevel, Progression } from "./hooks/useProgression.js";
 

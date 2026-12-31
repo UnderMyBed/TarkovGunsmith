@@ -478,9 +478,10 @@ async function checkBuilderSnapshot(): Promise<void> {
 }
 
 /**
- * The snapshot's task list is exactly the quests its offers are gated by: the profile editor
- * lists those, and TarkovTracker sync keeps only those. The floor on quest-gated offers and
- * the ceiling on gating quests run inside generation.
+ * The snapshot's task list is the quests its offers are gated by, the Gunsmith quests and the
+ * ones before those: the profile editor lists those, and TarkovTracker sync keeps only those.
+ * The floors on quest-gated offers and Gunsmith quests, and the ceiling on listed quests, run
+ * inside generation.
  */
 function checkQuestGating(snapshot: BuilderSnapshot): void {
   const gated = Object.values(snapshot.offers)
@@ -491,16 +492,20 @@ function checkQuestGating(snapshot: BuilderSnapshot): void {
   const gating = new Set(gated.map((q) => q.normalizedName));
   const listed = new Set(snapshot.tasks.map((t) => t.normalizedName));
   const unlisted = [...gating].filter((q) => !listed.has(q));
-  const extra = [...listed].filter((q) => !gating.has(q));
+  // The Gunsmith quests' own order is followed to its start by the generator; here it is enough
+  // that every quest a Gunsmith quest names is one the profile can record.
+  const { quests } = snapshot.gunsmith;
+  const named = quests.flatMap((q) => [q.normalizedName, ...q.after.map((a) => a.quest)]);
+  unlisted.push(...named.filter((q) => !listed.has(q)));
   check(
     "snapshot/quest-gating",
-    unlisted.length === 0 && extra.length === 0,
-    `tasks and quest gates disagree: gating but not listed [${unlisted.join(", ")}], ` +
-      `listed but gating nothing [${extra.join(", ")}]`,
+    unlisted.length === 0,
+    `quests that gate an offer or a Gunsmith quest but are not listed: ${unlisted.join(", ")}`,
   );
   notes.push(
     `quest gating: ${gating.size} quests gate ${gated.length} offers ` +
-      `(floor ${UPSTREAM_FLOORS.questOffers} offers; at most ${COMPLETED_QUESTS_CAP} quests)`,
+      `(floor ${UPSTREAM_FLOORS.questOffers} offers); ${quests.length} Gunsmith quests ` +
+      `(floor ${UPSTREAM_FLOORS.gunsmithQuests}); ${listed.size} quests listed (at most ${COMPLETED_QUESTS_CAP})`,
   );
 }
 

@@ -7,6 +7,7 @@ import {
 } from "./__test-utils__/fixture-snapshot.js";
 import { fixtureClient } from "./__fixtures__/client.js";
 import oracle from "./__fixtures__/preset-oracle-sample.json" with { type: "json" };
+import tasks from "./__fixtures__/tasks-sample.json" with { type: "json" };
 import { partsById, snapshotPartSchema, type AttachablePart } from "./queries/parts.js";
 import { presetRecordSchema, selectWeaponPreset } from "./queries/presets.js";
 import { resolveBuild } from "./build-core/resolve.js";
@@ -49,7 +50,14 @@ const KEYMOD_RAIL = "5a9d6d00a2750c5c985b5305";
 
 // No barters: the oracle's items capture holds presets and their parts, not the ingredients the
 // shared barter sample names, and this test reads stats only.
-const client = fixtureClient({ items: oracle, barters: { document: { data: [] }, lang: {} } });
+// Nor objectives on the tasks: the Gunsmith quests ask for parts it does not hold either.
+const tasksWithoutObjectives = structuredClone(tasks);
+for (const task of Object.values(tasksWithoutObjectives.document.data.tasks)) task.objectives = [];
+const client = fixtureClient({
+  items: oracle,
+  tasks: tasksWithoutObjectives,
+  barters: { document: { data: [] }, lang: {} },
+});
 
 async function statsOf(presetId: string) {
   const [doc, weapons, parts] = await Promise.all([

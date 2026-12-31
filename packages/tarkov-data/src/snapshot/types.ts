@@ -4,6 +4,7 @@ import type { snapshotWeaponSchema } from "../queries/weaponList.js";
 import type { SlotOwner } from "../queries/slot-graph.js";
 import type { UnpricedOffer } from "../queries/shared/buy-for.js";
 import type { PriceTable } from "../prices/table.js";
+import type { GunsmithQuest, QuestPartType } from "../queries/gunsmith.js";
 import type { TaskListItem } from "../queries/tasks.js";
 import type { TraderListItem } from "../queries/traders.js";
 import type { WeaponPreset } from "../queries/presets.js";
@@ -13,7 +14,7 @@ import type { WeaponPreset } from "../queries/presets.js";
  * {@link BuilderPrices}: the snapshot ships in the same deploy as the code that reads it, so
  * the only reader that can ever see a different version is a tab opened before a deploy.
  */
-export const BUILDER_SNAPSHOT_SCHEMA = 4;
+export const BUILDER_SNAPSHOT_SCHEMA = 5;
 
 /** Where a snapshot's documents came from: live `json.tarkov.dev`, or the committed captures. */
 export type SnapshotSource = "upstream" | "fixtures";
@@ -69,10 +70,16 @@ export interface BuilderSnapshot {
   /** Every trader, including the ones the profile does not track. */
   readonly traders: readonly TraderListItem[];
   /**
-   * The tasks that gate an offer above, sorted by `normalizedName`: the quests a profile can
-   * mark done. Every other upstream task is left out.
+   * The quests a profile can mark done, sorted by `normalizedName`: the ones that gate an offer
+   * above, the Gunsmith quests, and every quest that comes before one of those. Every other
+   * upstream task is left out.
    */
   readonly tasks: readonly TaskListItem[];
+  /** The quests that ask for a built gun, and the kinds of part they ask for by category id. */
+  readonly gunsmith: {
+    readonly quests: readonly GunsmithQuest[];
+    readonly partTypes: Readonly<Record<string, QuestPartType>>;
+  };
 }
 
 /**

@@ -75,6 +75,12 @@ the "2k17 NY" preset (`5a32808386f774764a3226d9`, captured with it) plus flip-up
 second optic, and it is written out in `apps/web/src/test/m4a1-24.ts`. The barters rewarding
 those parts and the quest behind the MUR-1S's offer are in their own files' captures.
 
+Captured 2026-12-30 for the Gunsmith quests: "Gunsmith - M4A1", and "Gunsmith Master" parts 1 to 9,
+because part 9 asks for an M4A1 and the generator follows the quests before it. Parts 1 to 8 ask for
+guns that are not captured, so the snapshot built from these captures leaves their rules out. The
+parts part 9 asks for came with it: the NT4 suppressor, and the REAP-IR scope with the UNV mount it
+sits on.
+
 **Refresh** by re-capturing from `json.tarkov.dev` when upstream shapes change, keeping the
 accept/reject mix above intact. `scripts/verify-upstream-contract.ts` checks these fixtures
 against live upstream and is the fastest way to find out that a shape has moved.
