@@ -104,6 +104,30 @@ describe("the tray", () => {
     expect(s.aside).toEqual([{ path: "rail", itemId: "short", under: { grip: "grip2" } }]);
   });
 
+  it("brings everything back in tray order when the clashing part came first in the build", () => {
+    const start = { sight: "sight", rail: "long", "rail/grip": "grip", "rail/light": "light" };
+    const s = run(bench(start), { type: "fit", path: "rail", itemId: "bulky" });
+    expect(s.aside.map((p) => p.path)).toEqual(["rail", "sight"]);
+    const back = run(s, { type: "refit", index: 0 }, { type: "refit", index: 0 });
+    expect(back.attachments).toEqual(start);
+    expect(back.aside).toEqual([]);
+  });
+
+  it("uses another slot, or stays in the tray, when the same part is already back", () => {
+    const sight = { path: "sight", itemId: "sight", under: {} };
+    const s = bench({ sight: "sight" }, { aside: [sight, sight] });
+    const both = run(s, { type: "refit", index: 0 });
+    expect(both).toEqual(bench({ sight: "sight", sight_rear: "sight" }, { aside: [sight] }));
+    expect(planRefit(both, sight, ctx)).toEqual({ ok: false, reason: "no-slot" });
+  });
+
+  it("puts what was on a part back when the part itself is already there", () => {
+    const aside = [{ path: "rail", itemId: "long", under: { grip: "grip" } }];
+    expect(run(bench({ rail: "long" }, { aside }), { type: "refit", index: 0 })).toEqual(
+      bench({ rail: "long", "rail/grip": "grip" }),
+    );
+  });
+
   it("takes off one copy of a part fitted twice and leaves the other", () => {
     const s = run(bench({ sight: "sight", sight_rear: "sight" }), {
       type: "takeOff",
@@ -205,6 +229,19 @@ describe("locks", () => {
 });
 
 describe("whole-build changes", () => {
+  it("an action that changes nothing returns the same state, so undo gains no step", () => {
+    const s = bench(FULL, { locked: ["rail"] });
+    for (const action of [
+      { type: "fit", path: "rail", itemId: "long" },
+      { type: "takeOff", path: "sight_rear" },
+      { type: "clearAside" },
+      { type: "replaceAll", attachments: { ...FULL } },
+      { type: "dismissOrphaned" },
+    ] as const) {
+      expect(run(s, action), action.type).toBe(s);
+    }
+  });
+
   it("replacing every part keeps the tray, and the locks whose part stays", () => {
     const aside = [{ path: "sight", itemId: "sight", under: {} }];
     const s = bench(FULL, { aside, locked: ["rail", "sight"] });

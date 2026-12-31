@@ -50,7 +50,8 @@ export function toWorkbench(build: BuildState): Workbench {
 /**
  * How a set-aside part goes back: to its old slot when the build still has one there that takes
  * it, else to the first open slot that does. What was sitting on it goes back with it, ahead of
- * the parts of whatever it replaces.
+ * the parts of whatever it replaces. A slot where that would change nothing does not count: the
+ * same part is there already, with nothing left to add.
  */
 export function planRefit(
   build: Pick<BuildState, "attachments">,
@@ -67,22 +68,28 @@ export function planRefit(
       .filter((s) => attachments[s.path] === undefined && s.allowedItemIds.has(itemId))
       .map((s) => s.path),
   ];
+  let clashes = false;
   for (const path of paths) {
     const swap = planSwap(attachments, { path, itemId, under }, ctx);
-    if (!swap.ok) continue;
+    if (!swap.ok) {
+      clashes = true;
+      continue;
+    }
+    if (sameParts(swap.attachments, attachments)) continue;
     const whole = {
       [path]: itemId,
       ...Object.fromEntries(Object.entries(under).map(([rel, id]) => [`${path}/${rel}`, id])),
     };
     return { ok: true, path, swap, left: lostParts(whole, swap.attachments) };
   }
-  return { ok: false, reason: paths.length === 0 ? "no-slot" : "clashes-with-parent" };
+  return { ok: false, reason: clashes ? "clashes-with-parent" : "no-slot" };
 }
 
 /**
  * The one way a build on the bench changes. Parts follow {@link planSwap}; whatever comes off
  * goes to the front of the tray, except in a straight swap, where only the replaced part comes
- * off and undo covers it. Like `applyBuildAction`, it throws on a change it refuses.
+ * off and undo covers it. An action that changes nothing returns the state it was given, so it
+ * adds no step to undo. Like `applyBuildAction`, it throws on a change it refuses.
  */
 export function applyWorkbenchAction(
   state: Workbench,
@@ -93,9 +100,11 @@ export function applyWorkbenchAction(
     case "changeWeapon":
       return toWorkbench(applyBuildAction(state, action, ctx));
     case "dismissOrphaned":
-      return { ...state, ...applyBuildAction(state, action, ctx) };
+      return state.orphaned.length === 0
+        ? state
+        : { ...state, ...applyBuildAction(state, action, ctx) };
     case "clearAside":
-      return { ...state, aside: [] };
+      return state.aside.length === 0 ? state : { ...state, aside: [] };
     case "toggleLock":
       return toggleLock(state, action.path);
     case "replaceAll":
@@ -144,10 +153,21 @@ function change(
   aside: readonly AsidePart[],
   ctx: BuildContext,
 ): Workbench {
+  if (sameParts(attachments, state.attachments) && aside.length === state.aside.length) {
+    return state;
+  }
   const next = settle(state, attachments, ctx);
   const stays = (path: string) =>
     next.attachments[path] !== undefined && next.attachments[path] === state.attachments[path];
   return { ...next, locked: state.locked.filter(stays), aside };
+}
+
+function sameParts(
+  a: Readonly<Record<string, string>>,
+  b: Readonly<Record<string, string>>,
+): boolean {
+  const paths = Object.keys(a);
+  return paths.length === Object.keys(b).length && paths.every((path) => a[path] === b[path]);
 }
 
 function toggleLock(state: Workbench, path: string): Workbench {

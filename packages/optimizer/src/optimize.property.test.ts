@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  pagePrice,
   compareJudged,
   judge,
   randomRecords,
@@ -214,6 +215,12 @@ describe("optimize — exact against brute force, from upstream-shaped records",
         const mine = judge(c, result.build.attachments);
         expect(mine, label).not.toBeNull();
         expect(compareJudged(mine!, best), label).toBe(0);
+        // Nothing is left out exactly when the page's own price rule gives the same price.
+        if (mine!.unknown === 0) {
+          expect(result.unpricedLocks.length === 0, label).toBe(
+            pagePrice(c, result.build.attachments) === mine!.known,
+          );
+        }
         tally.feasible++;
         if (typeof c.input.objective === "object") tally.blend++;
         if (result.unpricedLocks.length > 0) tally.unpaid++;

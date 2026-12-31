@@ -1319,6 +1319,24 @@ describe("optimize — locks", () => {
     expect(result.unpricedLocks).toEqual([]);
   });
 
+  it.each([
+    ["the same as", 0, []],
+    ["more than", 2000, ["brake"]],
+  ])("a kit with the locked part at %s the bare gun", (_, extra, unpriced) => {
+    // Dearer, the kit is not forced on a player who may own the part already.
+    const unsold = parts.map((p) => (p.id === "brake" ? part("brake", { price: "unsold" }) : p));
+    const buyFor = part("kit", { price: SMALL_WEAPON_PRICE + extra }).buyFor;
+    const result = ok(
+      run({
+        ...railed,
+        parts: unsold,
+        locks: { muzzle: "brake" },
+        presets: [{ id: "kit", attachments: { muzzle: "brake" }, buyFor }],
+      }),
+    );
+    expect(result.unpricedLocks).toEqual(unpriced);
+  });
+
   it("names the locked parts in the way, and never drops one", () => {
     expect(run({ ...railed, locks: { "gone/slot": "lamp" } })).toEqual({
       ok: false,

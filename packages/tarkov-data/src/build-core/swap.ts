@@ -17,7 +17,8 @@ export interface SwapPlanned {
   readonly attachments: Readonly<Record<string, string>>;
   /**
    * Everything the swap takes off, the replaced part included, grouped under the topmost part
-   * that comes off.
+   * that comes off. The replaced part is first: put back in this order, every part finds its
+   * place again. Put back after a part it clashed with, it would miss what had moved across.
    */
   readonly cameOff: readonly AsidePart[];
   /** Paths below the slot whose part stays: it moves across to the new part. */
@@ -67,10 +68,11 @@ export function planSwap(
   const cleared = clashes.reduce((build, c) => withoutPart(build, c.atPath), { ...attachments });
   const next = attach(cleared, path, itemId, ctx, under);
   const replaced = attachments[path] !== next[path];
+  const lost = lostParts(attachments, next);
   return {
     ok: true,
     attachments: next,
-    cameOff: lostParts(attachments, next),
+    cameOff: [...lost.filter((g) => g.path === path), ...lost.filter((g) => g.path !== path)],
     moved: replaced
       ? Object.keys(attachments).filter((p) => isBelow(p, path) && next[p] === attachments[p])
       : [],

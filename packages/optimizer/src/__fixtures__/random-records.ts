@@ -365,6 +365,21 @@ const UNPRICED_OFFER: BuyForEntry = offer(null, 1);
  * cannot buy it, it is priced as a listing of unknown price, as the optimizer places it. A
  * locked part no price is known for costs nothing.
  */
+/** What the page's price rule says the build costs, or `null` when some part has no known price. */
+export function pagePrice(
+  c: RecordsCase,
+  attachments: Readonly<Record<string, string>>,
+): number | null {
+  const { slotTree, weaponItem, presets, constraints } = c.input;
+  const { placed } = resolveBuild(slotTree, attachments, c.catalog);
+  const price = buildPriceUnder(constraints.profile, {
+    weapon: { ...weaponItem, id: "w" },
+    parts: placed.map((p) => p.part),
+    presets,
+  });
+  return price.status === "priced" ? price.totalRUB : null;
+}
+
 export function judge(
   c: RecordsCase,
   attachments: Readonly<Record<string, string>>,
