@@ -120,6 +120,7 @@ const proposal = {
   } satisfies BuildV6,
   stats: specOf(["m-new", "h-new"]),
   pins: { honoured: [], dropped: [] },
+  unpricedLocks: [],
 } satisfies OptimizationResult;
 vi.mock("@tarkov/optimizer", () => ({ optimize: () => solver.result ?? proposal }));
 

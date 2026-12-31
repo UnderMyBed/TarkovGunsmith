@@ -1,6 +1,6 @@
 import type { SlotDef } from "@tarkov/data";
 import { combine, fits, prune, type FrontierContext, type Point } from "./frontier.js";
-import type { Problem } from "./problem.js";
+import { UNKNOWN_PRICE, type Problem } from "./problem.js";
 
 /**
  * What one node of the search rules out, on top of the problem itself. Each set only grows
@@ -25,8 +25,13 @@ export interface GraphIndex {
   readonly slotsAllowing: ReadonlyMap<string, readonly string[]>;
   /** Part and slot ids whose value depends on how the weapon is bought. */
   readonly pathSensitive: ReadonlySet<string>;
-  /** Every pinned path and each of its ancestors: values there are not shared. */
+  /** Every pinned or locked path and each of its ancestors: values there are not shared. */
   readonly pinPrefixes: ReadonlySet<string>;
+  /**
+   * Path above a locked part (`""` is the weapon) → the names of the slots the part there must
+   * have for every lock below it to hold.
+   */
+  readonly lockNeeds: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /** Values already computed, by `p:<id>` (a part) or `s:<id>` (a slot). */
@@ -59,14 +64,23 @@ export function indexGraph(problem: Problem): GraphIndex {
     slotsAllowing,
     pathSensitive: new Set<string>(),
     pinPrefixes: new Set<string>(),
+    lockNeeds: new Map<string, Set<string>>(),
   };
   const covered = new Set<string>();
   for (const path of problem.paths) for (const id of path.covers.keys()) covered.add(id);
   for (const id of ancestorsOf(index, covered, [])) index.pathSensitive.add(id);
-  for (const path of problem.pins.keys()) {
+  for (const path of [...problem.pins.keys(), ...problem.locks.keys()]) {
     const segments = path.split("/");
     for (let i = 1; i <= segments.length; i++)
       index.pinPrefixes.add(segments.slice(0, i).join("/"));
+  }
+  for (const path of problem.locks.keys()) {
+    const segments = path.split("/");
+    segments.forEach((nameId, i) => {
+      const above = segments.slice(0, i).join("/");
+      const needs = index.lockNeeds.get(above) ?? new Set();
+      index.lockNeeds.set(above, needs.add(nameId));
+    });
   }
   return index;
 }
@@ -121,6 +135,9 @@ export function deriveMemo(
   return { shared: keep(memo.shared), perPath: memo.perPath.map(keep) };
 }
 
+/** Why a part is where it is, when the search did not choose it. */
+type Held = "pin" | "lock" | null;
+
 const EMPTY_SLOT: Point = {
   stat: 0,
   price: 0,
@@ -159,8 +176,11 @@ export function relaxedBest(
     index.pathSensitive.has(id) ? memo.perPath[pathIndex]! : memo.shared;
   const covered = (id: string) => (path.covers.get(id) ?? 0) > 0;
   const inProgress = new Set<string>();
+  /** Whether an owner's slots include every one the locks below it need. */
+  const holdsLocks = (slots: readonly SlotDef[], at: string): boolean =>
+    [...(index.lockNeeds.get(at) ?? [])].every((nameId) => slots.some((s) => s.nameId === nameId));
 
-  const partValue = (id: string, at: string, pinned: boolean): Point[] => {
+  const partValue = (id: string, at: string, held: Held): Point[] => {
     const own = index.pinPrefixes.has(at);
     if (!own) {
       const hit = table(id).get(`p:${id}`);
@@ -168,17 +188,21 @@ export function relaxedBest(
     }
     if (Date.now() > deadline) throw new SolveTimeout();
     if (inProgress.has(id)) throw new Error(`the slot graph has a cycle through ${id}`);
-    inProgress.add(id);
     const part = problem.parts.get(id)!;
-    const counted = cons.limited.has(id) || (cons.tracked.has(id) && covered(id));
+    if (!holdsLocks(part.slots, at)) return [];
+    inProgress.add(id);
+    // A locked part nobody prices is left out of the price, so it takes no supplied copy either:
+    // those go to the parts that need one.
+    const unpaid = held === "lock" && part.price >= UNKNOWN_PRICE;
+    const counted = cons.limited.has(id) || (cons.tracked.has(id) && covered(id) && !unpaid);
     const self: Point = {
       stat: part.stat,
-      price: covered(id) ? 0 : part.price,
+      price: covered(id) || unpaid ? 0 : part.price,
       count: 1,
       key: part.key,
       counts: counted
         ? new Map([
-            [id, pinned ? 0 : 1],
+            [id, held === null ? 1 : 0],
             [`${id}!`, 1],
           ])
         : null,
@@ -203,23 +227,30 @@ export function relaxedBest(
     const allowed = (id: string) =>
       !cons.forbidden.has(id) && !cons.slotForbidden.has(`${slot.id}#${id}`);
     const options: Point[] = [];
-    const take = (id: string, pinned: boolean) => {
-      for (const inner of partValue(id, at, pinned)) {
+    const take = (id: string, held: Held) => {
+      for (const inner of partValue(id, at, held)) {
         options.push({ ...inner, how: { t: "slot", itemId: id, inner } });
       }
     };
+    const lock = problem.locks.get(at);
+    if (lock !== undefined) {
+      if (pinHonourable(problem, slot, lock) && allowed(lock)) take(lock, "lock");
+      return prune(options, problem.budget);
+    }
+    // A slot with a locked part somewhere below it cannot be left empty.
+    const required = slot.required || index.lockNeeds.has(at);
     const raw = problem.pins.get(at);
     const pin = raw !== undefined && pinHonourable(problem, slot, raw) ? raw : undefined;
     if (pin === null) options.push(EMPTY_SLOT);
-    else if (pin !== undefined && allowed(pin)) take(pin, true);
+    else if (pin !== undefined && allowed(pin)) take(pin, "pin");
     if (pin === undefined || problem.softPins === true) {
       const kept = options.length;
-      if (!slot.required && pin !== null) options.push(EMPTY_SLOT);
+      if (!required && pin !== null) options.push(EMPTY_SLOT);
       for (const id of slot.allowedItemIds) {
         const part = problem.parts.get(id);
         if (id === pin || part === undefined) continue;
         if (!(part.available || covered(id)) || !allowed(id)) continue;
-        take(id, false);
+        take(id, null);
       }
       // Soft pins: every choice that breaks the pin costs one.
       if (pin !== undefined) {
@@ -241,7 +272,8 @@ export function relaxedBest(
     counts: null,
     how: { t: "none" },
   };
-  let value: Point[] = fits(root.price, problem.budget) ? [root] : [];
+  let value: Point[] =
+    fits(root.price, problem.budget) && holdsLocks(problem.rootSlots, "") ? [root] : [];
   for (const slot of problem.rootSlots) {
     if (value.length === 0) break;
     value = combine(value, slotValue(slot, slot.nameId), ctx);

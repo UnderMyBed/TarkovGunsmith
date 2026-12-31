@@ -7,7 +7,7 @@ import {
   type SlotDef,
 } from "@tarkov/data";
 import { barrelDeviation, CM_PER_MOA_AT_100M, type BallisticWeapon } from "@tarkov/ballistics";
-import type { Objective, OptimizationInput } from "./types.js";
+import type { OptimizationInput } from "./types.js";
 
 /**
  * A part's price when no price the profile can pay is known. Prices are whole roubles, so a
@@ -59,6 +59,8 @@ export interface Problem {
   readonly parts: ReadonlyMap<string, SolverPart>;
   readonly paths: readonly SolverPath[];
   readonly pins: ReadonlyMap<string, string | null>;
+  /** Slot path → the part every build has there. */
+  readonly locks: ReadonlyMap<string, string>;
   readonly budget: number | undefined;
   /**
    * The objective's real figure for a build: its summed {@link SolverPart.stat}, or for
@@ -77,9 +79,13 @@ export interface Problem {
   readonly tick?: () => void;
 }
 
-function partStat(objective: Objective, part: AttachablePart): number {
+function partStat(objective: OptimizationInput["objective"], part: AttachablePart): number {
   const mod = adaptMod(part);
   const value = (() => {
+    if (typeof objective === "object") {
+      const w = objective.recoilWeight;
+      return w * 100 * mod.recoilModifier - (1 - w) * mod.ergonomicsDelta;
+    }
     switch (objective) {
       case "min-recoil":
         return mod.recoilModifier;
@@ -122,6 +128,23 @@ function progressCounter(onProgress: NonNullable<OptimizationInput["onProgress"]
   return () => onProgress({ nodes: ++nodes });
 }
 
+const NO_LOCKS: ReadonlyMap<string, string> = new Map();
+
+/**
+ * The pins no lock contradicts: a lock decides its own slot, and one that asks for a slot above
+ * a locked part to be empty cannot hold.
+ */
+function pinsBeside(
+  pins: ReadonlyMap<string, string | null>,
+  locks: ReadonlyMap<string, string>,
+): ReadonlyMap<string, string | null> {
+  if (locks.size === 0) return pins;
+  const holdsLock = (path: string) => [...locks.keys()].some((l) => l.startsWith(`${path}/`));
+  return new Map(
+    [...pins].filter(([path, id]) => !locks.has(path) && (id !== null || !holdsLock(path))),
+  );
+}
+
 /**
  * The search's view of one optimization: the parts the weapon can reach, each reduced to the
  * numbers the objective, price and conflicts need, and the ways to buy the weapon.
@@ -132,6 +155,7 @@ export function buildProblem(
 ): Problem {
   const { graph, weaponId } = input.slotTree;
   const gate = input.constraints.profile;
+  const locks = input.constraints.lockedSlots ?? NO_LOCKS;
   const parts = new Map<string, SolverPart>();
   // Each part is pushed once, when first reached.
   const stack = [weaponId];
@@ -164,7 +188,8 @@ export function buildProblem(
     rootSlots: graph.owners[weaponId]?.slots ?? [],
     parts,
     paths,
-    pins: input.constraints.pinnedSlots,
+    pins: pinsBeside(input.constraints.pinnedSlots, locks),
+    locks,
     budget: input.constraints.budgetRub,
     ...(input.onProgress === undefined ? {} : { tick: progressCounter(input.onProgress) }),
   };

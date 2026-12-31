@@ -17,7 +17,7 @@ import {
   SMALL_TREE,
 } from "./__fixtures__/small-weapon.js";
 import { tinyTree, type SlotSpec } from "./__fixtures__/tree.js";
-import type { OptimizationInput, Objective } from "./types.js";
+import type { BlendObjective, OptimizationInput, Objective } from "./types.js";
 
 interface PartSpec {
   name?: string;
@@ -89,11 +89,12 @@ function run(
   overrides: Partial<Omit<OptimizationInput, "constraints">> & {
     budgetRub?: number;
     pins?: Record<string, string | null>;
+    locks?: Record<string, string>;
     profile?: PlayerProfile | null;
-    objective?: Objective;
+    objective?: Objective | BlendObjective;
   } = {},
 ) {
-  const { budgetRub, pins, profile, ...rest } = overrides;
+  const { budgetRub, pins, locks, profile, ...rest } = overrides;
   return optimize({
     weapon: SMALL_WEAPON,
     weaponItem: SMALL_WEAPON_ITEM,
@@ -105,6 +106,7 @@ function run(
       profile: profile === undefined ? flea : profile,
       pinnedSlots: new Map(Object.entries(pins ?? {})),
       ...(budgetRub === undefined ? {} : { budgetRub }),
+      ...(locks === undefined ? {} : { lockedSlots: new Map(Object.entries(locks)) }),
     },
   });
 }
@@ -1222,5 +1224,143 @@ describe("optimize — pins", () => {
     const result = ok(run({ slotTree: nested, parts, pins: { "handguard/rail": "r2" } }));
     expect(result.build.attachments).toEqual({ handguard: "hg", "handguard/rail": "r2" });
     expect(result.pins).toEqual({ honoured: ["handguard/rail"], dropped: [] });
+  });
+});
+
+describe("optimize — a mix of ergonomics and recoil", () => {
+  const slots: SlotSpec[] = [{ nameId: "grip", items: ["comfy", "steady", "both"] }];
+  const parts = [
+    part("comfy", { ergonomics: 10, recoil: 0 }),
+    part("steady", { ergonomics: 0, recoil: -0.1 }),
+    part("both", { ergonomics: 7, recoil: -0.07 }),
+  ];
+  const best = (recoilWeight: number) =>
+    ok(run({ slotTree: tree(slots), parts, objective: { type: "blend", recoilWeight } })).build
+      .attachments.grip;
+
+  it("is the best ergonomics at 0, the lowest recoil at 1, and a compromise between", () => {
+    expect(best(0)).toBe("comfy");
+    expect(best(1)).toBe("steady");
+    expect(best(0.5)).toBe("both");
+  });
+
+  it("refuses a weight outside 0 to 1", () => {
+    expect(() => best(1.1)).toThrow(RangeError);
+    expect(() => best(-0.1)).toThrow(RangeError);
+    expect(() => best(Number.NaN)).toThrow(RangeError);
+  });
+});
+
+describe("optimize — locks", () => {
+  // `plain` is the better rail, and has no light slot.
+  const slots: SlotSpec[] = [
+    {
+      nameId: "rail",
+      items: ["plain", ["lit", [{ nameId: "light", items: ["lamp", "torch"] }]]],
+    },
+    { nameId: "muzzle", items: ["brake"] },
+  ];
+  const parts = [
+    part("plain", { recoil: -0.2 }),
+    part("lit", { recoil: -0.1 }),
+    part("lamp", { recoil: 0.05 }),
+    part("torch"),
+    part("brake", { recoil: -0.1, price: 500 }),
+  ];
+  const railed = { slotTree: tree(slots), parts };
+  const lamp = { "rail/light": "lamp" };
+
+  it("keeps a locked part by keeping something that holds it, where a pin lets it go", () => {
+    expect(ok(run({ ...railed, pins: lamp })).build.attachments.rail).toBe("plain");
+    expect(ok(run({ ...railed, locks: lamp })).build.attachments).toEqual({
+      rail: "lit",
+      "rail/light": "lamp",
+      muzzle: "brake",
+    });
+  });
+
+  it("ignores a pin the lock contradicts", () => {
+    const result = ok(run({ ...railed, locks: lamp, pins: { rail: null, "rail/light": "torch" } }));
+    expect(result.build.attachments["rail/light"]).toBe("lamp");
+    expect(result.pins).toEqual({ honoured: [], dropped: [] });
+  });
+
+  it("leaves a locked part nobody sells out of the budget, and names it", () => {
+    const unsold = parts.map((p) => (p.id === "lamp" ? part("lamp", { price: "unsold" }) : p));
+    const budgetRub = SMALL_WEAPON_PRICE + 1500;
+    const result = ok(run({ ...railed, parts: unsold, locks: lamp, budgetRub }));
+    expect(result.build.attachments).toEqual({
+      rail: "lit",
+      "rail/light": "lamp",
+      muzzle: "brake",
+    });
+    expect(result.unpricedLocks).toEqual(["lamp"]);
+    expect(ok(run({ ...railed, locks: lamp })).unpricedLocks).toEqual([]);
+  });
+
+  it("does not name a locked part the gun comes with", () => {
+    const unsold = parts.map((p) => (p.id === "brake" ? part("brake", { price: "unsold" }) : p));
+    const result = ok(
+      run({
+        ...railed,
+        parts: unsold,
+        locks: { muzzle: "brake" },
+        weaponItem: { ...SMALL_WEAPON_ITEM, buyFor: [] },
+        presets: [
+          {
+            id: "kit",
+            attachments: { muzzle: "brake" },
+            buyFor: part("kit", { price: 9000 }).buyFor,
+          },
+        ],
+      }),
+    );
+    expect(result.build.attachments.muzzle).toBe("brake");
+    expect(result.unpricedLocks).toEqual([]);
+  });
+
+  it("names the locked parts in the way, and never drops one", () => {
+    expect(run({ ...railed, locks: { "gone/slot": "lamp" } })).toEqual({
+      ok: false,
+      reason: "lock-conflict",
+      paths: ["gone/slot"],
+      alone: true,
+      message: "No complete build keeps every locked part. Unlock lamp and run it again.",
+    });
+    expect(run({ ...railed, locks: { rail: "plain", ...lamp } })).toMatchObject({
+      paths: ["rail", "rail/light"],
+      alone: true,
+      message:
+        "No complete build keeps every locked part. Unlock one of plain, lamp and run it again.",
+    });
+    expect(run({ ...railed, locks: { rail: "ghost", muzzle: "plain" } })).toMatchObject({
+      paths: ["muzzle", "rail"],
+      alone: false,
+      message: "No complete build keeps every locked part. Unlock plain, ghost and run it again.",
+    });
+  });
+
+  it("names only the locks to undo when it takes several, not the ones that can stay", () => {
+    const locks = { ...lamp, muzzle: "plain", rail: "lit", "zz/slot": "lamp" };
+    expect(run({ ...railed, locks })).toMatchObject({ paths: ["muzzle", "zz/slot"], alone: false });
+  });
+
+  it("says the locks hold the price up when what they need has no known price", () => {
+    const vague = parts.map((p) => (p.id === "lit" ? part("lit", { price: null }) : p));
+    expect(run({ ...railed, parts: vague, locks: lamp, budgetRub: 100_000 })).toMatchObject({
+      reason: "lock-conflict",
+      paths: ["rail/light"],
+      message:
+        "No complete build with a known price keeps every locked part. Unlock lamp and run it again.",
+    });
+  });
+
+  it("says what the cheapest build that keeps the locks costs", () => {
+    const result = run({ ...railed, locks: lamp, budgetRub: SMALL_WEAPON_PRICE + 100 });
+    expect(result).toMatchObject({ reason: "infeasible-budget", cause: "over-budget" });
+    expect(result).toHaveProperty(
+      "message",
+      expect.stringContaining("The cheapest complete build that keeps your locked parts costs"),
+    );
   });
 });

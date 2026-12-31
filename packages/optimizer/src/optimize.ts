@@ -11,6 +11,7 @@ import {
 import { pinReport } from "./pins.js";
 import { buildProblem, UNKNOWN_PRICE, type Problem } from "./problem.js";
 import { SolveTimeout } from "./relaxed.js";
+import type { Found } from "./search.js";
 import { solve } from "./solve.js";
 import type { OptimizationInput, OptimizationResult } from "./types.js";
 
@@ -109,11 +110,33 @@ function unavailableMessage(input: OptimizationInput): string {
 }
 
 /**
+ * The locked parts `found`'s price leaves out: no price for them is known, and its way of buying
+ * the weapon comes with fewer copies than the build holds.
+ */
+function unpricedLocks(problem: Problem, found: Found): string[] {
+  const { covers } = problem.paths[found.pathIndex]!;
+  const fitted = Object.values(found.attachments);
+  return [...new Set(problem.locks.values())].filter(
+    (id) =>
+      problem.parts.get(id)!.price >= UNKNOWN_PRICE &&
+      fitted.filter((other) => other === id).length > (covers.get(id) ?? 0),
+  );
+}
+
+/**
  * The best build for the objective, exactly: no build that fills every required slot, has no
- * clashing parts, keeps the pins and fits the budget does better on the objective, and among
- * those that tie none is cheaper, and among those none has fewer parts. See `search.ts` for how.
+ * clashing parts, keeps the pins and the locks and fits the budget does better on the
+ * objective, and among those that tie none is cheaper, and among those none has fewer parts.
+ * See `search.ts` for how.
  */
 export function optimize(input: OptimizationInput): OptimizationResult {
+  const { objective } = input;
+  if (
+    typeof objective === "object" &&
+    !(objective.recoilWeight >= 0 && objective.recoilWeight <= 1)
+  ) {
+    throw new RangeError(`A recoil weight is from 0 to 1, not ${objective.recoilWeight}`);
+  }
   const deadline = Date.now() + (input.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   const catalog = partsById(input.parts);
   const problem = buildProblem(input, catalog);
@@ -152,9 +175,10 @@ export function optimize(input: OptimizationInput): OptimizationResult {
         input.weapon,
         placed.map((p) => adaptMod(p.part)),
       ),
-      pins: pinReport(tree.graph, tree.weaponId, attachments, input.constraints.pinnedSlots, (id) =>
+      pins: pinReport(tree.graph, tree.weaponId, attachments, problem.pins, (id) =>
         catalog.has(id),
       ),
+      unpricedLocks: unpricedLocks(problem, found),
     };
   } catch (error) {
     // A refusal is true of every build there is: it stands when the question of whether any

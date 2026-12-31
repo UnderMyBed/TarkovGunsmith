@@ -191,7 +191,15 @@ export function randomCase(rnd: () => number): RandomCase {
   const budget = rnd() < 0.5 ? int(0, 60) : undefined;
   if (!accuracy)
     return {
-      problem: { rootSlots: root, parts, paths, pins, budget, rate: (_k, s) => s },
+      problem: {
+        rootSlots: root,
+        parts,
+        paths,
+        pins,
+        locks: new Map(),
+        budget,
+        rate: (_k, s) => s,
+      },
       tree,
       catalog,
       accuracy,
@@ -213,6 +221,7 @@ export function randomCase(rnd: () => number): RandomCase {
       parts,
       paths,
       pins,
+      locks: new Map(),
       budget,
       multiplier,
       rate: (key, stat) => multiplier(key) * (1 + stat / STAT_SCALE),

@@ -55,6 +55,20 @@ describe("OptimizeOutcome", () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
+  it("says which locked parts are in the way", () => {
+    const message = "No complete build keeps every locked part. Unlock Grip and run it again.";
+    const { alert, onBack } = renderOutcome({
+      ok: false,
+      reason: "lock-conflict",
+      paths: ["grip"],
+      alone: true,
+      message,
+    });
+    expect(alert).toHaveTextContent(message);
+    fireEvent.click(within(alert).getByRole("button", { name: "Dismiss" }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
   it("unpins every pin a build needs gone, together", () => {
     const { alert, onUnpin } = renderOutcome(
       {
