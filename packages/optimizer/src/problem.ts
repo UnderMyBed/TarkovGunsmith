@@ -39,6 +39,8 @@ export interface SolverPart {
   readonly price: number;
   /** Whether the profile can get it on its own. A path that supplies it makes it obtainable too. */
   readonly available: boolean;
+  /** The needs this part meets, as bits of {@link Problem.needs}. */
+  readonly needs?: number;
   readonly conflictingItems: readonly string[];
   readonly conflictingSlotIds: readonly string[];
 }
@@ -75,6 +77,10 @@ export interface Problem {
    * build's stat. With every other stat zeroed, the best build breaks the fewest pins.
    */
   readonly softPins?: boolean;
+  /** What one rouble adds to the figure to minimise, for a run that weighs price against stats. */
+  readonly priceWeight?: number;
+  /** Bits a build's parts must have set between them (`SolverPart.needs`). */
+  readonly needs?: number;
   /** Told each time the search takes a candidate build. */
   readonly tick?: () => void;
 }

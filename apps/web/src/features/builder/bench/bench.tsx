@@ -48,6 +48,8 @@ export interface BenchProps {
   spec: WeaponSpec;
   /** Compare the build with another one for the same gun, called `name`. */
   onCompare: (attachments: Readonly<Record<string, string>>, name: string) => void;
+  /** Open these parts as a new build called `name`. `false` when the browser won't store it. */
+  onNewBuild: (attachments: Readonly<Record<string, string>>, name: string) => boolean;
 }
 
 /** Where the focus goes once a change has rendered. */
@@ -65,7 +67,7 @@ interface AskedSwap {
  * selected part. With room for one column only, the parts and the panel take turns: selecting a
  * part opens the panel, and leaving it comes back to that part.
  */
-export function Bench({ builder, bench, spec, onCompare }: BenchProps) {
+export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProps) {
   const questName = useQuestName();
   const narrow = useNarrowLayout();
   const boardId = useId();
@@ -83,6 +85,7 @@ export function Bench({ builder, bench, spec, onCompare }: BenchProps) {
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [view, setView] = useState<"parts" | "panel">("parts");
   const [tab, setTab] = useState<PanelTab>("swap");
+  const [quest, setQuest] = useState<string | null>(null);
   const auto = useAutoPanel(builder, bench, tab === "auto" && (!narrow || view === "panel"));
   const [filter, setFilter] = useState<SwapFilter>({ search: "", sort: "recoil", buyable: false });
   const [said, setSaid] = useState("");
@@ -299,10 +302,13 @@ export function Bench({ builder, bench, spec, onCompare }: BenchProps) {
       <QuestPanel
         ref={panelRef}
         asks={asks}
+        chosen={quest}
+        onChoose={setQuest}
         partTypes={gunsmith.partTypes}
         builder={builder}
         bench={bench}
         spec={spec}
+        onNewBuild={onNewBuild}
         onEscape={() => backToCard(slot.path)}
       />
     );

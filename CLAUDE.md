@@ -12,7 +12,7 @@ A modern, AI-first rebuild of the defunct [TarkovGunsmith](https://github.com/Xe
 > `/` `/builds` `/builds/:id` `/profile` `/builder/:id` `/builder/compare` `/builder/compare/:pairId`
 >
 > The site is the Builder: `/builds` lists the player's builds, kept in their browser, and starts new
-> ones; `/builds/:id` edits one, with Auto build, a Buy list and a Gunsmith quest check; `/builder/:id`
+> ones; `/builds/:id` edits one, with Auto build, a Buy list and a Gunsmith quest check that finds a build that passes; `/builder/:id`
 > is a shared build to look at; and `/profile` holds the level and traders every page checks a build
 > against. The calculator, simulator, armor, matrix,
 > data and chart pages are parked: their components live in `apps/web/src/features/`, and their old

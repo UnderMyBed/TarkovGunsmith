@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { toBuildPayload, usePlayerProfile } from "@tarkov/data";
 import { Button, Skeleton } from "@tarkov/ui";
 import { ProfileNotice } from "../profile/profile-notice.js";
-import { saveEdit, type BuildEdit } from "../builds/saved-builds.js";
+import { createBuild, saveEdit, type BuildEdit } from "../builds/saved-builds.js";
 import { PAGE } from "../nav/page.js";
 import { Bench } from "./bench/bench.js";
 import { BuildHeading } from "./bench/build-heading.js";
@@ -51,6 +51,12 @@ export function BuilderPage({ id, initial }: { id: string; initial: OpenedBuild 
     // A build this browser refused to save is not in the saved one.
     writeSides({ left: kept ? { saved: id } : { build: builder.currentBuild }, right });
     void navigate({ to: "/builder/compare" });
+  };
+
+  const openNew = (attachments: Readonly<Record<string, string>>, name: string) => {
+    const made = createBuild({ weaponId: builder.weaponId, attachments, name });
+    if (made !== null) void navigate({ to: "/builds/$id", params: { id: made } });
+    return made !== null;
   };
 
   return (
@@ -111,6 +117,7 @@ export function BuilderPage({ id, initial }: { id: string; initial: OpenedBuild 
                 builder={builder}
                 bench={builder.bench}
                 spec={builder.spec}
+                onNewBuild={openNew}
                 onCompare={(attachments, name) =>
                   compareWith({
                     build: toBuildPayload(

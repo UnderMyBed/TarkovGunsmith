@@ -12,6 +12,8 @@ export interface Point {
   readonly count: number;
   /** `""` until a part that sets the dispersion is in it. */
   readonly key: string;
+  /** The needs its parts meet: every {@link SolverPart.needs} in it together. */
+  readonly needs: number;
   /**
    * Copies of counted parts: `id` → copies nobody pinned, `id!` → all copies. Capped at the
    * path's cover for that part, since every copy past the cover is paid for as it is added.
@@ -28,6 +30,7 @@ export type How =
 /** What combining two points needs to know beyond the points. */
 export interface FrontierContext {
   readonly budget: number | undefined;
+  readonly priceWeight: number;
   readonly path: SolverPath;
   /** Parts allowed at most once in the build. */
   readonly limited: ReadonlySet<string>;
@@ -41,19 +44,24 @@ export function fits(price: number, budget: number | undefined): boolean {
 
 const groupKey = (x: Point): string =>
   x.counts === null
-    ? x.key
-    : `${x.key}|${[...x.counts]
+    ? `${x.key}~${x.needs}`
+    : `${x.key}~${x.needs}|${[...x.counts]
         .sort(([a], [b]) => (a < b ? -1 : 1))
         .map(([id, n]) => `${id}:${n}`)
         .join(",")}`;
 
 /**
- * The points worth keeping, from points that all fit the budget. Points that differ in key or
- * counts can never stand in for each other. Within a group: with no budget, only the best by
- * stat, then price, then count; with a budget, every point no cheaper point matches on stat —
- * the (price, stat) Pareto frontier.
+ * The points worth keeping, from points that all fit the budget. Points that differ in key,
+ * needs or counts are not weighed against each other. Within a group: with no budget, only the
+ * best by stat (plus price, times `priceWeight`), then price, then count; with a budget, every
+ * point no cheaper point matches on stat: the (price, stat) Pareto frontier.
  */
-export function prune(points: readonly Point[], budget: number | undefined): Point[] {
+export function prune(
+  points: readonly Point[],
+  budget: number | undefined,
+  priceWeight = 0,
+): Point[] {
+  const cost = (x: Point) => x.stat + priceWeight * x.price;
   const groups = new Map<string, Point[]>();
   for (const x of points) {
     const g = groupKey(x);
@@ -67,8 +75,8 @@ export function prune(points: readonly Point[], budget: number | undefined): Poi
       let best = list[0]!;
       for (const x of list) {
         if (
-          x.stat < best.stat ||
-          (x.stat === best.stat &&
+          cost(x) < cost(best) ||
+          (cost(x) === cost(best) &&
             (x.price < best.price || (x.price === best.price && x.count < best.count)))
         ) {
           best = x;
@@ -110,13 +118,14 @@ export function combine(as: readonly Point[], bs: readonly Point[], ctx: Frontie
         stat: a.stat + b.stat,
         price,
         count: a.count + b.count,
+        needs: a.needs | b.needs,
         key: a.key === "" ? b.key : a.key,
         counts: merged.counts,
         how: { t: "sum", a, b },
       });
     }
   }
-  return prune(out, ctx.budget);
+  return prune(out, ctx.budget, ctx.priceWeight);
 }
 
 /**

@@ -142,6 +142,7 @@ const EMPTY_SLOT: Point = {
   stat: 0,
   price: 0,
   count: 0,
+  needs: 0,
   key: "",
   counts: null,
   how: { t: "slot", itemId: null, inner: null },
@@ -168,6 +169,7 @@ export function relaxedBest(
   const path = problem.paths[pathIndex]!;
   const ctx: FrontierContext = {
     budget: problem.budget,
+    priceWeight: problem.priceWeight ?? 0,
     path,
     limited: cons.limited,
     parts: problem.parts,
@@ -199,6 +201,7 @@ export function relaxedBest(
       stat: part.stat,
       price: covered(id) || unpaid ? 0 : part.price,
       count: 1,
+      needs: part.needs ?? 0,
       key: part.key,
       counts: counted
         ? new Map([
@@ -235,7 +238,7 @@ export function relaxedBest(
     const lock = problem.locks.get(at);
     if (lock !== undefined) {
       if (pinHonourable(problem, slot, lock) && allowed(lock)) take(lock, "lock");
-      return prune(options, problem.budget);
+      return prune(options, problem.budget, ctx.priceWeight);
     }
     // A slot with a locked part somewhere below it cannot be left empty.
     const required = slot.required || index.lockNeeds.has(at);
@@ -259,7 +262,7 @@ export function relaxedBest(
         }
       }
     }
-    const value = prune(options, problem.budget);
+    const value = prune(options, problem.budget, ctx.priceWeight);
     if (!own) table(slot.id).set(`s:${slot.id}`, value);
     return value;
   };
@@ -268,6 +271,7 @@ export function relaxedBest(
     stat: 0,
     price: path.price,
     count: 0,
+    needs: 0,
     key: "",
     counts: null,
     how: { t: "none" },

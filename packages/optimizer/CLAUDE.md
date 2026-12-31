@@ -8,6 +8,12 @@ every pin kept wherever its path exists, every locked part kept, inside the budg
 build scores better on the objective, then costs less, then has fewer parts. When none exists it
 says why.
 
+`findBuild` answers a different question: the cheapest build that carries a part from each of
+several sets (`needs`) and keeps ergonomics, recoil and weight inside several limits at once, as a
+Gunsmith quest asks. Parts the profile can't buy are allowed, and it uses as few of them as it
+can. Its answer is within 1% of the cheapest when `proven`, and "none" is always proven;
+`not-found` means it ran out of time or could not tell.
+
 ## How it works
 
 - `problem.ts` — reduces the input to what the search needs: each reachable part's objective
@@ -35,6 +41,10 @@ says why.
   often than any way to buy it supplies them, or parts that cannot be fitted together.
   Locks no build keeps are named after the pins and before the required slots: each one that is
   enough to undo alone, or else a set to undo together.
+- `find-build.ts` — `findBuild`. Each limit becomes a price per point on the figure it limits
+  (Lagrangian rates), so the frontier DP can answer for one mix of price and figures; `mix.ts`, a
+  small simplex, sets the rates from the builds found so far, and what is left is settled by
+  branching on parts. `needs` are bits the DP carries (`frontier.ts`, `relaxed.ts`), at most 31.
 - `pins.ts` — which pins the build keeps, and why it drops the rest.
 
 A **pin** and a **lock** differ in what they promise. A pin is kept only if the build still has
@@ -71,9 +81,11 @@ accuracy modifiers out, so nothing confirms the factor matches the game.
   a brute-force oracle; `optimize.property.test.ts` does the same from upstream-shaped records,
   with and without locks and mixed goals; `goldens.test.ts` runs real M4A1, AKM and RSASS records
   (`src/__fixtures__/goldens.json`, written by `scripts/optimizer-goldens.ts`) and pins the
-  optima an independent MILP found. Coverage is enforced at 100% lines, branches, functions and
+  optima an independent MILP found; `find-build.property.test.ts` checks `findBuild` on 500 random weapons
+  against a brute-force oracle. Coverage is enforced at 100% lines, branches, functions and
   statements.
-- **No React.** UI integration lives in `apps/web/src/features/builder/auto-build/`.
+- **No React.** UI integration lives in `apps/web/src/features/builder/`: `auto-build/` for
+  `optimize`, `quest/` for `findBuild`.
 
 ## Out of scope
 
