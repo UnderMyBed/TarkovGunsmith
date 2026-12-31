@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.29.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.28.0...v1.29.0) (2026-12-31)
+
+
+### Features
+
+* find a build that passes a Gunsmith quest ([#340](https://github.com/UnderMyBed/TarkovGunsmith/issues/340)) ([b5892c0](https://github.com/UnderMyBed/TarkovGunsmith/commit/b5892c00cd95371961b299e55377ebfea0b6b358))
+
 ## [1.28.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.27.3...v1.28.0) (2026-12-31)
 
 
