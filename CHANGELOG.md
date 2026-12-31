@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.28.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.27.3...v1.28.0) (2026-12-31)
+
+
+### Features
+
+* build a gun automatically around the parts you lock ([#336](https://github.com/UnderMyBed/TarkovGunsmith/issues/336)) ([f36442a](https://github.com/UnderMyBed/TarkovGunsmith/commit/f36442ac672b6e6401a325242dc2d4d1352411df))
+* compare two builds side by side, and remove the old Builder's screens ([#339](https://github.com/UnderMyBed/TarkovGunsmith/issues/339)) ([b5abc1d](https://github.com/UnderMyBed/TarkovGunsmith/commit/b5abc1d8d6b885e6f9d7cd346a7991f151139a41)), refs [#331](https://github.com/UnderMyBed/TarkovGunsmith/issues/331)
+* keep all your builds, and check every page against one profile ([#338](https://github.com/UnderMyBed/TarkovGunsmith/issues/338)) ([7dc7a54](https://github.com/UnderMyBed/TarkovGunsmith/commit/7dc7a5490e40831c5b9c45db7e67fa44e83906ae))
+* list what to buy for a build, and check it against Gunsmith quests ([#337](https://github.com/UnderMyBed/TarkovGunsmith/issues/337)) ([77020bb](https://github.com/UnderMyBed/TarkovGunsmith/commit/77020bbf4242ac29f398b6b6ebb2a54cf91984eb))
+* lock parts, set parts aside and plan swaps in the build engine ([#333](https://github.com/UnderMyBed/TarkovGunsmith/issues/333)) ([803306c](https://github.com/UnderMyBed/TarkovGunsmith/commit/803306c97956d41d58a34bef3d6b9d77a244a42c))
+* rebuild the Builder's page around the gun and the part you're swapping ([#335](https://github.com/UnderMyBed/TarkovGunsmith/issues/335)) ([72d9c43](https://github.com/UnderMyBed/TarkovGunsmith/commit/72d9c43cbc1ac42107b28674cd87c142fe4b0e66))
+
 ## [1.27.3](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.27.2...v1.27.3) (2026-12-30)
 
 
