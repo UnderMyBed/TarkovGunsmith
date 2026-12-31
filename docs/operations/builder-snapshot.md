@@ -122,14 +122,29 @@ it:
 Every Builder visit downloads the snapshot. `SNAPSHOT_BUDGET` in
 `packages/tarkov-data/src/snapshot/limits.ts` is the one copy of the budget:
 
-| Measure                                   | Budget | Live, 2026-12-30 | Headroom | Why this number                                            |
-| ----------------------------------------- | ------ | ---------------- | -------- | ---------------------------------------------------------- |
-| Brotli at quality 4 (close to the edge's) | 300 KB | 267 KB           | 33 KB    | Room for upstream growth                                   |
-| Raw                                       | 6 MB   | 4207 KB          | 1937 KB  | Bounds the main-thread parse (about 10 ms at today's size) |
+| Measure                              | Budget | Live, 2026-12-31 | Headroom | Why this number                                            |
+| ------------------------------------ | ------ | ---------------- | -------- | ---------------------------------------------------------- |
+| Gzip at level 8 (matches the edge's) | 300 KB | 275 KB           | 25 KB    | Bounds the download                                        |
+| Raw                                  | 6 MB   | 2893 KB          | 3251 KB  | Bounds the main-thread parse (about 17 ms at today's size) |
 
 The snapshot script fails the build when either is exceeded, so the release deploy's build step
 is the hard gate. `pnpm verify:upstream` checks the same budget against live data on a schedule
-as the early warning, and reports `JSON.parse` time without gating on it.
+as the early warning, and reports the time to parse and unpack it without gating on it.
+
+Cloudflare Pages compresses the file itself on every request; the site cannot choose the settings.
+The edge's gzip matches Node's at level 8 within 0.2%, so the budget is measured that way.
+Browsers ask for brotli, which the edge sends at about the size of its gzip (between 14% smaller
+and 2% larger over five of the site's files). Node's brotli is not a stand-in for the edge's: at
+quality 4 it came out a third smaller on this file. To see what the live site sends:
+
+```bash
+curl -so /dev/null -w '%{size_download}\n' -H 'accept-encoding: br' https://tarkov-gunsmith-web.pages.dev/data/builder-snapshot.json
+```
+
+The file is small because it is packed: slots, offers and conflict lists name weapons and parts by
+position in the sorted list of their ids, and an icon URL that follows from the id is left out.
+`packages/tarkov-data/src/snapshot/packed.ts` writes and reads that form. To inspect the data, load
+it through `parseBuilderSnapshot`, which returns it unpacked.
 
 ## Version
 

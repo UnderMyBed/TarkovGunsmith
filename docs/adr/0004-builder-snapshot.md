@@ -60,8 +60,14 @@ the OG card Functions repeated the whole fetch and join server-side, per isolate
   it. A card is cached for 30 days, so its price is a point-in-time figure regardless.
 - **Versioned.** Both files carry `schema`. A tab holding code from an earlier deploy refuses a
   file of another version with "Game data was updated. Reload the page."
-- **Budget.** The snapshot must stay within 300 KB brotli (measured at quality 4, near what the
-  edge serves) and 6 MB raw. The brotli figure leaves room for upstream growth; the raw figure bounds the main-thread parse. The
+- **Packed.** The served file names weapons and parts by position in a list instead of by
+  24-character id, wherever slots, offers and conflict lists refer to them, and leaves out icon
+  URLs that follow from the id. `packSnapshot` writes that form and `parseBuilderSnapshot` undoes
+  it on load, so no other code sees it. Compression alone does not remove the repetition:
+  Cloudflare Pages compresses each response as it serves it, at settings the site cannot choose,
+  and documents no way to serve a file compressed at build time.
+- **Budget.** The snapshot must stay within 300 KB gzip (at level 8, which matches what the edge
+  serves) and 6 MB raw. The gzip figure bounds the download; the raw figure bounds the main-thread parse. The
   release build fails over either, and `pnpm verify:upstream` checks the same constant on a
   schedule.
 
@@ -71,8 +77,8 @@ the OG card Functions repeated the whole fetch and join server-side, per isolate
 
 - The Builder's upstream request on a visit is the raw `items` document for prices; traders,
   tasks, barters and every translation document are gone from its critical path.
-- On the 2026-10-16 live data the snapshot, weapon presets included, is 4.0 MB raw and 255 KB
-  brotli at quality 4, and parses in about 10 ms; parsing the raw items document took 36 ms.
+- On the 2026-12-31 live data the snapshot is 2.8 MB raw and 275 KB gzip, and parses and unpacks
+  in about 17 ms on a desktop.
 - Upstream drift fails a release build, listing every problem, rather than silently emptying a
   picker in production.
 - The OG cards read the deploy's own static assets and make no upstream request.
@@ -87,7 +93,9 @@ the OG card Functions repeated the whole fetch and join server-side, per isolate
   unrelated. That is deliberate: the alternative ships a Builder with records missing.
 - A shared build may name a part a later snapshot no longer holds. Those ids move to the build's
   orphaned list on load rather than staying on the weapon.
-- The brotli headroom is 33 KB on the 2026-12-30 data (267 KB of 300 KB).
+- The served file is not readable on its own: following a slot to its parts takes the position
+  list `packed.ts` defines.
+- The gzip headroom is 25 KB on the 2026-12-31 data (275 KB of 300 KB).
   Sustained growth in parts or offers upstream will reach it and need a deliberate decision.
 - A release build depends on `json.tarkov.dev` answering. Each request times out and is retried
   once; a longer outage fails the build, and production keeps the previous release.

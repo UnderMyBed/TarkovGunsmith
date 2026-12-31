@@ -22,11 +22,12 @@
  *   pnpm exec tsx scripts/builder-snapshot.ts --default-source=upstream
  */
 import { mkdirSync, writeFileSync } from "node:fs";
-import { brotliCompressSync, constants } from "node:zlib";
+import { gzipSync } from "node:zlib";
 import {
   buildBuilderSnapshot,
   createTarkovClient,
   fetchSnapshotDocuments,
+  packSnapshot,
   SNAPSHOT_BUDGET,
   SnapshotDriftError,
   type SnapshotSource,
@@ -63,18 +64,14 @@ const fixtureFetch: typeof fetch = (input) => {
 
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(0)} KB`;
 
-/** Write one file and report its size; returns the raw and brotli (edge quality) byte counts. */
-function write(name: string, value: unknown): { raw: number; brotli: number } {
+/** Write one file and report its size; returns the raw and gzip (as the edge serves it) byte counts. */
+function write(name: string, value: unknown): { raw: number; gzip: number } {
   const text = JSON.stringify(value);
   writeFileSync(new URL(name, OUT_DIR), text);
   const raw = new TextEncoder().encode(text).length;
-  const brotli = brotliCompressSync(text, {
-    params: { [constants.BROTLI_PARAM_QUALITY]: SNAPSHOT_BUDGET.brotliQuality },
-  }).length;
-  process.stdout.write(
-    `  ${name}: ${kb(raw)} raw, ${kb(brotli)} brotli (q${SNAPSHOT_BUDGET.brotliQuality})\n`,
-  );
-  return { raw, brotli };
+  const gzip = gzipSync(text, { level: SNAPSHOT_BUDGET.gzipLevel }).length;
+  process.stdout.write(`  ${name}: ${kb(raw)} raw, ${kb(gzip)} gzip\n`);
+  return { raw, gzip };
 }
 
 async function main(): Promise<void> {
@@ -89,15 +86,15 @@ async function main(): Promise<void> {
   process.stdout.write(`builder snapshot: reading ${source} documents\n`);
   const { snapshot, prices } = buildBuilderSnapshot(await fetchSnapshotDocuments(client), source);
   mkdirSync(OUT_DIR, { recursive: true });
-  const size = write("builder-snapshot.json", snapshot);
+  const size = write("builder-snapshot.json", packSnapshot(snapshot));
   write("builder-prices.json", prices);
   process.stdout.write(
     `  ${snapshot.weapons.length} weapons, ${snapshot.parts.length} parts, data as of ${snapshot.dataAsOf}\n`,
   );
-  if (size.raw > SNAPSHOT_BUDGET.rawBytes || size.brotli > SNAPSHOT_BUDGET.brotliBytes) {
+  if (size.raw > SNAPSHOT_BUDGET.rawBytes || size.gzip > SNAPSHOT_BUDGET.gzipBytes) {
     throw new Error(
-      `builder-snapshot.json is ${kb(size.raw)} raw / ${kb(size.brotli)} brotli, over the ` +
-        `budget of ${kb(SNAPSHOT_BUDGET.rawBytes)} raw / ${kb(SNAPSHOT_BUDGET.brotliBytes)} brotli ` +
+      `builder-snapshot.json is ${kb(size.raw)} raw / ${kb(size.gzip)} gzip, over the ` +
+        `budget of ${kb(SNAPSHOT_BUDGET.rawBytes)} raw / ${kb(SNAPSHOT_BUDGET.gzipBytes)} gzip ` +
         `(SNAPSHOT_BUDGET in packages/tarkov-data/src/snapshot/limits.ts)`,
     );
   }

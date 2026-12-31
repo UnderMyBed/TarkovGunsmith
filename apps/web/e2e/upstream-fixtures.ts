@@ -23,7 +23,6 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { BuilderSnapshot } from "@tarkov/data";
 
 // By path, not `new URL`: under jsdom that is jsdom's own URL, which `readFileSync` refuses.
 const FIXTURE_DIR = join(
@@ -129,10 +128,13 @@ export function fixtureBuildableWeaponCount(): number {
  * generated — the same file `wrangler pages dev` serves.
  */
 export async function fixturePresetPartCount(weaponId: string, presetId: string): Promise<number> {
-  const { resolveBuild, snapshotPartsById, snapshotWeaponTree } = await import("@tarkov/data");
-  const snapshot = JSON.parse(
-    readFileSync(new URL("../dist/data/builder-snapshot.json", import.meta.url), "utf8"),
-  ) as BuilderSnapshot;
+  const { parseBuilderSnapshot, resolveBuild, snapshotPartsById, snapshotWeaponTree } =
+    await import("@tarkov/data");
+  const snapshot = parseBuilderSnapshot(
+    JSON.parse(
+      readFileSync(new URL("../dist/data/builder-snapshot.json", import.meta.url), "utf8"),
+    ),
+  );
   const preset = snapshot.presets[weaponId]?.find((p) => p.id === presetId);
   if (preset === undefined) throw new Error(`the snapshot has no preset ${presetId}`);
   const tree = snapshotWeaponTree(snapshot, weaponId);

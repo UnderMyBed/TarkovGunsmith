@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Og from "@tarkov/og";
 import type { BuildCardViewModel, PairCardViewModel } from "@tarkov/og";
 import { capturedBuilderData } from "../../src/test/captured-data.js";
-import { DEFAULT_PROFILE } from "@tarkov/data";
+import { DEFAULT_PROFILE, packSnapshot } from "@tarkov/data";
 import * as graphql from "../lib/og-graphql.js";
 import { ogCacheKey } from "../lib/og-cache.js";
 
@@ -57,7 +57,7 @@ let upstreamCalls: string[];
 async function assets(): Promise<Fetcher> {
   const data = await capturedBuilderData();
   const bodies: Record<string, unknown> = {
-    "/data/builder-snapshot.json": data.snapshot,
+    "/data/builder-snapshot.json": packSnapshot(data.snapshot),
     "/data/builder-prices.json": data.prices,
   };
   return {

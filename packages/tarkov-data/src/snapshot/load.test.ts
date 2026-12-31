@@ -6,18 +6,19 @@ import {
   retrySnapshotLoad,
   SnapshotVersionError,
 } from "./load.js";
+import { packSnapshot } from "./packed.js";
 
 const roundTrip = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
 describe("parseBuilderSnapshot", () => {
   it("accepts a generated snapshot as served", async () => {
     const { snapshot } = await fixtureSnapshot();
-    expect(parseBuilderSnapshot(roundTrip(snapshot))).toEqual(snapshot);
+    expect(parseBuilderSnapshot(roundTrip(packSnapshot(snapshot)))).toEqual(snapshot);
   });
 
   it("refuses a snapshot of another version with the reload message", async () => {
-    const { snapshot } = await fixtureSnapshot();
-    const run = () => parseBuilderSnapshot({ ...snapshot, schema: 999 });
+    const served = packSnapshot((await fixtureSnapshot()).snapshot);
+    const run = () => parseBuilderSnapshot({ ...served, schema: 999 });
     expect(run).toThrow(SnapshotVersionError);
     expect(run).toThrow("Game data was updated. Reload the page.");
     try {
@@ -28,19 +29,17 @@ describe("parseBuilderSnapshot", () => {
   });
 
   it("refuses anything that is not a snapshot", async () => {
-    const { snapshot } = await fixtureSnapshot();
+    const served = packSnapshot((await fixtureSnapshot()).snapshot);
     expect(() => parseBuilderSnapshot(null)).toThrow(/not a JSON object/);
     expect(() => parseBuilderSnapshot([])).toThrow(/not a JSON object/);
-    expect(() => parseBuilderSnapshot({ ...snapshot, source: "elsewhere" })).toThrow(
+    expect(() => parseBuilderSnapshot({ ...served, source: "elsewhere" })).toThrow(
       /unknown source "elsewhere"/,
     );
-    expect(() => parseBuilderSnapshot({ ...snapshot, dataAsOf: 1 })).toThrow(/no dataAsOf/);
-    expect(() => parseBuilderSnapshot({ ...snapshot, parts: {} })).toThrow(/no parts list/);
-    expect(() => parseBuilderSnapshot({ ...snapshot, offers: null })).toThrow(/no offers map/);
-    expect(() => parseBuilderSnapshot({ ...snapshot, slots: [] })).toThrow(/no slots map/);
-    expect(() => parseBuilderSnapshot({ ...snapshot, presets: undefined })).toThrow(
-      /no presets map/,
-    );
+    expect(() => parseBuilderSnapshot({ ...served, dataAsOf: 1 })).toThrow(/no dataAsOf/);
+    expect(() => parseBuilderSnapshot({ ...served, parts: {} })).toThrow(/no parts list/);
+    expect(() => parseBuilderSnapshot({ ...served, offers: null })).toThrow(/no offers list/);
+    expect(() => parseBuilderSnapshot({ ...served, slots: {} })).toThrow(/no slots list/);
+    expect(() => parseBuilderSnapshot({ ...served, presets: undefined })).toThrow(/no presets map/);
   });
 });
 
