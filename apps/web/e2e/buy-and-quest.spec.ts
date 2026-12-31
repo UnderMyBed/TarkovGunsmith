@@ -94,4 +94,21 @@ test.describe("the Quest check", () => {
     await expect(quest(page).getByRole("status")).toHaveText("This build passes all 6.");
     await expect(weight.getByRole("img", { name: "Passes" })).toBeVisible();
   });
+
+  test("finds a build that passes, and opens it beside the player's own", async ({ page }) => {
+    await openM4A1With24Parts(page);
+    await page.getByRole("tab", { name: "Quest" }).click();
+    await expect(
+      quest(page).getByRole("heading", { name: /^A build that passes, for ₽[\d,]+$/ }),
+    ).toBeVisible({ timeout: 20_000 });
+    await quest(page).getByRole("button", { name: "Open it as a new build" }).press("Enter");
+    await expect(page).not.toHaveURL(/\/builds\/night$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Gunsmith - M4A1");
+    await page.getByRole("tab", { name: "Quest" }).click();
+    await expect(quest(page).getByRole("status")).toHaveText("This build passes all 6.");
+    await expect(quest(page).getByText("A build that passes")).toHaveCount(0);
+
+    await page.goto("/builds/night", { waitUntil: "networkidle" });
+    await expectFitted(page, 24);
+  });
 });

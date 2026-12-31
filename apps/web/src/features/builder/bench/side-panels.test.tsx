@@ -184,6 +184,12 @@ describe("the Quest check", () => {
     await user.selectOptions(picker, "Gunsmith Master - Part 9");
     expect(panel("Quest").getAllByText("This exact part")).toHaveLength(3);
     expect(panel("Quest").getByRole("status")).toHaveTextContent(/^This build passes \d of 7\.$/);
+    // It is still the one picked after going to swap a part.
+    const picked = panel("Quest").getByRole("combobox");
+    const value = (picked as HTMLSelectElement).value;
+    await user.click(screen.getByRole("tab", { name: "Swap part" }));
+    await user.click(screen.getByRole("tab", { name: "Quest" }));
+    expect(panel("Quest").getByRole("combobox")).toHaveValue(value);
   });
 
   it("starts on the first quest not done, and has no tab for a gun no quest asks for", async () => {

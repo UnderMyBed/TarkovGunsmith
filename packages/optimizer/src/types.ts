@@ -197,3 +197,41 @@ export type OptimizationResult =
     };
 
 export type OptimizationReason = Extract<OptimizationResult, { ok: false }>["reason"];
+
+/** A limit on a finished build's figure, as `weaponSpec` gives it. */
+export interface BuildLimit {
+  /** `recoil` is vertical and horizontal together. */
+  readonly stat: "ergonomics" | "recoil" | "weight";
+  readonly compare: ">=" | "<=";
+  readonly value: number;
+}
+
+export interface FindBuildInput extends Pick<
+  OptimizationInput,
+  "weapon" | "weaponItem" | "presets" | "slotTree" | "parts"
+> {
+  /** Whose prices count. What the profile can't buy may still be on the build. */
+  readonly profile: PriceGate;
+  /** The build has at least one part from each of these. At most 31. */
+  readonly needs: readonly ReadonlySet<string>[];
+  readonly limits: readonly BuildLimit[];
+  /** Wall-clock safety net in milliseconds. Default 5000. */
+  readonly timeoutMs?: number;
+}
+
+export type FindBuildResult =
+  | {
+      readonly ok: true;
+      /** Slot path → part id. */
+      readonly attachments: Readonly<Record<string, string>>;
+      /**
+       * No build has fewer parts to find, and among those that have as few none is more than 1%
+       * cheaper. When `false`, one may be.
+       */
+      readonly proven: boolean;
+    }
+  | {
+      readonly ok: false;
+      /** `none`: no build can do it. `not-found`: the search ended without knowing. */
+      readonly reason: "none" | "not-found";
+    };

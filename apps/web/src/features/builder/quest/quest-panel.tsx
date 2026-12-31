@@ -1,4 +1,4 @@
-import { useId, useState, type Ref } from "react";
+import { useId, type Ref } from "react";
 import type { WeaponSpec } from "@tarkov/ballistics";
 import { useBuilderSnapshot, type BuilderSnapshot } from "@tarkov/data";
 import { cn, focusRing } from "@tarkov/ui";
@@ -7,6 +7,7 @@ import type { BenchParts } from "../bench/swap-options.js";
 import { useQuestName } from "../quest-names.js";
 import type { UseBuilderStateResult } from "../useBuilderState.js";
 import { traderLabel } from "../where-to-get.js";
+import { PassingBuild } from "./passing-build.js";
 import {
   isDone,
   questChecks,
@@ -20,10 +21,15 @@ export interface QuestPanelProps {
   ref?: Ref<HTMLElement>;
   /** The quests that ask for this gun. Never empty. */
   asks: readonly QuestAsk[];
+  /** The quest the player picked, by `normalizedName`; `null` until they pick one. */
+  chosen: string | null;
+  onChoose: (quest: string) => void;
   partTypes: BuilderSnapshot["gunsmith"]["partTypes"];
   builder: UseBuilderStateResult;
   bench: BenchParts;
   spec: WeaponSpec;
+  /** Open these parts as a new build called `name`. `false` when the browser won't store it. */
+  onNewBuild: (attachments: Readonly<Record<string, string>>, name: string) => boolean;
   onEscape: () => void;
 }
 
@@ -31,17 +37,19 @@ export interface QuestPanelProps {
 export function QuestPanel({
   ref,
   asks,
+  chosen,
+  onChoose,
   partTypes,
   builder,
   bench,
   spec,
+  onNewBuild,
   onEscape,
 }: QuestPanelProps) {
   const { gate, resolved, magazine } = builder;
   const questName = useQuestName();
   const weapons = useBuilderSnapshot().data?.weapons;
   const picker = useId();
-  const [chosen, setChosen] = useState<string | null>(null);
   const { quest, build } =
     asks.find((a) => a.quest.normalizedName === chosen) ??
     asks.find((a) => !isDone(a.quest, gate)) ??
@@ -89,7 +97,7 @@ export function QuestPanel({
           <select
             id={picker}
             value={quest.normalizedName}
-            onChange={(e) => setChosen(e.target.value)}
+            onChange={(e) => onChoose(e.target.value)}
             className={cn(
               "mt-1 h-11 w-full rounded-[var(--radius)] border border-[var(--color-border-strong)] bg-[var(--color-background)] px-2.5 text-sm",
               focusRing,
@@ -129,6 +137,16 @@ export function QuestPanel({
         <p className="mt-3.5 text-13 text-[var(--color-foreground-2)]">
           In the game, also check its {reminder}.
         </p>
+      )}
+      {passed < checks.length && (
+        <PassingBuild
+          key={quest.normalizedName}
+          build={build}
+          partTypes={partTypes}
+          builder={builder}
+          bench={bench}
+          onOpen={(attachments) => onNewBuild(attachments, quest.name)}
+        />
       )}
       {others.length > 0 && (
         <p className="mt-2 text-13 text-[var(--color-foreground-2)]">

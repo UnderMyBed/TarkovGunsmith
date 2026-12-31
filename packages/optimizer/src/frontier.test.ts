@@ -7,6 +7,7 @@ const point = (stat: number, price: number, extra: Partial<Point> = {}): Point =
   price,
   count: 1,
   key: "",
+  needs: 0,
   counts: null,
   how: { t: "none" },
   ...extra,
@@ -36,6 +37,7 @@ const context = (over: Partial<FrontierContext> & { cover?: number; part?: Solve
   const part = over.part ?? solverPart("x", 5, true);
   return {
     budget: over.budget,
+    priceWeight: 0,
     path: { presetId: null, price: 0, covers: new Map(over.cover ? [["x", over.cover]] : []) },
     limited: over.limited ?? new Set<string>(),
     parts: new Map([["x", part]]),

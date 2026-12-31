@@ -24,10 +24,11 @@ interface Node {
   readonly pathIndex: number;
 }
 
-/** Real objective figure, then price, then part count. MOA ties are compared with a tolerance. */
+/** Real objective figure (and price, where the problem weighs it in), then price, then part count. MOA ties are compared with a tolerance. */
 export function compareRoots(problem: Problem, a: Point, b: Point): number {
-  const ra = problem.rate(a.key, a.stat);
-  const rb = problem.rate(b.key, b.stat);
+  const { priceWeight = 0 } = problem;
+  const ra = problem.rate(a.key, a.stat) + priceWeight * a.price;
+  const rb = problem.rate(b.key, b.stat) + priceWeight * b.price;
   // MOA is a product of floats: two barrels that tie exactly can differ in the last bit.
   if (Math.abs(ra - rb) > 1e-9 * Math.max(1, Math.abs(ra), Math.abs(rb))) return ra < rb ? -1 : 1;
   if (a.price !== b.price) return a.price < b.price ? -1 : 1;
@@ -83,11 +84,13 @@ export function search(
   }
 
   const open: Node[] = [];
+  const { needs = 0 } = problem;
   const push = (cons: Constraints, memo: Memo) => {
     let best: Point | null = null;
     let bestPath = 0;
     for (let i = 0; i < problem.paths.length; i++) {
       for (const point of relaxedBest(problem, index, cons, i, memo, deadline)) {
+        if ((point.needs & needs) !== needs) continue;
         if (best === null || compareRoots(problem, point, best) < 0) {
           best = point;
           bestPath = i;
