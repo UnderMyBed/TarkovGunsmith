@@ -30,7 +30,13 @@ import { specOf, type BenchParts, type SwapFilter } from "./swap-options.js";
 import { SwapPanel } from "./swap-panel.js";
 import { swapQuestion, type PendingSwap } from "./swap-question.js";
 import { WarningBar } from "./warning-bar.js";
-import { benchWarnings, lacksBarrel, nearestSlot, type BenchWarning } from "./warnings.js";
+import {
+  benchWarnings,
+  lacksBarrel,
+  missingBarrel,
+  nearestSlot,
+  type BenchWarning,
+} from "./warnings.js";
 
 export interface BenchProps {
   builder: UseBuilderStateResult;
@@ -278,6 +284,12 @@ export function Bench({ builder, bench, spec, mode, startOnAuto = false, onCompa
       onUse={applyAuto}
       onCompare={(point) => onCompare(point.attachments)}
       onEscape={() => backToCard(slot.path)}
+      onActed={() => setFocus({ to: "panel" })}
+      works={
+        resolved.missingRequired.length === 0 &&
+        resolved.conflicts.length === 0 &&
+        missingBarrel(tree, resolved.attachments) === null
+      }
     />
   );
 

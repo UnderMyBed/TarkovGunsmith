@@ -1,7 +1,5 @@
 import {
-  buildPriceUnder,
   priceUnder,
-  resolveBuild,
   type AttachablePart,
   type BuildPrice,
   type PriceGate,
@@ -9,10 +7,9 @@ import {
 } from "@tarkov/data";
 import type { WeaponSpec } from "@tarkov/ballistics";
 import { areaOf, slotKind } from "../bench/areas.js";
-import type { BenchParts } from "../bench/swap-options.js";
 import { coversOf } from "../build-price.js";
 import { shownErgonomics } from "../ergonomics.js";
-import type { AutoGoal } from "./goals.js";
+import { ERGONOMICS_END, RECOIL_END, type AutoGoal } from "./goals.js";
 import type { AutoAnswer } from "./use-auto-build.js";
 
 /** One build Auto build found. */
@@ -25,8 +22,6 @@ export interface AutoPoint {
   readonly ergonomics: number;
   /** Vertical recoil. */
   readonly recoil: number;
-  /** Locked parts nobody sells the player: its price leaves them out. */
-  readonly unpricedLocks: readonly string[];
 }
 
 /** Two builds whose stats differ by less than a shown digit are as good as each other. */
@@ -45,14 +40,12 @@ function pointOf(result: AutoAnswer["result"]): AutoPoint | null {
     spec: result.stats,
     ergonomics: shownErgonomics(result.stats.ergonomics),
     recoil: result.stats.verticalRecoil,
-    unpricedLocks: result.unpricedLocks,
   };
 }
 
 /**
  * The curve: the builds the mixes of ergonomics and recoil found, highest ergonomics first. Each
- * stands once, and one that another beats is left out: at either end of the curve the solver does
- * not look at the other figure, so a build there can be no better than its neighbour.
+ * stands once, and one that another beats by the figures as shown is left out.
  */
 export function curveOf(answers: readonly AutoAnswer[]): AutoPoint[] {
   const found = new Map<string, AutoPoint>();
@@ -109,15 +102,23 @@ export interface AutoPick {
   readonly point: AutoPoint;
 }
 
-/** Up to three builds worth offering by name. A build that earns two names is offered once. */
+/**
+ * Up to three builds worth offering by name. A build that earns two names is offered once. An end
+ * whose search ran out of time has no name to give: something past the curve could still beat it.
+ */
 export function picksOf(
   curve: readonly AutoPoint[],
   yours: Pick<AutoPoint, "ergonomics" | "recoil">,
+  answers: readonly AutoAnswer[],
 ): AutoPick[] {
+  const settled = (end: number) =>
+    answers.some(
+      ({ goal, result }) => typeof goal !== "string" && goal.recoilWeight === end && result.ok,
+    );
   const named: [string, AutoPoint | null | undefined][] = [
     ["Better at both", betterAtBoth(curve, yours)],
-    ["Highest ergonomics", curve[0]],
-    ["Lowest recoil", curve.at(-1)],
+    ["Highest ergonomics", settled(ERGONOMICS_END) ? curve[0] : null],
+    ["Lowest recoil", settled(RECOIL_END) ? curve.at(-1) : null],
   ];
   const picks: AutoPick[] = [];
   for (const [label, point] of named) {
@@ -143,23 +144,6 @@ export function changesBetween(
   return [...new Set([...Object.keys(to), ...Object.keys(from)])]
     .filter((path) => from[path] !== to[path])
     .map((path) => ({ path, from: from[path], to: to[path] }));
-}
-
-/**
- * What an Auto build costs, by the solver's own rule: a locked part nobody sells the player counts
- * as nothing, even where a dearer version of the gun would bring it, so a build inside the budget
- * never reads as over it.
- */
-export function autoPrice(
-  gate: PriceGate,
-  bench: BenchParts,
-  presets: readonly PricedPreset[],
-  point: Pick<AutoPoint, "attachments" | "unpricedLocks">,
-): BuildPrice {
-  const parts = resolveBuild(bench.tree, point.attachments, bench.parts)
-    .placed.map((p) => p.part)
-    .filter((part) => !point.unpricedLocks.includes(part.id));
-  return buildPriceUnder(gate, { weapon: bench.weapon, parts, presets });
 }
 
 /**

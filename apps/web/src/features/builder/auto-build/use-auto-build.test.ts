@@ -79,6 +79,18 @@ describe("useAutoBuild", () => {
     expect(result.current.answers).toEqual([]);
   });
 
+  it("asks only for what is missing when it is closed part way and opened again", () => {
+    const [first, second] = [fakeWorker(), fakeWorker()];
+    const { result, rerender, first: input } = setup(first, second);
+    act(() => first.reply(answer(0)));
+    rerender({ input, open: false });
+    rerender({ input, open: true });
+    expect(result.current.answers).toHaveLength(1);
+    expect(second.postMessage).toHaveBeenCalledWith({ input, goals: AUTO_GOALS.slice(1) });
+    act(() => second.reply(answer(1)));
+    expect(result.current.answers.map((a) => a.goal)).toEqual(AUTO_GOALS.slice(0, 2));
+  });
+
   it("stops for new limits, ignoring what the old worker still says", () => {
     const sink = vi.fn();
     connectTracking(sink);

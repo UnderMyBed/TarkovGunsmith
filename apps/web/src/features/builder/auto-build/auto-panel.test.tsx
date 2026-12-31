@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { staticBuilderDataSource, type BuilderDataSource } from "@tarkov/data";
+import type { OptimizationResult } from "@tarkov/optimizer";
 import { fittedParts, statOf } from "../../../test/build-page.js";
 import { capturedBuilderData } from "../../../test/captured-data.js";
 import { LL2_PROFILE, M4A1, M4A1_24 } from "../../../test/m4a1-24.js";
@@ -14,7 +15,13 @@ import type { AutoBuildReply, AutoBuildRequest } from "./auto-build-protocol.js"
 /* Auto build on the 24-part M4A1, through the real `/builder` route and the real solver. jsdom has
  * no workers, so the solver runs here, a tick after it is asked. */
 
-const asked = vi.hoisted(() => ({ requests: [] as unknown[], breaks: false }));
+interface Asked {
+  requests: AutoBuildRequest[];
+  breaks: boolean;
+  /** What every goal is answered with, in place of solving. */
+  failure: OptimizationResult | null;
+}
+const asked = vi.hoisted((): Asked => ({ requests: [], breaks: false, failure: null }));
 vi.mock("./auto-build-worker.js", async () => {
   const { answerAutoBuild } = await import("./auto-build-protocol.js");
   return {
@@ -29,7 +36,12 @@ vi.mock("./auto-build-worker.js", async () => {
             if (stopped) return;
             const post = (data: AutoBuildReply) => worker.onmessage?.({ data });
             if (asked.breaks) post({ type: "error", message: "It broke." });
-            else answerAutoBuild(request, post);
+            else if (asked.failure !== null) {
+              for (const goal of request.goals) {
+                post({ type: "answer", goal, result: asked.failure });
+              }
+              post({ type: "done" });
+            } else answerAutoBuild(request, post);
           });
         },
       };
@@ -39,6 +51,7 @@ vi.mock("./auto-build-worker.js", async () => {
 });
 
 let builderData: BuilderDataSource;
+let pricesFail = false;
 beforeAll(async () => {
   const { snapshot, prices } = await capturedBuilderData();
   builderData = staticBuilderDataSource(snapshot, prices);
@@ -47,6 +60,8 @@ beforeAll(async () => {
 beforeEach(() => {
   asked.requests = [];
   asked.breaks = false;
+  asked.failure = null;
+  pricesFail = false;
   localStorage.setItem("tg:builder-mode", "progression");
   localStorage.setItem("tg:player-profile", JSON.stringify(LL2_PROFILE));
   const createdAt = "2026-12-30T00:00:00.000Z";
@@ -66,7 +81,10 @@ afterEach(() => {
 });
 
 async function open(...locks: string[]) {
-  const view = await renderRoute("/builder", { builderData });
+  const source = pricesFail
+    ? { ...builderData, prices: () => Promise.reject(new Error("no prices")) }
+    : builderData;
+  const view = await renderRoute("/builder", { builderData: source });
   await waitFor(() => expect(fittedParts()).toHaveLength(24));
   const user = userEvent.setup();
   for (const name of locks) await user.click(screen.getByRole("button", { name: `Lock ${name}` }));
@@ -159,9 +177,80 @@ describe("Auto build", () => {
     const { user } = await open();
     await picks();
     await user.click(panel().getByRole("checkbox", { name: "Only parts I can buy" }));
-    await user.click(await pick(/^Highest ergonomics.*Price not known/));
-    expect(panel().getByText(/^You can't buy the .* yet\.$/)).toBeInTheDocument();
-    expect(panel().getByText(/^No known price for the /)).toBeInTheDocument();
+    await user.click(await pick(/^Highest ergonomics/));
+    expect(
+      panel().getByText("You can't buy the Ravage yet. The price leaves it out."),
+    ).toBeInTheDocument();
+  });
+
+  it("prices a build as the strip will once it is yours, and says what your price leaves out", async () => {
+    const { user } = await open();
+    await picks();
+    const before = /₽[\d,]+/.exec(statOf("Price").textContent)![0];
+    // Past the player's reach, where the cheapest offer of all is not one they can take.
+    await user.click(panel().getByRole("checkbox", { name: "Only parts I can buy" }));
+    await user.click(await pick(/^Lowest recoil/));
+    expect(
+      panel().getByText("Your build's price leaves out the PMAG D60, which you can't buy."),
+    ).toBeInTheDocument();
+    const figures = panel().getAllByText("Price", { selector: "dt" }).at(-1)!.nextElementSibling;
+    const [yours, theirs] = figures!.textContent.match(/₽[\d,]+/g)!;
+    expect(yours).toBe(before);
+    await user.click(panel().getByRole("button", { name: "Use this build" }));
+    expect(statOf("Price")).toHaveTextContent(theirs!);
+  });
+
+  it("says nothing of what can be bought when prices fail to load", async () => {
+    pricesFail = true;
+    const { user } = await open("X400U");
+    await user.click(await pick(/^Lowest recoil/));
+    expect(panel().getByRole("button", { name: "Use this build" })).toBeInTheDocument();
+    expect(panel().queryByText(/can't buy|leaves/)).not.toBeInTheDocument();
+  });
+
+  it("offers parts out of reach when that is what keeps every lock from fitting", async () => {
+    asked.failure = {
+      ok: false,
+      reason: "lock-conflict",
+      paths: ["mod_magazine"],
+      alone: true,
+      message: "",
+    };
+    const { user } = await open("PMAG D60");
+    const alert = within(await panel().findByRole("alert"));
+    expect(
+      alert.getByText("No complete build you can buy keeps every part you locked."),
+    ).toBeInTheDocument();
+    expect(alert.getByRole("button", { name: "Unlock PMAG D60" })).toBeInTheDocument();
+    asked.failure = null;
+    await user.click(alert.getByRole("button", { name: "Include parts I can't buy" }));
+    await picks();
+    expect(screen.getByRole("button", { name: "Lock PMAG D60" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("says when what is typed as a budget limits nothing", async () => {
+    const { user } = await open("PMAG D60");
+    await picks();
+    await user.click(panel().getByRole("checkbox", { name: "Budget limit" }));
+    const amount = panel().getByRole("textbox", { name: /^Most to spend/ });
+    expect(amount).toHaveAccessibleDescription(/Nothing is limited yet/);
+    expect(amount).not.toBeInvalid();
+    await user.type(amount, "lots");
+    expect(amount).toBeInvalid();
+    await user.clear(amount);
+    await user.type(amount, "900k");
+    expect(amount).not.toHaveAccessibleDescription();
+  });
+
+  it("keeps its headline a heading, and the focus when a button goes", async () => {
+    const { user } = await open();
+    await picks();
+    expect(panel().getByRole("heading", { level: 2 })).toHaveTextContent(/./);
+    await user.click(panel().getByRole("button", { name: "Lock them" }));
+    expect(screen.getByRole("region", { name: "Auto build" })).toHaveFocus();
   });
 
   it("has the lightest and most accurate builds under other goals", async () => {
@@ -189,6 +278,22 @@ describe("Auto build", () => {
     asked.breaks = false;
     await user.click(panel().getByRole("button", { name: "Try again" }));
     await picks();
+  });
+
+  it("opens by link for the first gun only", async () => {
+    await renderRoute("/builder?view=optimize", { builderData });
+    await screen.findByRole("region", { name: "Auto build" });
+    const user = userEvent.setup();
+    const guns = screen.getByRole("combobox", { name: "Weapon" });
+    await user.clear(guns);
+    await user.type(guns, "Makarov");
+    await user.click(screen.getAllByRole("option")[0]!);
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: "Swap part" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      ),
+    );
   });
 
   it("moves between tabs by arrow key, and a card goes back to swapping", async () => {

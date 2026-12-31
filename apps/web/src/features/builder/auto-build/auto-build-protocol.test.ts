@@ -18,7 +18,7 @@ function answer(solve: (at: number) => OptimizationResult) {
 describe("AUTO_GOALS", () => {
   it("asks for both ends of the curve, then what lies between, then the other goals", () => {
     const weights = AUTO_GOALS.flatMap((g) => (typeof g === "string" ? [] : [g.recoilWeight]));
-    expect(weights.slice(0, 3)).toEqual([0, 1, 0.1]);
+    expect(weights.slice(0, 3)).toEqual([0.0005, 0.9995, 0.1]);
     expect([...weights].sort((a, b) => a - b)).toEqual(CURVE_WEIGHTS);
     expect(AUTO_GOALS.slice(-2)).toEqual(["min-weight", "max-accuracy"]);
   });

@@ -1,11 +1,11 @@
 import { useId, useMemo, type Ref } from "react";
-import { itemAvailability, resolveBuild, type WorkbenchAction } from "@tarkov/data";
+import { resolveBuild, type WorkbenchAction } from "@tarkov/data";
 import type { WeaponSpec } from "@tarkov/ballistics";
 import { Button, Input, cn, focusRing } from "@tarkov/ui";
 import { priceBench } from "../bench/bench-price.js";
 import { listNames } from "../bench/areas.js";
 import type { BenchParts } from "../bench/swap-options.js";
-import { totalOf } from "../build-price.js";
+import { formatRub, totalOf } from "../build-price.js";
 import { shownErgonomics } from "../ergonomics.js";
 import type { UseBuilderStateResult } from "../useBuilderState.js";
 import {
@@ -17,7 +17,6 @@ import {
   type AutoFailure,
 } from "./auto-text.js";
 import {
-  autoPrice,
   changesBetween,
   curveOf,
   dearestNewPart,
@@ -42,6 +41,10 @@ export interface AutoPanelProps {
   onUse: (point: AutoPoint) => void;
   onCompare: (point: AutoPoint) => void;
   onEscape: () => void;
+  /** A button here did its work and went: the focus needs somewhere to go. */
+  onActed: () => void;
+  /** Whether your build works: nothing required missing, nothing clashing. */
+  works: boolean;
 }
 
 const OTHER_GOALS: readonly { readonly goal: AutoGoal; readonly label: string }[] = [
@@ -60,21 +63,24 @@ export function AutoPanel({
   onUse,
   onCompare,
   onEscape,
+  onActed,
+  works,
 }: AutoPanelProps) {
-  const { attachments, resolved, locked, dispatch } = builder;
-  const { run, gate, pricesReady, selected, setSelected } = auto;
+  const { attachments, gate, resolved, locked } = builder;
+  const { run, pricesReady, selected, setSelected } = auto;
+  const lockedIds = locked.flatMap((path) => attachments[path] ?? []);
+  const dispatch = (action: WorkbenchAction) => {
+    builder.dispatch(action);
+    onActed();
+  };
   const presets = builder.weaponPresets;
 
   const curve = useMemo(() => curveOf(run.answers), [run.answers]);
-  const yours = useMemo<Yours>(() => {
-    const parts = (resolved?.placed ?? []).map((p) => p.part);
-    const { price } = priceBench(gate, bench.weapon, parts, presets);
-    return {
-      attachments: resolved?.attachments ?? attachments,
-      spec,
-      priceRUB: pricesReady ? totalOf(price) : null,
-    };
-  }, [resolved, gate, bench, presets, attachments, spec, pricesReady]);
+  const yours: Yours = {
+    attachments: resolved?.attachments ?? attachments,
+    spec,
+    price: pricesReady ? builder.benchPrice : null,
+  };
   const figures = {
     ergonomics: shownErgonomics(spec.ergonomics),
     recoil: spec.verticalRecoil,
@@ -83,7 +89,7 @@ export function AutoPanel({
   const done = isCurveDone(run);
   const failure = failureOf(run);
   const missed = timeoutsOf(run);
-  const picks = done ? picksOf(curve, figures) : [];
+  const picks = done ? picksOf(curve, figures, run.answers) : [];
   const chosen = curve.find((p) => p.key === selected);
   const shown: AutoPick[] =
     chosen === undefined || picks.some((p) => p.point.key === selected)
@@ -93,14 +99,11 @@ export function AutoPanel({
   const one = stripped.names.length === 1 && stripped.names[0] === "magazine";
 
   const card = ({ label, point }: AutoPick, accuracy = false) => {
-    const price = pricesReady ? autoPrice(gate, bench, presets, point) : null;
+    const { placed } = resolveBuild(bench.tree, point.attachments, bench.parts);
+    const parts = placed.map((p) => p.part);
+    const price = pricesReady ? priceBench(gate, bench.weapon, parts, presets) : null;
+    const total = totalOf(price?.price ?? null);
     const changes = changesBetween(yours.attachments, point.attachments);
-    const placed = resolveBuild(bench.tree, point.attachments, bench.parts).placed;
-    const cannotBuy = auto.onlyBuyable
-      ? []
-      : placed
-          .filter((p) => !itemAvailability(p.part, builder.gate).available)
-          .map((p) => p.itemId);
     const key = accuracy ? `${label}:${point.key}` : point.key;
     return (
       <PickCard
@@ -112,9 +115,14 @@ export function AutoPanel({
         dearest={
           price === null
             ? null
-            : dearestNewPart(changes, yours.attachments, price, gate, presets, bench.parts)
+            : dearestNewPart(changes, yours.attachments, price.price, gate, presets, bench.parts)
         }
-        cannotBuy={[...new Set(cannotBuy)]}
+        locked={lockedIds}
+        overBudget={
+          auto.budget === null || total === null || total <= auto.budget
+            ? null
+            : overBudgetText(auto.budget, auto.onlyBuyable || gate === null)
+        }
         tree={bench.tree}
         nameOf={nameOf}
         accuracy={accuracy}
@@ -142,8 +150,8 @@ export function AutoPanel({
       )}
     >
       <div>
-        <h2 role="status" className="text-lg font-semibold leading-snug">
-          {headlineOf(run, curve, figures)}
+        <h2 className="text-lg font-semibold leading-snug">
+          <span role="status">{headlineOf(run, curve, figures, works)}</span>
         </h2>
         <p className="mt-1.5 text-13 text-[var(--color-muted-foreground)]">
           {scopeLine(locked.length, builder.attachedCount)}
@@ -164,6 +172,7 @@ export function AutoPanel({
           canWiden={builder.gate !== null && auto.onlyBuyable}
           nameOf={(path) => nameOf(attachments[path] ?? "")}
           dispatch={dispatch}
+          onActed={onActed}
         />
       ) : (
         <>
@@ -253,8 +262,15 @@ function Limits({ auto, hasProfile }: { auto: AutoPanelState; hasProfile: boolea
             placeholder="₽400,000"
             value={auto.budgetText}
             onChange={(e) => auto.setBudgetText(e.target.value)}
+            aria-invalid={auto.budgetUnread && auto.budgetText.trim() !== ""}
+            aria-describedby={auto.budgetUnread ? `${amount}-unread` : undefined}
             className="h-11 w-36 font-mono"
           />
+          {auto.budgetUnread && (
+            <p id={`${amount}-unread`} className="basis-full text-[var(--color-worse)]">
+              Type an amount in roubles. Nothing is limited yet.
+            </p>
+          )}
         </>
       )}
     </div>
@@ -293,6 +309,7 @@ function Failure({
   canWiden,
   nameOf,
   dispatch,
+  onActed,
 }: {
   failure: AutoFailure;
   auto: AutoPanelState;
@@ -300,6 +317,7 @@ function Failure({
   /** The name of the part at a path. */
   nameOf: (path: string) => string;
   dispatch: (action: WorkbenchAction) => void;
+  onActed: () => void;
 }) {
   const unlock = (paths: readonly string[]) => (
     <Button
@@ -313,17 +331,31 @@ function Failure({
   );
   return (
     <div role="alert" className="text-sm">
-      <p>{failureText(failure)}</p>
+      <p>{failureText(failure, canWiden, auto.budget !== null)}</p>
       <div className="mt-2.5 flex flex-wrap gap-2">
         {failure.reason === "lock-conflict" &&
           (failure.alone ? failure.paths.map((path) => unlock([path])) : unlock(failure.paths))}
         {auto.budget !== null && (
-          <Button variant="secondary" className="h-11" onClick={() => auto.setBudgetOn(false)}>
+          <Button
+            variant="secondary"
+            className="h-11"
+            onClick={() => {
+              auto.setBudgetOn(false);
+              onActed();
+            }}
+          >
             Turn off the budget limit
           </Button>
         )}
-        {canWiden && failure.reason !== "lock-conflict" && (
-          <Button variant="secondary" className="h-11" onClick={() => auto.setOnlyBuyable(false)}>
+        {canWiden && (
+          <Button
+            variant="secondary"
+            className="h-11"
+            onClick={() => {
+              auto.setOnlyBuyable(false);
+              onActed();
+            }}
+          >
             Include parts I can&apos;t buy
           </Button>
         )}
@@ -333,8 +365,21 @@ function Failure({
 }
 
 /** The solver's reason, less what it says about running it again: that happens by itself. */
-function failureText(failure: AutoFailure): string {
-  return failure.reason === "lock-conflict"
-    ? "No complete build keeps every part you locked."
-    : failure.message;
+function failureText(failure: AutoFailure, onlyBuyable: boolean, limited: boolean): string {
+  if (failure.reason !== "lock-conflict") return failure.message;
+  const which = [
+    ...(onlyBuyable ? ["you can buy"] : []),
+    ...(limited ? ["with a known price"] : []),
+  ].join(" ");
+  return `No complete build ${which}${which === "" ? "" : " "}keeps every part you locked.`;
+}
+
+/**
+ * Why a build found inside the limit costs more than it. The solver counts a locked part nobody
+ * sells as nothing, where the price pays for the version of the gun that brings it.
+ */
+function overBudgetText(budget: number, onlyBuyable: boolean): string {
+  return onlyBuyable
+    ? `Over your ${formatRub(budget)} limit, because a part you locked only comes with a dearer version of the gun.`
+    : `Over your ${formatRub(budget)} limit at your trader levels. The search priced it with every trader open.`;
 }

@@ -31,10 +31,6 @@ export type BuildAction =
     }
   /** Fit `itemId` at `path`, or empty it with `null`. */
   | { readonly type: "attach"; readonly path: string; readonly itemId: string | null }
-  /** Replace every attachment with a preset's. */
-  | { readonly type: "applyPreset"; readonly attachments: Readonly<Record<string, string>> }
-  /** Replace every attachment with the ones accepted from the optimizer. */
-  | { readonly type: "acceptOptimized"; readonly attachments: Readonly<Record<string, string>> }
   | { readonly type: "dismissOrphaned" };
 
 /**
@@ -62,9 +58,6 @@ export function applyBuildAction(
       return { ...state, orphaned: [] };
     case "load":
       return settle(action.build, action.build.attachments, need(ctx, action.build.weaponId));
-    case "applyPreset":
-    case "acceptOptimized":
-      return settle(state, action.attachments, need(ctx, state.weaponId));
     case "attach": {
       const c = need(ctx, state.weaponId);
       return settle(state, attach(state.attachments, action.path, action.itemId, c), c);

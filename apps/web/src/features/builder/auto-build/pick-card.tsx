@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { slotAtPath, type BuildPrice, type WeaponTree } from "@tarkov/data";
+import { slotAtPath, type WeaponTree } from "@tarkov/data";
 import type { WeaponSpec } from "@tarkov/ballistics";
 import { Button, cn, focusRing } from "@tarkov/ui";
-import { formatRub } from "../build-price.js";
+import { formatRub, totalOf } from "../build-price.js";
 import { oneDecimal } from "../figures.js";
 import { shownErgonomics } from "../ergonomics.js";
 import { listNames, slotName } from "../bench/areas.js";
+import type { BenchPrice } from "../bench/bench-price.js";
 import { Figure } from "../bench/figure.js";
 import { changesBetween, type AutoPoint, type PartChange } from "./curve.js";
 
@@ -13,19 +14,21 @@ import { changesBetween, type AutoPoint, type PartChange } from "./curve.js";
 export interface Yours {
   readonly attachments: Readonly<Record<string, string>>;
   readonly spec: WeaponSpec;
-  /** What its parts cost under the run's limits, or `null` when that is not known. */
-  readonly priceRUB: number | null;
+  /** What it costs, as the strip above the board says it, or `null` until prices are in. */
+  readonly price: BenchPrice | null;
 }
 
 export interface PickCardProps {
   title: string;
   point: AutoPoint;
   yours: Yours;
-  /** What the build costs, or `null` until prices are in. */
-  price: BuildPrice | null;
+  /** What the strip will say once it is your build, or `null` until prices are in. */
+  price: BenchPrice | null;
   dearest: { readonly itemId: string; readonly priceRUB: number } | null;
-  /** Parts of it the player can't buy, besides the locked ones its price leaves out. */
-  cannotBuy: readonly string[];
+  /** Item ids of the locked parts. */
+  locked: readonly string[];
+  /** Why it costs more than the limit it was searched with, when it does. */
+  overBudget: string | null;
   tree: WeaponTree;
   nameOf: (itemId: string) => string;
   /** Say the accuracy too, for the pick that is about it. */
@@ -43,7 +46,8 @@ export function PickCard({
   yours,
   price,
   dearest,
-  cannotBuy,
+  locked,
+  overBudget,
   tree,
   nameOf,
   accuracy = false,
@@ -54,7 +58,15 @@ export function PickCard({
 }: PickCardProps) {
   const { spec, attachments } = point;
   const changes = changesBetween(yours.attachments, attachments);
-  const total = price?.status === "priced" ? price.totalRUB : null;
+  const total = totalOf(price?.price ?? null);
+  const yoursRUB = totalOf(yours.price?.price ?? null);
+  const the = (ids: readonly string[]) => listNames(ids.map((id) => `the ${nameOf(id)}`));
+  const it = (ids: readonly string[]) => (ids.length === 1 ? "it" : "them");
+  const leftOut = price?.leftOut ?? [];
+  const keeps = leftOut.filter((id) => locked.includes(id));
+  const brings = leftOut.filter((id) => !locked.includes(id));
+  // Without this a pick can read as dearer only because yours has a part no price counts.
+  const yoursLacks = (yours.price?.leftOut ?? []).filter((id) => !leftOut.includes(id));
   const same = changes.length === 0;
   return (
     <li
@@ -76,7 +88,7 @@ export function PickCard({
           <span className="flex items-baseline justify-between gap-3">
             <span className="text-sm font-semibold">{title}</span>
             <span className="shrink-0 font-mono text-13 tabular-nums">
-              {same || price === null ? "" : priceDifference(total, yours.priceRUB)}
+              {same || price === null ? "" : priceDifference(total, yoursRUB)}
             </span>
           </span>{" "}
           <span className="mt-0.5 block text-13 font-normal text-[var(--color-foreground-2)]">
@@ -119,14 +131,8 @@ export function PickCard({
               format={(v) => v.toFixed(2)}
               lowerIsBetter
             />
-            {total !== null && yours.priceRUB !== null && (
-              <Figure
-                label="Price"
-                from={yours.priceRUB}
-                to={total}
-                format={formatRub}
-                lowerIsBetter
-              />
+            {total !== null && yoursRUB !== null && (
+              <Figure label="Price" from={yoursRUB} to={total} format={formatRub} lowerIsBetter />
             )}
           </dl>
           {dearest !== null && (
@@ -134,22 +140,27 @@ export function PickCard({
               The dearest new part is the {nameOf(dearest.itemId)}, {formatRub(dearest.priceRUB)}.
             </Note>
           )}
-          {point.unpricedLocks.length > 0 && (
+          {overBudget !== null && <Note worse>{overBudget}</Note>}
+          {keeps.length > 0 && (
             <Note>
-              It keeps {listNames(point.unpricedLocks.map((id) => `the ${nameOf(id)}`))}, which you
-              can&apos;t buy. The price leaves {point.unpricedLocks.length === 1 ? "it" : "them"}{" "}
-              out.
+              It keeps {the(keeps)}, which you can&apos;t buy. The price leaves {it(keeps)} out.
             </Note>
           )}
-          {price?.status === "unknown" && (
+          {brings.length > 0 && (
             <Note worse>
-              No known price for {listNames(price.unpriced.map((id) => `the ${nameOf(id)}`))}.
+              You can&apos;t buy {the(brings)} yet. The price leaves {it(brings)} out.
             </Note>
           )}
-          {cannotBuy.length > 0 && (
-            <Note worse>
-              You can&apos;t buy {listNames(cannotBuy.map((id) => `the ${nameOf(id)}`))} yet.
+          {yoursLacks.length > 0 && total !== null && (
+            <Note>
+              Your build&apos;s price leaves out {the(yoursLacks)}, which you can&apos;t buy.
             </Note>
+          )}
+          {price?.price.status === "unobtainable" && (
+            <Note worse>You can&apos;t buy this gun yet.</Note>
+          )}
+          {price?.price.status === "unknown" && (
+            <Note worse>No known price for {the(price.price.unpriced)}.</Note>
           )}
           <ul aria-label="What changes" className="mt-2.5 text-13">
             {changes.map((c) => (

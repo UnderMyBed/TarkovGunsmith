@@ -45,8 +45,6 @@
   /* The bar / strip tier: header bar, stat strip, track behind a bar fill. */
   --color-muted: #1f2226;
   --color-selected: #2b3a3a;
-  /* A row the optimizer proposes to change. Foreground on it is 11.0:1; dim text 5.5:1. */
-  --color-proposed: #263040;
 
   /* The build page's bench: the light grey the game shows guns on, so dark parts read. Text on
    * it is `bench-ink` (5.9:1, 8.3:1 on a part card), or `bench-ink-2` for the second line. */

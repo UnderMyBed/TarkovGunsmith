@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { OptimizationResult } from "@tarkov/optimizer";
 import { autoBuildRunAttrs, track } from "../../../observability/track.js";
 import type { AutoBuildReply, AutoBuildRequest } from "./auto-build-protocol.js";
@@ -27,7 +27,7 @@ const NOTHING_YET: Progress = { answers: [], done: false, error: null };
 /**
  * Solves an Auto build in a Web Worker while the panel is open, showing each answer as it is
  * found. A new input stops the run going and starts another; the answers to an input stay for as
- * long as it does, so closing the panel and opening it again asks nothing twice.
+ * long as it does, so closing the panel and opening it again asks only what is still unanswered.
  *
  * A worker that fails to start, crashes, or whose reply cannot be read ends the run with the
  * reason: there is no fallback to the main thread, where it would freeze the page.
@@ -46,9 +46,22 @@ export function useAutoBuild(
   const run = held.input === input ? held.run : NOTHING_YET;
   const wanted = open && input !== null && !run.done;
 
+  // What `input` has been answered so far, for a run that carries on where a closed one stopped.
+  const kept = useRef<{ input: AutoBuildInput | null; answers: readonly AutoAnswer[] }>({
+    input: null,
+    answers: [],
+  });
+
   useEffect(() => {
     if (!wanted) return;
+    const before = kept.current.input === input ? kept.current.answers : [];
+    const answered = new Set(before.map((a) => JSON.stringify(a.goal)));
+    const goals = AUTO_GOALS.filter((goal) => !answered.has(JSON.stringify(goal)));
     const answers: AutoAnswer[] = [];
+    const soFar = () => {
+      kept.current = { input, answers: [...before, ...answers] };
+      return kept.current.answers;
+    };
     const startedAt = performance.now();
     let worker: AutoBuildWorker | null = null;
     let ended = false;
@@ -63,7 +76,7 @@ export function useAutoBuild(
           performance.now() - startedAt,
         ),
       );
-      if (!abandoned) setHeld({ input, run: { answers: [...answers], done: true, error } });
+      if (!abandoned) setHeld({ input, run: { answers: soFar(), done: true, error } });
     };
     // A reply already queued when the run ended does not count.
     const live = (act: () => void) => () => {
@@ -77,7 +90,7 @@ export function useAutoBuild(
           const reply = event.data;
           if (reply.type === "answer") {
             answers.push({ goal: reply.goal, result: reply.result });
-            setHeld({ input, run: { answers: [...answers], done: false, error: null } });
+            setHeld({ input, run: { answers: soFar(), done: false, error: null } });
           } else {
             end(reply.type === "error" ? reply.message : null);
           }
@@ -87,7 +100,7 @@ export function useAutoBuild(
           live(() => end(event.message || "The solver did not start."))();
         };
         worker.onmessageerror = live(() => end("The solver's reply could not be read."));
-        worker.postMessage({ input: input, goals: AUTO_GOALS } satisfies AutoBuildRequest);
+        worker.postMessage({ input, goals } satisfies AutoBuildRequest);
       } catch (e) {
         // A DataCloneError is a DOMException, which not every engine makes an Error.
         end(e instanceof Error || e instanceof DOMException ? e.message : String(e));

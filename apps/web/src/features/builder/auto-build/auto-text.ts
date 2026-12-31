@@ -32,12 +32,18 @@ export function curveDone(run: AutoBuildRun): boolean {
   );
 }
 
-/** The panel's first line: what Auto build has to offer over `yours`. */
-export function headlineOf(run: AutoBuildRun, curve: readonly AutoPoint[], yours: Figures): string {
+/** The panel's first line: what Auto build has to offer over `yours`, and whether yours `works`. */
+export function headlineOf(
+  run: AutoBuildRun,
+  curve: readonly AutoPoint[],
+  yours: Figures,
+  works = true,
+): string {
   if (run.error !== null) return "Auto build stopped";
   if (failureOf(run) !== null) return "No build fits these limits";
   if (!curveDone(run)) return "Working out the best builds";
   if (curve.length === 0) return "The search ran out of time";
+  if (!works) return "Your build won't work yet. These do";
   const both = betterAtBoth(curve, yours);
   if (both !== null) {
     const ergonomics = oneDecimal(both.ergonomics - yours.ergonomics);

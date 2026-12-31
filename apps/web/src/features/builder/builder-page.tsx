@@ -118,6 +118,7 @@ export function BuilderPage({
   const openProgression = () => setProgressionOpen(true);
 
   const weapon = builder.selectedWeapon;
+  const [opensAuto, setOpensAuto] = useState(startOnAuto);
   const [sharing, setSharing] = useState(false);
   const [undone, setUndone] = useState("");
   const [confirmingNew, setConfirmingNew] = useState(false);
@@ -139,7 +140,11 @@ export function BuilderPage({
             isLoading={builder.isLoading}
             weaponOptions={builder.weaponOptions}
             weaponId={builder.weaponId}
-            onWeaponChange={builder.handleWeaponChange}
+            onWeaponChange={(id) => {
+              // Asked for once, for the gun the page was opened for.
+              if (builder.weaponId !== "") setOpensAuto(false);
+              builder.handleWeaponChange(id);
+            }}
             mode={mode}
           />
         }
@@ -244,7 +249,7 @@ export function BuilderPage({
                 bench={builder.bench}
                 spec={builder.spec}
                 mode={mode}
-                startOnAuto={startOnAuto}
+                startOnAuto={opensAuto}
                 onCompare={(attachments) => {
                   builder.commit();
                   compareHandoff.confirm({

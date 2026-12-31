@@ -22,7 +22,6 @@ import {
   type BuildContext,
   type BuilderMode,
   type AsidePart,
-  type BuildPrice,
   type History,
   type BuildV6,
   type ResolvedBuild,
@@ -38,7 +37,7 @@ import { weaponSpec, type WeaponSpec } from "@tarkov/ballistics";
 import { adaptMod, adaptWeapon, mountedMagazine } from "../data-adapters/adapters.js";
 import { priceBench, type BenchPrice } from "./bench/bench-price.js";
 import { specOf, type BenchParts } from "./bench/swap-options.js";
-import { priceBuild, pricesStatus, type PricesStatus } from "./build-price.js";
+import { pricesStatus, type PricesStatus } from "./build-price.js";
 import { usePendingSeed } from "./usePendingSeed.js";
 import { track } from "../../observability/track.js";
 
@@ -119,7 +118,6 @@ export interface UseBuilderStateResult {
    * on.
    */
   commit: () => void;
-  modNamesById: Record<string, string>;
   /** Every part's availability under {@link gate}. */
   availabilityById: Map<string, ReturnType<typeof itemAvailability>>;
 
@@ -131,8 +129,6 @@ export interface UseBuilderStateResult {
   /** The build as the swap list reads it; `null` until the weapon, tree and parts load. */
   bench: BenchParts | null;
   currentBuild: BuildV6;
-  /** What the build costs under {@link gate}; `null` until the weapon and its parts load. */
-  buildPrice: BuildPrice | null;
   /** What the parts the player can buy cost, and which it leaves out. */
   benchPrice: BenchPrice | null;
   prices: PricesStatus;
@@ -248,11 +244,6 @@ export function useBuilderState({
   );
   const placed = resolved?.placed;
 
-  const modNamesById = useMemo(
-    () => Object.fromEntries((catalog.data ?? []).map((m) => [m.id, m.name])),
-    [catalog.data],
-  );
-
   const availabilityById = useMemo(() => {
     const map = new Map<string, ReturnType<typeof itemAvailability>>();
     for (const m of catalog.data ?? []) {
@@ -294,14 +285,6 @@ export function useBuilderState({
   );
 
   const weaponPresets = presets.data?.[weaponId] ?? NO_PRESETS;
-  const buildPrice = useMemo(
-    () =>
-      catalog.data
-        ? priceBuild(gate, selectedWeapon, treeData, attachments, byId, weaponPresets)
-        : null,
-    [catalog.data, gate, selectedWeapon, treeData, attachments, byId, weaponPresets],
-  );
-
   const bench = useMemo<BenchParts | null>(
     () =>
       selectedWeapon && treeData && catalog.data
@@ -371,7 +354,6 @@ export function useBuilderState({
     undoSteps: history.past.length,
     applyPreset: replaceAll,
     commit,
-    modNamesById,
     availabilityById,
 
     spec,
@@ -379,7 +361,6 @@ export function useBuilderState({
     defaultSpec,
     bench,
     currentBuild,
-    buildPrice,
     benchPrice,
     prices,
 

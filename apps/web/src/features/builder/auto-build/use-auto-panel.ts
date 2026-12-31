@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import type { PriceGate } from "@tarkov/data";
 import { adaptWeapon } from "../../data-adapters/adapters.js";
 import type { BenchParts } from "../bench/swap-options.js";
 import type { UseBuilderStateResult } from "../useBuilderState.js";
@@ -11,8 +10,6 @@ const TYPING_MS = 400;
 
 export interface AutoPanelState {
   readonly run: AutoBuildRun;
-  /** Whose gates the search reads: the profile, or `null` when parts out of reach count too. */
-  readonly gate: PriceGate;
   /** Whether live prices are in: a budget and every price wait for them. */
   readonly pricesReady: boolean;
   /** Search only what the player can buy. Has no effect without a profile. */
@@ -24,15 +21,28 @@ export interface AutoPanelState {
   readonly setBudgetText: (text: string) => void;
   /** The limit the answers keep to, in roubles, or `null` for none. */
   readonly budget: number | null;
+  /** The limit is on, and what is typed is no amount, so nothing is limited. */
+  readonly budgetUnread: boolean;
   /** The key of the build being previewed. */
   readonly selected: string | null;
   readonly setSelected: (key: string | null) => void;
 }
 
-/** Roubles as typed, "₽400 000" or "400,000", or `null` for anything that is no amount. */
+/**
+ * Roubles as typed, "₽400 000", "400,000", "400.000" or "400k", or `null` for anything that is no
+ * amount. A point is only read where it cannot be mistaken: between thousands, or before a "k".
+ */
 export function parseBudget(text: string): number | null {
-  const digits = text.replace(/[₽,.\s]/g, "");
-  return /^\d{1,12}$/.test(digits) && Number(digits) > 0 ? Number(digits) : null;
+  const typed = text.replace(/[₽,\s]/g, "").toLowerCase();
+  const thousands = /^(\d{1,9}(?:\.\d+)?)k$/.exec(typed);
+  const digits = /^\d{1,3}(\.\d{3})+$/.test(typed) ? typed.replaceAll(".", "") : typed;
+  const amount =
+    thousands !== null
+      ? Math.round(Number(thousands[1]) * 1000)
+      : /^\d{1,12}$/.test(digits)
+        ? Number(digits)
+        : 0;
+  return amount > 0 ? amount : null;
 }
 
 /**
@@ -58,6 +68,7 @@ export function useAutoPanel(
     return () => clearTimeout(wait);
   }, [typed]);
 
+  // Whose gates the search reads: the profile, or none when parts out of reach count too.
   const gate = onlyBuyable ? builder.gate : null;
   const pricesReady = builder.prices.state === "ready";
   const pricesWait = builder.prices.state === "loading";
@@ -87,7 +98,6 @@ export function useAutoPanel(
 
   return {
     run: useAutoBuild(input, open),
-    gate,
     pricesReady,
     onlyBuyable,
     setOnlyBuyable,
@@ -96,6 +106,7 @@ export function useAutoPanel(
     budgetText,
     setBudgetText,
     budget: limit,
+    budgetUnread: budgetOn && typed === null,
     selected,
     setSelected,
   };
