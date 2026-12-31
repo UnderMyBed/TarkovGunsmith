@@ -9,6 +9,6 @@ export const ROUTES: ReadonlyArray<{
   contains: string;
 }> = [
   { path: "/", contains: "Build the" },
-  { path: "/builder", contains: "No weapon selected" },
+  { path: "/builder", contains: "No gun picked" },
   { path: "/builder/compare", contains: "Add a second build" },
 ];

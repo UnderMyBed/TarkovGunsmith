@@ -21,9 +21,15 @@
  * what they deliberately include.
  */
 import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { BuilderSnapshot } from "@tarkov/data";
 
-const FIXTURE_DIR = new URL("../../../packages/tarkov-data/src/__fixtures__/", import.meta.url);
+// By path, not `new URL`: under jsdom that is jsdom's own URL, which `readFileSync` refuses.
+const FIXTURE_DIR = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../../packages/tarkov-data/src/__fixtures__",
+);
 
 /** The resources `packages/tarkov-data` fetches. Each has an `_en` translation sibling. */
 export const UPSTREAM_RESOURCES = ["items", "tasks", "traders", "barters"] as const;
@@ -44,7 +50,7 @@ const captures = new Map<UpstreamResource, CapturedFixture>();
 function capture(resource: UpstreamResource): CapturedFixture {
   const hit = captures.get(resource);
   if (hit !== undefined) return hit;
-  const path = new URL(`${resource}-sample.json`, FIXTURE_DIR);
+  const path = join(FIXTURE_DIR, `${resource}-sample.json`);
   const parsed = JSON.parse(readFileSync(path, "utf8")) as CapturedFixture;
   captures.set(resource, parsed);
   return parsed;

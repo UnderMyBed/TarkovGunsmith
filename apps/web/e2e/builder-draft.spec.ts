@@ -2,10 +2,13 @@ import type { ConsoleMessage, Page } from "@playwright/test";
 import { test, expect } from "./upstream.js";
 import { fixturePresetPartCount } from "./upstream-fixtures.js";
 import {
+  buildName,
   choosePreset,
+  expectFitted,
   M4A1_LABEL,
   pickWeapon,
   presetOption,
+  renameBuild,
   weaponPicker,
 } from "./builder-helpers.js";
 
@@ -24,10 +27,6 @@ test.beforeAll(async () => {
   CARBINE_PARTS = await fixturePresetPartCount(M4A1, CARBINE);
 });
 
-function attached(page: Page, count: number) {
-  return page.getByText(`${count} attached`, { exact: true });
-}
-
 function consoleErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on("console", (msg: ConsoleMessage) => {
@@ -42,21 +41,21 @@ test.describe("Builder draft", () => {
     const errors = consoleErrors(page);
     await page.goto("/builder", { waitUntil: "networkidle" });
     await pickWeapon(page);
-    await expect(attached(page, CARBINE_PARTS)).toBeVisible({ timeout: 15_000 });
-    await page.getByLabel("Build name").fill("Night raid");
+    await expectFitted(page, CARBINE_PARTS);
+    await renameBuild(page, "Night raid");
 
     await page.reload({ waitUntil: "networkidle" });
-    await expect(attached(page, CARBINE_PARTS)).toBeVisible({ timeout: 15_000 });
+    await expectFitted(page, CARBINE_PARTS);
     await expect(weaponPicker(page)).toHaveValue(M4A1_LABEL);
-    await expect(page.getByLabel("Build name")).toHaveValue("Night raid");
+    await expect(buildName(page, "Night raid")).toBeVisible();
 
     await page.getByRole("button", { name: "New build" }).click();
     await page.getByRole("button", { name: "Discard" }).click();
-    await expect(page.getByText("No weapon selected")).toBeVisible();
+    await expect(page.getByText("No gun picked")).toBeVisible();
 
     await page.reload({ waitUntil: "networkidle" });
     await expect(weaponPicker(page)).toBeEnabled({ timeout: 15_000 });
-    await expect(page.getByText("No weapon selected")).toBeVisible();
+    await expect(page.getByText("No gun picked")).toBeVisible();
     expect(await page.evaluate((key) => localStorage.getItem(key), DRAFT_KEY)).toBeNull();
     expect(errors).toEqual([]);
   });
@@ -67,7 +66,7 @@ test.describe("Builder draft", () => {
     await page.goto("/builder", { waitUntil: "networkidle" });
 
     await expect(weaponPicker(page)).toBeEnabled({ timeout: 15_000 });
-    await expect(page.getByText("No weapon selected")).toBeVisible();
+    await expect(page.getByText("No gun picked")).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -93,23 +92,23 @@ test.describe("Builder draft", () => {
     );
     await page.goto("/builder/abcd2348", { waitUntil: "networkidle" });
     await expect(presetOption(page, /^Empty/)).toHaveCount(1, { timeout: 15_000 });
-    await expect(attached(page, 2)).toBeVisible();
+    await expectFitted(page, 2);
 
     await choosePreset(page, /^Empty/);
     await page.getByRole("button", { name: "Replace" }).click();
-    await expect(attached(page, 0)).toBeVisible();
+    await expectFitted(page, 0);
     await expect(page.getByText("Edited from the shared build")).toBeVisible();
 
     await page.reload({ waitUntil: "networkidle" });
     await expect(page.getByText("Edited from the shared build")).toBeVisible({ timeout: 15_000 });
-    await expect(attached(page, 0)).toBeVisible();
+    await expectFitted(page, 0);
 
     await page.getByRole("button", { name: "Revert" }).click();
     await page.getByRole("button", { name: "Keep my edits" }).click();
-    await expect(attached(page, 0)).toBeVisible();
+    await expectFitted(page, 0);
     await page.getByRole("button", { name: "Revert" }).click();
     await page.getByRole("button", { name: "Discard" }).click();
-    await expect(attached(page, 2)).toBeVisible();
+    await expectFitted(page, 2);
     await expect(page.getByText("Edited from the shared build")).toHaveCount(0);
     // The /builder draft is a separate build, never written from here.
     expect(await page.evaluate((key) => localStorage.getItem(key), DRAFT_KEY)).toBeNull();

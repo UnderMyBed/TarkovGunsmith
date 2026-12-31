@@ -414,6 +414,32 @@ const LEGACY_V1_PLACEMENTS = [
   },
 ];
 
+/** Captured after the placements above were pinned: the 24-part M4A1 and what its offers need. */
+const CAPTURED_LATER = new Set([
+  "56def37dd2720bec348b456a",
+  "57adff4f24597737f373b6e6",
+  "57ae0171245977343c27bfcf",
+  "5947e98b86f774778f1448bc",
+  "595cf16b86f77427440c32e2",
+  "59bfe68886f7746004266202",
+  "59bffbb386f77435b379b9c2",
+  "59bffc1f86f77435b128b872",
+  "59c1383d86f774290a37e0ca",
+  "59db3a1d86f77429e05b4e92",
+  "59e0bdb186f774156f04ce82",
+  "59e0be5d86f7742d48765bd2",
+  "59e0bed186f774156f04ce84",
+  "59e6920f86f77411d82aa167",
+  "59f8a37386f7747af3328f06",
+  "5a32808386f774764a3226d9",
+  "5bc09a18d4351e003562b68e",
+  "5bc09a30d4351e00367fb7c8",
+  "5c06779c86f77426e00dd782",
+  "5c06782b86f77426df5407d2",
+  "62a09cb7a04c0c5c6e0a84f8",
+  "699f0b877c23862b4b0ee19c",
+]);
+
 describe("legacyV1MigrationSlots", () => {
   it.each(LEGACY_V1_PLACEMENTS)(
     "places v1 mods on $weaponId on the legacy tree, losing none",
@@ -421,11 +447,14 @@ describe("legacyV1MigrationSlots", () => {
       const client = fixtureClient();
       const doc = await client.fetchResource<ItemsDocument>("items");
       const tree = await fixtureWeaponTree(client, weaponId);
+      const modIds = Object.keys(doc.items)
+        .filter((id) => !CAPTURED_LATER.has(id))
+        .sort();
       const v2 = migrateV1ToV2(
         {
           version: 1,
           weaponId,
-          modIds: Object.keys(doc.items).sort(),
+          modIds,
           createdAt: "2024-01-01T00:00:00.000Z",
         },
         legacyV1MigrationSlots(tree),
@@ -433,7 +462,7 @@ describe("legacyV1MigrationSlots", () => {
       expect(v2.attachments).toEqual(attachments);
       expect(v2.orphaned).toHaveLength(orphanedCount);
       const kept = new Set([...Object.values(v2.attachments), ...v2.orphaned]);
-      expect(Object.keys(doc.items).filter((id) => !kept.has(id))).toEqual([]);
+      expect(modIds.filter((id) => !kept.has(id))).toEqual([]);
     },
   );
 });

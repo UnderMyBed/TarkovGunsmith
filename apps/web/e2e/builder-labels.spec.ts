@@ -1,24 +1,12 @@
-import type { Page } from "@playwright/test";
 import { test, expect } from "./upstream.js";
-import { M4A1_LABEL, pickWeapon, slotRow, weaponPicker } from "./builder-helpers.js";
+import { card, choosePreset, M4A1_LABEL, pickWeapon, weaponPicker } from "./builder-helpers.js";
 
 /**
  * The picker names the weapon on screen even when the profile cannot buy it (#222), and no two
- * slot rows under one parent read the same (#223).
+ * cards for one part's slots read the same (#223).
  */
 
 const M4A1 = "5447a9cd4bdc2dbd208b4567";
-
-/** Every visible slot row as [parent path, label]. */
-async function slotRows(page: Page): Promise<[string, string][]> {
-  return page.locator('[role="treeitem"][data-slot-path]').evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const path = node.getAttribute("data-slot-path") ?? "";
-      const label = node.querySelector("[data-slot-label]")?.textContent;
-      return [path.split("/").slice(0, -1).join("/"), label ?? ""] as [string, string];
-    }),
-  );
-}
 
 test.describe("Builder weapon picker and slot labels", () => {
   test.describe("on a fresh profile in progression", () => {
@@ -59,31 +47,33 @@ test.describe("Builder weapon picker and slot labels", () => {
     });
   });
 
-  test("no two slot rows under one parent share a label on the M4A1", async ({ page }) => {
+  test("no two cards for one part's slots read the same on the M4A1", async ({ page }) => {
     await page.goto("/builder", { waitUntil: "networkidle" });
     await pickWeapon(page);
-    await expect(slotRow(page, "mod_reciever/mod_barrel")).toBeAttached({
-      timeout: 15_000,
-    });
+    await expect(card(page, "mod_reciever/mod_barrel")).toBeVisible({ timeout: 15_000 });
+    // A handguard with several rails that are the same slot but for its place.
+    await choosePreset(page, /^M4A1 SOPMOD II/);
 
-    const rows = await slotRows(page);
-    const top = rows.filter(([parent]) => parent === "").map(([, label]) => label);
-    expect(top).toEqual([
-      "Pistol Grip",
-      "Magazine",
-      "Receiver",
-      "Stock",
-      "Ch. Handle",
-      "Ch. Handle (B.A.D.)",
-    ]);
-
+    const cards = await page.locator("[data-card-path]").evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        path: node.getAttribute("data-card-path") ?? "",
+        // "Rail section 2: CASV 6, …" or "Add rail section 2, …": what the slot is called.
+        slot: (node.querySelector("button")?.getAttribute("aria-label") ?? "")
+          .replace(/^Add /, "")
+          .split(/[:,]/)[0]!
+          .toLowerCase(),
+      })),
+    );
     const byParent = new Map<string, string[]>();
-    for (const [parent, label] of rows)
-      byParent.set(parent, [...(byParent.get(parent) ?? []), label]);
+    for (const { path, slot } of cards) {
+      const parent = path.split("/").slice(0, -1).join("/");
+      byParent.set(parent, [...(byParent.get(parent) ?? []), slot]);
+    }
+    expect(byParent.get("")).toHaveLength(6);
     expect(byParent.size).toBeGreaterThan(1);
-    for (const [parent, labels] of byParent) {
-      expect(new Set(labels).size, `labels under "${parent}": ${labels.join(", ")}`).toBe(
-        labels.length,
+    for (const [parent, slots] of byParent) {
+      expect(new Set(slots).size, `slots under "${parent}": ${slots.join(", ")}`).toBe(
+        slots.length,
       );
     }
   });

@@ -1,12 +1,12 @@
-import type { Page } from "@playwright/test";
 import { test, expect } from "./upstream.js";
 import { fixturePresetPartCount } from "./upstream-fixtures.js";
 import {
+  cardButton,
   choosePreset,
+  expectFitted,
   expectPreset,
   pickWeapon,
   presetSelect,
-  slotRow,
 } from "./builder-helpers.js";
 
 /**
@@ -26,31 +26,30 @@ test.beforeAll(async () => {
   SOPMOD_PARTS = await fixturePresetPartCount(M4A1, SOPMOD);
 });
 
-function attached(page: Page, count: number) {
-  return page.getByText(`${count} attached`, { exact: true });
-}
-
 test.describe("Builder presets", () => {
   test("selecting a weapon starts from its default preset", async ({ page }) => {
     await page.goto("/builder", { waitUntil: "networkidle" });
     await pickWeapon(page);
 
-    await expect(attached(page, CARBINE_PARTS)).toBeVisible({ timeout: 15_000 });
+    await expectFitted(page, CARBINE_PARTS);
     await expectPreset(page, /^M4A1 Carbine/);
-    await expect(slotRow(page, "mod_reciever/mod_barrel")).toContainText("14.5 inch barrel");
+    await expect(cardButton(page, "mod_reciever/mod_barrel")).toHaveAttribute(
+      "title",
+      /14\.5 inch barrel/,
+    );
   });
 
   test("Empty clears the weapon, and a preset applies in one click", async ({ page }) => {
     await page.goto("/builder", { waitUntil: "networkidle" });
     await pickWeapon(page);
-    await expect(attached(page, CARBINE_PARTS)).toBeVisible({ timeout: 15_000 });
+    await expectFitted(page, CARBINE_PARTS);
 
     await choosePreset(page, /^Empty/);
-    await expect(attached(page, 0)).toBeVisible();
+    await expectFitted(page, 0);
     await expectPreset(page, /^Empty/);
 
     await choosePreset(page, /^M4A1 SOPMOD II/);
-    await expect(attached(page, SOPMOD_PARTS)).toBeVisible();
+    await expectFitted(page, SOPMOD_PARTS);
     await expectPreset(page, /^M4A1 SOPMOD II/);
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
@@ -76,7 +75,7 @@ test.describe("Builder presets", () => {
 
     // Wait for the presets, so a seeding regression has had its chance to run.
     await expect(presetSelect(page)).toBeVisible({ timeout: 15_000 });
-    await expect(attached(page, 2)).toBeVisible();
+    await expectFitted(page, 2);
     // It matches no preset, so no preset is current: the dropdown reads "Custom parts".
     await expectPreset(page, /^Custom parts$/);
   });
@@ -87,7 +86,9 @@ test.describe("Builder presets", () => {
     await expect(left.locator(`option[value="${M4A1}"]`)).toHaveCount(1, { timeout: 15_000 });
     await left.selectOption(M4A1);
 
-    await expect(attached(page, CARBINE_PARTS)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(`${CARBINE_PARTS} attached`, { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
     await expect(presetSelect(page)).toHaveCount(0);
   });
 });

@@ -15475,6 +15475,2960 @@
               "currencyItem": "5449016a4bdc2d6f028b456f"
             }
           ]
+        },
+        "59db3a1d86f77429e05b4e92": {
+          "id": "59db3a1d86f77429e05b4e92",
+          "name": "59db3a1d86f77429e05b4e92 Name",
+          "shortName": "59db3a1d86f77429e05b4e92 ShortName",
+          "normalizedName": "ar-15-naroh-arms-gral-s-pistol-grip",
+          "description": "59db3a1d86f77429e05b4e92 Description",
+          "updated": "2026-12-31T04:38:09.000Z",
+          "width": 1,
+          "height": 1,
+          "weight": 0.092,
+          "lastOfferCount": 2,
+          "types": ["mods", "pistolGrip"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/AR-15_Naroh_Arms_GRAL-S_pistol_grip",
+          "link": "https://tarkov.dev/item/ar-15-naroh-arms-gral-s-pistol-grip",
+          "iconLink": "https://assets.tarkov.dev/59db3a1d86f77429e05b4e92-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/59db3a1d86f77429e05b4e92-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/59db3a1d86f77429e05b4e92-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/59db3a1d86f77429e05b4e92-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/59db3a1d86f77429e05b4e92-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/59db3a1d86f77429e05b4e92-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 13012,
+          "categories": [
+            "55818a684bdc2ddd698b456d",
+            "55802f4a4bdc2ddb688b4569",
+            "5448fe124bdc2da5018b4567",
+            "566162e44bdc2d3f298b4573",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": [
+            "5b5f761f86f774094242f1a1",
+            "5b5f75b986f77447ec5d7710",
+            "5b5f71a686f77447ed5636ab"
+          ],
+          "lastScan": "2026-12-31T02:28:05.000Z",
+          "lastLowPrice": 40000,
+          "avg24hPrice": 35273,
+          "high24hPrice": 50000,
+          "changeLast48h": -13245,
+          "changeLast48hPercent": -27.3,
+          "low24hPrice": 27900,
+          "properties": {
+            "propertiesType": "ItemPropertiesWeaponMod",
+            "ergonomics": 5,
+            "recoilModifier": -0.015,
+            "accuracyModifier": 0,
+            "slots": [],
+            "increaseSizeForced": false,
+            "increaseSize": {
+              "down": 1
+            }
+          },
+          "minLevelForFlea": 0,
+          "accuracyModifier": 0,
+          "recoilModifier": -1.5,
+          "ergonomicsModifier": 5,
+          "stackMaxSize": 1,
+          "velocity": 0,
+          "loudness": 0,
+          "hasGrid": false,
+          "backgroundColor": "blue",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [
+            {
+              "trader": "58330581ace78e27b8b10cee",
+              "price": 152,
+              "priceRUB": 27117,
+              "currency": "USD",
+              "currencyItem": "5696686a4bdc2da3298b456a",
+              "minTraderLevel": 3,
+              "taskUnlock": null,
+              "restockAmount": 595000,
+              "buyLimit": 3
+            }
+          ],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 5334,
+              "priceRUB": 5334,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 3253,
+              "priceRUB": 3253,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 42,
+              "priceRUB": 5334,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 5725,
+              "priceRUB": 5725,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 5204,
+              "priceRUB": 5204,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "59c1383d86f774290a37e0ca": {
+          "id": "59c1383d86f774290a37e0ca",
+          "name": "59c1383d86f774290a37e0ca Name",
+          "shortName": "59c1383d86f774290a37e0ca ShortName",
+          "normalizedName": "ar-15-556x45-magpul-pmag-d-60-stanag-60-round-magazine",
+          "description": "59c1383d86f774290a37e0ca Description",
+          "updated": "2026-12-31T04:08:09.000Z",
+          "width": 1,
+          "height": 2,
+          "weight": 0.58,
+          "lastOfferCount": 3,
+          "types": ["mods", "noFlea"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/AR-15_5.56x45_Magpul_PMAG_D-60_STANAG_60-round_magazine",
+          "link": "https://tarkov.dev/item/ar-15-556x45-magpul-pmag-d-60-stanag-60-round-magazine",
+          "iconLink": "https://assets.tarkov.dev/59c1383d86f774290a37e0ca-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/59c1383d86f774290a37e0ca-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/59c1383d86f774290a37e0ca-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/59c1383d86f774290a37e0ca-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/59c1383d86f774290a37e0ca-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/59c1383d86f774290a37e0ca-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 15413,
+          "categories": [
+            "5448bc234bdc2d3c308b4569",
+            "55802f3e4bdc2de7118b4584",
+            "5448fe124bdc2da5018b4567",
+            "566162e44bdc2d3f298b4573",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": [
+            "5b5f754a86f774094242f19b",
+            "5b5f750686f774093e6cb503",
+            "5b5f71a686f77447ed5636ab"
+          ],
+          "lastScan": "2025-11-14T09:28:11.000Z",
+          "lastLowPrice": null,
+          "avg24hPrice": null,
+          "high24hPrice": null,
+          "changeLast48h": null,
+          "changeLast48hPercent": null,
+          "properties": {
+            "propertiesType": "ItemPropertiesMagazine",
+            "ergonomics": -7,
+            "recoilModifier": 0,
+            "accuracyModifier": 0,
+            "slots": [],
+            "capacity": 60,
+            "loadModifier": 0.08,
+            "ammoCheckModifier": 0.13,
+            "malfunctionChance": 0.3,
+            "allowedAmmo": [
+              "59e6920f86f77411d82aa167",
+              "59e6927d86f77411da468256",
+              "54527a984bdc2d4e668b4567",
+              "54527ac44bdc2d36668b4567",
+              "59e68f6f86f7746c9f75e846",
+              "59e6906286f7746c9f75e847",
+              "59e690b686f7746c9f75e848",
+              "59e6918f86f7746c9f75e849",
+              "60194943740c5d77f6705eea",
+              "601949593ae8f707c4608daa",
+              "5c0d5ae286f7741e46554302",
+              "5fbe3ffdf8b6a877a729ea82",
+              "5fd20ff893a8961fc660a954",
+              "619636be6db0f2477964e710",
+              "6196364158ef8c428c287d9f",
+              "6196365d58ef8c428c287da1",
+              "64b8725c4b75259c590fa899"
+            ],
+            "increaseSizeForced": false,
+            "increaseSize": {
+              "down": 1
+            }
+          },
+          "minLevelForFlea": 25,
+          "accuracyModifier": 0,
+          "recoilModifier": 0,
+          "ergonomicsModifier": -7,
+          "stackMaxSize": 1,
+          "velocity": 0,
+          "loudness": 0,
+          "hasGrid": false,
+          "backgroundColor": "yellow",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 6319,
+              "priceRUB": 6319,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 3853,
+              "priceRUB": 3853,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 50,
+              "priceRUB": 6319,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 6781,
+              "priceRUB": 6781,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 6165,
+              "priceRUB": 6165,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "59bfe68886f7746004266202": {
+          "id": "59bfe68886f7746004266202",
+          "name": "59bfe68886f7746004266202 Name",
+          "shortName": "59bfe68886f7746004266202 ShortName",
+          "normalizedName": "ar-15-vltor-mur-1s-556x45-upper-receiver",
+          "description": "59bfe68886f7746004266202 Description",
+          "updated": "2026-12-31T04:48:08.000Z",
+          "width": 2,
+          "height": 1,
+          "weight": 0.246,
+          "lastOfferCount": 6,
+          "types": ["mods"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/AR-15_Vltor_MUR-1S_5.56x45_upper_receiver",
+          "link": "https://tarkov.dev/item/ar-15-vltor-mur-1s-556x45-upper-receiver",
+          "iconLink": "https://assets.tarkov.dev/59bfe68886f7746004266202-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/59bfe68886f7746004266202-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/59bfe68886f7746004266202-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/59bfe68886f7746004266202-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/59bfe68886f7746004266202-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/59bfe68886f7746004266202-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 32679,
+          "categories": [
+            "55818a304bdc2db5418b457d",
+            "55802f4a4bdc2ddb688b4569",
+            "5448fe124bdc2da5018b4567",
+            "566162e44bdc2d3f298b4573",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": [
+            "5b5f764186f77447ec5d7714",
+            "5b5f75b986f77447ec5d7710",
+            "5b5f71a686f77447ed5636ab"
+          ],
+          "lastScan": "2026-12-31T04:38:03.000Z",
+          "lastLowPrice": 79999,
+          "avg24hPrice": 87455,
+          "high24hPrice": 99999,
+          "changeLast48h": -3498,
+          "changeLast48hPercent": -3.85,
+          "low24hPrice": 55555,
+          "properties": {
+            "propertiesType": "ItemPropertiesWeaponMod",
+            "ergonomics": 7,
+            "recoilModifier": -0.04,
+            "accuracyModifier": 0,
+            "slots": [
+              {
+                "id": "59bfe68886f7746004266203",
+                "nameId": "mod_scope",
+                "required": false,
+                "filters": {
+                  "allowedCategories": [],
+                  "allowedItems": [
+                    "57ac965c24597706be5f975c",
+                    "57aca93d2459771f2c7e26db",
+                    "544a3a774bdc2d3a388b4567",
+                    "5d2dc3e548f035404a1a4798",
+                    "57adff4f24597737f373b6e6",
+                    "5c0517910db83400232ffee5",
+                    "591c4efa86f7741030027726",
+                    "570fd79bd2720bc7458b4583",
+                    "570fd6c2d2720bc6458b457f",
+                    "558022b54bdc2dac148b458d",
+                    "5c07dd120db834001c39092d",
+                    "5c0a2cec0db834001b7ce47d",
+                    "58491f3324597764bc48fa02",
+                    "584924ec24597768f12ae244",
+                    "5b30b0dc5acfc400153b7124",
+                    "6165ac8c290d254f5e6b2f6c",
+                    "60a23797a37c940de7062d02",
+                    "5d2da1e948f035477b1ce2ba",
+                    "5c0505e00db834001b735073",
+                    "609a63b6e2ff132951242d09",
+                    "584984812459776a704a82a6",
+                    "59f9d81586f7744c7506ee62",
+                    "570fd721d2720bc5458b4596",
+                    "57ae0171245977343c27bfcf",
+                    "5dfe6104585a0c3e995c7b82",
+                    "5d1b5e94d7ad1a2b865a96b0",
+                    "609bab8b455afd752b2e6138",
+                    "58d39d3d86f77445bb794ae7",
+                    "616554fe50224f204c1da2aa",
+                    "5c7d55f52e221644f31bff6a",
+                    "616584766ef05c2ce828ef57",
+                    "5b3b6dc75acfc47a8773fb1e",
+                    "615d8d878004cc50514c3233",
+                    "5b2389515acfc4771e1be0c0",
+                    "577d128124597739d65d0e56",
+                    "618b9643526131765025ab35",
+                    "618bab21526131765025ab3f",
+                    "5c86592b2e2216000e69e77c",
+                    "5a37ca54c4a282000d72296a",
+                    "5d0a29fed7ad1a002769ad08",
+                    "5c064c400db834001d23f468",
+                    "58d2664f86f7747fec5834f6",
+                    "57c69dd424597774c03b7bbc",
+                    "5b3b99265acfc4704b4a1afb",
+                    "5aa66a9be5b5b0214e506e89",
+                    "5aa66c72e5b5b00016327c93",
+                    "5c1cdd302e221602b3137250",
+                    "61714b2467085e45ef140b2c",
+                    "6171407e50224f204c1da3c5",
+                    "61713cc4d8e3106d9806c109",
+                    "5b31163c5acfc400153b71cb",
+                    "5a33b652c4a28232996e407c",
+                    "5a33b2c9c4a282000c5a9511",
+                    "59db7eed86f77461f8380365",
+                    "5a1ead28fcdbcb001912fa9f",
+                    "5dff77c759400025ea5150cf",
+                    "626bb8532c923541184624b4",
+                    "62811f461d5df4475f46a332",
+                    "63fc449f5bd61c6cf3784a88",
+                    "6477772ea8a38bb2050ed4db",
+                    "6478641c19d732620e045e17",
+                    "64785e7c19d732620e045e15",
+                    "65392f611406374f82152ba5",
+                    "653931da5db71d30ab1d6296",
+                    "655f13e0a246670fb0373245",
+                    "6567e751a715f85433025998",
+                    "6761759e7ee06333f108bf86",
+                    "67641a851b2899700609901a",
+                    "68a5ab09c44fa287ba0a97b5",
+                    "688a0bf28cdd409ce60911ce",
+                    "68caacc7933990601c07f479",
+                    "68caacb4c8ac87b10507c5a6",
+                    "6985beb1812f88c79b0eed39",
+                    "6985bed26be2752c150e6898",
+                    "6a16dc17b7b9778bee072c65",
+                    "6a16dc0b82cfbdc3ab09f58a",
+                    "6a18508bae175e037a0be420",
+                    "69f9ec80aae020b0db02f670",
+                    "6a3ceaf01ac10a22850e295a",
+                    "6b168e0a5358b04f6e0bd0f9",
+                    "6b168df8b43390c36b0b18ce",
+                    "6b168e58450fe2a5f4060098",
+                    "6b1ac4263e0503a78c0a54e0"
+                  ],
+                  "excludedCategories": [],
+                  "excludedItems": []
+                },
+                "name": "MOD_SCOPE"
+              },
+              {
+                "id": "59bfe68886f7746004266204",
+                "nameId": "mod_barrel",
+                "required": true,
+                "filters": {
+                  "allowedCategories": [],
+                  "allowedItems": [
+                    "55d35ee94bdc2d61338b4568",
+                    "55d3632e4bdc2d972f8b4569",
+                    "5d440b93a4b9364276578d4b",
+                    "5d440b9fa4b93601354d480c",
+                    "5c0e2f94d174af029f650d56",
+                    "63d3ce0446bd475bcb50f55f",
+                    "63d3d44a2a49307baf09386d",
+                    "68a86bd51d1284a8e20e39d5",
+                    "68a63ac58e1fe612970728f2",
+                    "68caabc3f42a4476cf0be2a6",
+                    "68caaa93269e10396503acf6"
+                  ],
+                  "excludedCategories": [],
+                  "excludedItems": []
+                },
+                "name": "MOD_BARREL"
+              },
+              {
+                "id": "59bfe68886f7746004266205",
+                "nameId": "mod_handguard",
+                "required": true,
+                "filters": {
+                  "allowedCategories": [],
+                  "allowedItems": [
+                    "5c0e2f5cd174af02a012cfc9",
+                    "619b5db699fb192e7430664f",
+                    "5b2cfa535acfc432ff4db7a0",
+                    "5ae30db85acfc408fb139a05",
+                    "5c9a25172e2216000f20314e",
+                    "55f84c3c4bdc2d5f408b4576",
+                    "588b56d02459771481110ae2",
+                    "5c9a26332e2216001219ea70",
+                    "5ea16ada09aa976f2e7a51be",
+                    "5ea16acdfadf1d18c87b0784",
+                    "55d459824bdc2d892f8b4573",
+                    "5d122e7bd7ad1a07102d6d7f",
+                    "5d123102d7ad1a004e475fe5",
+                    "5d4405f0a4b9361e6a4e6bd9",
+                    "5c78f2792e221600106f4683",
+                    "5c78f26f2e221601da3581d1",
+                    "5c78f2492e221600114c9f04",
+                    "5c78f2612e221600114c9f0d",
+                    "6034e3e20ddce744014cb878",
+                    "6034e3d953a60014f970617b",
+                    "6034e3cb0ddce744014cb870",
+                    "5c6d5d8b2e221644fc630b39",
+                    "5d00e0cbd7ad1a6c6566a42d",
+                    "5d00f63bd7ad1a59283b1c1e",
+                    "6087e0336d0bd7580617bb7a",
+                    "595cfa8b86f77427437e845b",
+                    "595cf16b86f77427440c32e2",
+                    "63888bbd28e5cc32cc09d2b6",
+                    "63f4ba71f31d4a33b87bd046",
+                    "640b20359ab20e15ee445fa9",
+                    "647de824196bf69818044c93",
+                    "6895bd19d55f0ebf6a0c0306",
+                    "68c1707983e2d814b0093f7e",
+                    "68c170e383e2d814b0093f87",
+                    "68caac28f42a4476cf0be2ac",
+                    "68cc2ae66e59cb54f4054f47",
+                    "68caac360bfe742288085e16",
+                    "6a1567ce0cce01965f0bee01",
+                    "6a147ad5eff5b3bf690c2c0d",
+                    "6a156a9407619a15b1023be7",
+                    "6a156a75cbb8d0c82606c525",
+                    "6a6759a5ca1e7d40a007a56f",
+                    "6b168a912bffe1c4f90ed58c",
+                    "6b180a2a9c83d303e40789ce",
+                    "6b180a7118ee0bbfb80de505"
+                  ],
+                  "excludedCategories": [],
+                  "excludedItems": []
+                },
+                "name": "MOD_HANDGUARD"
+              },
+              {
+                "id": "59bfe68886f7746004266206",
+                "nameId": "mod_sight_rear",
+                "required": false,
+                "filters": {
+                  "allowedCategories": [],
+                  "allowedItems": [
+                    "5bb20e49d4351e3bac1212de",
+                    "5ba26b17d4351e00367f9bdd",
+                    "5dfa3d7ac41b2312ea33362a",
+                    "5c1780312e221602b66cc189",
+                    "5fb6564947ce63734e3fa1da",
+                    "5bc09a18d4351e003562b68e",
+                    "5c18b9192e2216398b5a8104",
+                    "5fc0fa957283c4046c58147e",
+                    "5894a81786f77427140b8347",
+                    "55d5f46a4bdc2d1b198b4567",
+                    "5ae30bad5acfc400185c2dc4",
+                    "68a63d3c8e977b40b2032286",
+                    "6a1578658d059ca69c0a7853",
+                    "61817865d3a39d50044c13a4",
+                    "68caad70269e10396503ad00",
+                    "6a3ceacd8ce058e3a2059b28",
+                    "6b168f2a261207f73205a689"
+                  ],
+                  "excludedCategories": [],
+                  "excludedItems": []
+                },
+                "name": "MOD_SIGHT_REAR"
+              }
+            ],
+            "durabilityBurnFactor": 0.96,
+            "heatFactor": 0.975,
+            "coolingFactor": 1.02
+          },
+          "minLevelForFlea": 0,
+          "accuracyModifier": 0,
+          "recoilModifier": -4,
+          "ergonomicsModifier": 7,
+          "stackMaxSize": 1,
+          "velocity": 0,
+          "loudness": 0,
+          "hasGrid": false,
+          "backgroundColor": "blue",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 348,
+              "priceRUB": 64804,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568",
+              "minTraderLevel": 4,
+              "taskUnlock": "5c0d4e61d09282029f53920e",
+              "restockAmount": 350000,
+              "buyLimit": 5
+            }
+          ],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 13398,
+              "priceRUB": 13398,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 8169,
+              "priceRUB": 8169,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 105,
+              "priceRUB": 13398,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 14378,
+              "priceRUB": 14378,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 13071,
+              "priceRUB": 13071,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "57adff4f24597737f373b6e6": {
+          "id": "57adff4f24597737f373b6e6",
+          "name": "57adff4f24597737f373b6e6 Name",
+          "shortName": "57adff4f24597737f373b6e6 ShortName",
+          "normalizedName": "sig-sauer-bravo4-4x30-scope",
+          "description": "57adff4f24597737f373b6e6 Description",
+          "updated": "2026-12-31T03:58:08.000Z",
+          "width": 2,
+          "height": 1,
+          "weight": 0.419,
+          "lastOfferCount": 17,
+          "types": ["mods"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/SIG_Sauer_BRAVO4_4x30_scope",
+          "link": "https://tarkov.dev/item/sig-sauer-bravo4-4x30-scope",
+          "iconLink": "https://assets.tarkov.dev/57adff4f24597737f373b6e6-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/57adff4f24597737f373b6e6-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/57adff4f24597737f373b6e6-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/57adff4f24597737f373b6e6-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/57adff4f24597737f373b6e6-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/57adff4f24597737f373b6e6-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 45260,
+          "categories": [
+            "55818add4bdc2d5b648b456f",
+            "5448fe7a4bdc2d6f028b456b",
+            "550aa4154bdc2dd8348b456b",
+            "5448fe124bdc2da5018b4567",
+            "566162e44bdc2d3f298b4573",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": [
+            "5b5f740a86f77447ec5d7706",
+            "5b5f73ec86f774093e6cb4fd",
+            "5b5f71b386f774093f2ecf11",
+            "5b5f71a686f77447ed5636ab"
+          ],
+          "lastScan": "2026-12-31T03:38:03.000Z",
+          "lastLowPrice": 36666,
+          "avg24hPrice": 34744,
+          "high24hPrice": 75000,
+          "changeLast48h": -480,
+          "changeLast48hPercent": -1.36,
+          "low24hPrice": 24000,
+          "properties": {
+            "propertiesType": "ItemPropertiesScope",
+            "ergonomics": -2,
+            "recoilModifier": 0,
+            "accuracyModifier": 0,
+            "slots": [
+              {
+                "id": "57ae043a24597737b022f573",
+                "nameId": "mod_scope",
+                "required": false,
+                "filters": {
+                  "allowedCategories": [],
+                  "allowedItems": [
+                    "57ae0171245977343c27bfcf",
+                    "58d39d3d86f77445bb794ae7",
+                    "577d128124597739d65d0e56",
+                    "58d2664f86f7747fec5834f6",
+                    "5a33b2c9c4a282000c5a9511",
+                    "6b168e0a5358b04f6e0bd0f9"
+                  ],
+                  "excludedCategories": [],
+                  "excludedItems": []
+                },
+                "name": "MOD_SCOPE"
+              }
+            ],
+            "zoomLevels": [[4]],
+            "sightingRange": 800,
+            "sightModes": [1],
+            "zeroingDistances": [[50, 100, 150, 200]]
+          },
+          "minLevelForFlea": 25,
+          "accuracyModifier": 0,
+          "recoilModifier": 0,
+          "ergonomicsModifier": -2,
+          "stackMaxSize": 1,
+          "velocity": 0,
+          "loudness": 0,
+          "hasGrid": false,
+          "backgroundColor": "blue",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 483,
+              "priceRUB": 89752,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568",
+              "minTraderLevel": 4,
+              "taskUnlock": null,
+              "restockAmount": 350000,
+              "buyLimit": 4
+            }
+          ],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 18556,
+              "priceRUB": 18556,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 11315,
+              "priceRUB": 11315,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 146,
+              "priceRUB": 18556,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 19914,
+              "priceRUB": 19914,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 18104,
+              "priceRUB": 18104,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "59bffc1f86f77435b128b872": {
+          "id": "59bffc1f86f77435b128b872",
+          "name": "59bffc1f86f77435b128b872 Name",
+          "shortName": "59bffc1f86f77435b128b872 ShortName",
+          "normalizedName": "silencerco-hybrid-46-direct-thread-mount-adapter",
+          "description": "59bffc1f86f77435b128b872 Description",
+          "updated": "2026-12-31T03:48:08.000Z",
+          "width": 1,
+          "height": 1,
+          "weight": 0.14,
+          "lastOfferCount": 6,
+          "types": ["mods"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/SilencerCo_Hybrid_46_Direct_Thread_Mount_adapter",
+          "link": "https://tarkov.dev/item/silencerco-hybrid-46-direct-thread-mount-adapter",
+          "iconLink": "https://assets.tarkov.dev/59bffc1f86f77435b128b872-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/59bffc1f86f77435b128b872-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/59bffc1f86f77435b128b872-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/59bffc1f86f77435b128b872-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/59bffc1f86f77435b128b872-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/59bffc1f86f77435b128b872-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 4120,
+          "categories": [
+            "550aa4dd4bdc2dc9348b4569",
+            "5448fe394bdc2d0d028b456c",
+            "550aa4154bdc2dd8348b456b",
+            "5448fe124bdc2da5018b4567",
+            "566162e44bdc2d3f298b4573",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": [
+            "5b5f72f786f77447ec5d7702",
+            "5b5f724186f77447ed5636ad",
+            "5b5f71b386f774093f2ecf11",
+            "5b5f71a686f77447ed5636ab"
+          ],
+          "lastScan": "2026-12-31T03:28:03.000Z",
+          "lastLowPrice": 33333,
+          "avg24hPrice": 35506,
+          "high24hPrice": 77777,
+          "changeLast48h": 8098,
+          "changeLast48hPercent": 29.54,
+          "low24hPrice": 10000,
+          "properties": {
+            "propertiesType": "ItemPropertiesWeaponMod",
+            "ergonomics": 0,
+            "recoilModifier": 0,
+            "accuracyModifier": 0,
+            "slots": [
+              {
+                "id": "59bffc9f86f77435b263bfa2",
+                "nameId": "mod_muzzle",
+                "required": false,
+                "filters": {
+                  "allowedCategories": [],
+                  "allowedItems": ["59bffbb386f77435b379b9c2"],
+                  "excludedCategories": [],
+                  "excludedItems": []
+                },
+                "name": "MOD_MUZZLE"
+              }
+            ]
+          },
+          "minLevelForFlea": 20,
+          "accuracyModifier": 0,
+          "recoilModifier": 0,
+          "ergonomicsModifier": 0,
+          "stackMaxSize": 1,
+          "velocity": 0,
+          "loudness": 0,
+          "hasGrid": false,
+          "backgroundColor": "blue",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 48,
+              "priceRUB": 8571,
+              "currency": "USD",
+              "currencyItem": "5696686a4bdc2da3298b456a",
+              "minTraderLevel": 2,
+              "taskUnlock": null,
+              "restockAmount": 395000,
+              "buyLimit": 5
+            }
+          ],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 1689,
+              "priceRUB": 1689,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 1030,
+              "priceRUB": 1030,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 13,
+              "priceRUB": 1689,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 1812,
+              "priceRUB": 1812,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 1648,
+              "priceRUB": 1648,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "59bffbb386f77435b379b9c2": {
+          "id": "59bffbb386f77435b379b9c2",
+          "name": "59bffbb386f77435b379b9c2 Name",
+          "shortName": "59bffbb386f77435b379b9c2 ShortName",
+          "normalizedName": "silencerco-hybrid-46-multi-caliber-sound-suppressor",
+          "description": "59bffbb386f77435b379b9c2 Description",
+          "updated": "2026-12-31T03:48:08.000Z",
+          "width": 2,
+          "height": 1,
+          "weight": 0.49,
+          "lastOfferCount": 25,
+          "types": ["mods", "suppressor"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/SilencerCo_Hybrid_46_multi-caliber_sound_suppressor",
+          "link": "https://tarkov.dev/item/silencerco-hybrid-46-multi-caliber-sound-suppressor",
+          "iconLink": "https://assets.tarkov.dev/59bffbb386f77435b379b9c2-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/59bffbb386f77435b379b9c2-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/59bffbb386f77435b379b9c2-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/59bffbb386f77435b379b9c2-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/59bffbb386f77435b379b9c2-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/59bffbb386f77435b379b9c2-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 69600,
+          "categories": [
+            "550aa4cd4bdc2dd8348b456c",
+            "5448fe394bdc2d0d028b456c",
+            "550aa4154bdc2dd8348b456b",
+            "5448fe124bdc2da5018b4567",
+            "566162e44bdc2d3f298b4573",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": [
+            "5b5f731a86f774093e6cb4f9",
+            "5b5f724186f77447ed5636ad",
+            "5b5f71b386f774093f2ecf11",
+            "5b5f71a686f77447ed5636ab"
+          ],
+          "lastScan": "2026-12-31T03:38:03.000Z",
+          "lastLowPrice": 79999,
+          "avg24hPrice": 73818,
+          "high24hPrice": 146000,
+          "changeLast48h": -5958,
+          "changeLast48hPercent": -7.47,
+          "low24hPrice": 34000,
+          "properties": {
+            "propertiesType": "ItemPropertiesWeaponMod",
+            "ergonomics": -17,
+            "recoilModifier": -0.07,
+            "accuracyModifier": 0,
+            "slots": [],
+            "durabilityBurnFactor": 1.72,
+            "heatFactor": 1.15,
+            "coolingFactor": 1.04,
+            "increaseSizeForced": true,
+            "increaseSize": {
+              "left": 1
+            }
+          },
+          "minLevelForFlea": 25,
+          "accuracyModifier": 0,
+          "recoilModifier": -7,
+          "ergonomicsModifier": -17,
+          "stackMaxSize": 1,
+          "velocity": 0.8,
+          "loudness": -22,
+          "hasGrid": false,
+          "backgroundColor": "blue",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 1061,
+              "priceRUB": 188854,
+              "currency": "USD",
+              "currencyItem": "5696686a4bdc2da3298b456a",
+              "minTraderLevel": 2,
+              "taskUnlock": null,
+              "restockAmount": 390000,
+              "buyLimit": 2
+            }
+          ],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 28536,
+              "priceRUB": 28536,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 17400,
+              "priceRUB": 17400,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 225,
+              "priceRUB": 28536,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 30624,
+              "priceRUB": 30624,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 27840,
+              "priceRUB": 27840,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "595cf16b86f77427440c32e2": {
+          "id": "595cf16b86f77427440c32e2",
+          "name": "595cf16b86f77427440c32e2 Name",
+          "shortName": "595cf16b86f77427440c32e2 ShortName",
+          "normalizedName": "ar-15-war-sport-lvoa-s-handguard-black",
+          "description": "595cf16b86f77427440c32e2 Description",
+          "updated": "2026-12-31T04:28:16.000Z",
+          "width": 2,
+          "height": 1,
+          "weight": 0.5,
+          "lastOfferCount": 6,
+          "types": ["mods"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/AR-15_War_Sport_LVOA-S_handguard_(Black)",
+          "link": "https://tarkov.dev/item/ar-15-war-sport-lvoa-s-handguard-black",
+          "iconLink": "https://assets.tarkov.dev/595cf16b86f77427440c32e2-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/595cf16b86f77427440c32e2-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/595cf16b86f77427440c32e2-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/595cf16b86f77427440c32e2-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/595cf16b86f77427440c32e2-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/595cf16b86f77427440c32e2-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 16845,
+          "categories": [
+            "55818a104bdc2db9688b4569",
+            "55802f4a4bdc2ddb688b4569",
+            "5448fe124bdc2da5018b4567",
+            "566162e44bdc2d3f298b4573",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": [
+            "5b5f75e486f77447ec5d7712",
+            "5b5f75b986f77447ec5d7710",
+            "5b5f71a686f77447ed5636ab"
+          ],
+          "lastScan": "2026-12-31T04:18:03.000Z",
+          "lastLowPrice": 32221,
+          "avg24hPrice": 33821,
+          "high24hPrice": 35555,
+          "changeLast48h": -2236,
+          "changeLast48hPercent": -6.2,
+          "low24hPrice": 15000,
+          "properties": {
+            "propertiesType": "ItemPropertiesWeaponMod",
+            "ergonomics": 18,
+            "recoilModifier": 0,
+            "accuracyModifier": 0,
+            "slots": [
+              {
+                "id": "595cf16b86f77427440c32e4",
+                "nameId": "mod_scope",
+                "required": false,
+                "filters": {
+                  "allowedCategories": [],
+                  "allowedItems": ["5649a2464bdc2d91118b45a8"],
+                  "excludedCategories": [],
+                  "excludedItems": []
+                },
+                "name": "MOD_SCOPE"
+              },
+              {
+                "id": "595cf16b86f77427440c32e8",
+                "nameId": "mod_tactical",
+                "required": false,
+                "filters": {
+                  "allowedCategories": [],
+                  "allowedItems": [
+                    "57fd23e32459772d0805bcf1",
+                    "544909bb4bdc2d6f028b4577",
+                    "5d10b49bd7ad1a1a560708b0",
+                    "5c06595c0db834001a66af6c",
+                    "5a7b483fe899ef0016170d15",
+                    "61605d88ffa6e502ac5e7eeb",
+                    "5c5952732e2216398b5abda2",
+                    "644a3df63b0b6f03e101e065",
+                    "68bedc0365e7dcf94f0cb0fc",
+                    "6a186ccfbe0d66d438005e4e"
+                  ],
+                  "excludedCategories": [],
+                  "excludedItems": []
+                },
+                "name": "MOD_TACTICAL"
+              },
+              {
+                "id": "59e0bf6986f774156f04ce86",
+                "nameId": "mod_mount_000",
+                "required": false,
+                "filters": {
+                  "allowedCategories": [],
+                  "allowedItems": ["59e0bed186f774156f04ce84"],
+                  "excludedCategories": [],
+                  "excludedItems": []
+                },
+                "name": "MOD_MOUNT"
+              },
+              {
+                "id": "59e0bfb886f7742d48765bd4",
+                "nameId": "mod_mount_002",
+                "required": false,
+                "filters": {
+                  "allowedCategories": [],
+                  "allowedItems": [
+                    "59e0bdb186f774156f04ce82",
+                    "59e0be5d86f7742d48765bd2",
+                    "623c2f652febb22c2777d8d7",
+                    "67112695fe5c8bf33f02476d"
+                  ],
+                  "excludedCategories": [],
+                  "excludedItems": []
+                },
+                "name": "MOD_MOUNT"
+              },
+              {
+                "id": "59e0bfbf86f774157255cc32",
+                "nameId": "mod_mount_003",
+                "required": false,
+                "filters": {
+                  "allowedCategories": [],
+                  "allowedItems": [
+                    "59e0bdb186f774156f04ce82",
+                    "59e0be5d86f7742d48765bd2",
+                    "623c2f652febb22c2777d8d7"
+                  ],
+                  "excludedCategories": [],
+                  "excludedItems": []
+                },
+                "name": "MOD_MOUNT"
+              },
+              {
+                "id": "59e0bfc686f77415701de392",
+                "nameId": "mod_mount_004",
+                "required": false,
+                "filters": {
+                  "allowedCategories": [],
+                  "allowedItems": [
+                    "59e0bdb186f774156f04ce82",
+                    "59e0be5d86f7742d48765bd2",
+                    "623c2f652febb22c2777d8d7"
+                  ],
+                  "excludedCategories": [],
+                  "excludedItems": []
+                },
+                "name": "MOD_MOUNT"
+              },
+              {
+                "id": "5c164e7d2e221602b3136aba",
+                "nameId": "mod_sight_front",
+                "required": false,
+                "filters": {
+                  "allowedCategories": [],
+                  "allowedItems": [
+                    "5ba26b01d4351e0085325a51",
+                    "5dfa3d950dee1b22f862eae0",
+                    "5c17804b2e2216152006c02f",
+                    "5fb6567747ce63734e3fa1dc",
+                    "5bc09a30d4351e00367fb7c8",
+                    "5c18b90d2e2216152142466b",
+                    "5fc0fa362770a0045c59c677",
+                    "5894a73486f77426d259076c",
+                    "55d4af3a4bdc2d972f8b456f",
+                    "6a15785370efdef7be017253",
+                    "6a3ceadb6280cb85bc03f99a",
+                    "6b168f172a49f9541a0ee555"
+                  ],
+                  "excludedCategories": [],
+                  "excludedItems": []
+                },
+                "name": "MOD_SIGHT_FRONT"
+              }
+            ],
+            "heatFactor": 0.95,
+            "coolingFactor": 1.02,
+            "increaseSizeForced": false,
+            "increaseSize": {
+              "left": 2
+            }
+          },
+          "minLevelForFlea": 0,
+          "accuracyModifier": 0,
+          "recoilModifier": 0,
+          "ergonomicsModifier": 18,
+          "stackMaxSize": 1,
+          "velocity": 0,
+          "loudness": 0,
+          "hasGrid": false,
+          "backgroundColor": "blue",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 180,
+              "priceRUB": 33404,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568",
+              "minTraderLevel": 3,
+              "taskUnlock": null,
+              "restockAmount": 350000,
+              "buyLimit": 5
+            }
+          ],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 6906,
+              "priceRUB": 6906,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 4211,
+              "priceRUB": 4211,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 54,
+              "priceRUB": 6906,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 7411,
+              "priceRUB": 7411,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 6738,
+              "priceRUB": 6738,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "59e0bed186f774156f04ce84": {
+          "id": "59e0bed186f774156f04ce84",
+          "name": "59e0bed186f774156f04ce84 Name",
+          "shortName": "59e0bed186f774156f04ce84 ShortName",
+          "normalizedName": "vltor-casv-keymod-6-inch-rail",
+          "description": "59e0bed186f774156f04ce84 Description",
+          "updated": "2026-12-31T04:08:09.000Z",
+          "width": 1,
+          "height": 1,
+          "weight": 0.075,
+          "lastOfferCount": 2,
+          "types": ["mods"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Vltor_CASV_KeyMod_6_inch_rail",
+          "link": "https://tarkov.dev/item/vltor-casv-keymod-6-inch-rail",
+          "iconLink": "https://assets.tarkov.dev/59e0bed186f774156f04ce84-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/59e0bed186f774156f04ce84-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/59e0bed186f774156f04ce84-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/59e0bed186f774156f04ce84-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/59e0bed186f774156f04ce84-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/59e0bed186f774156f04ce84-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 2125,
+          "categories": [
+            "55818b224bdc2dde698b456f",
+            "55802f3e4bdc2de7118b4584",
+            "5448fe124bdc2da5018b4567",
+            "566162e44bdc2d3f298b4573",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": [
+            "5b5f755f86f77447ec5d770e",
+            "5b5f750686f774093e6cb503",
+            "5b5f71a686f77447ed5636ab"
+          ],
+          "lastScan": "2026-12-30T05:38:03.000Z",
+          "lastLowPrice": 15457,
+          "avg24hPrice": 15457,
+          "high24hPrice": 15457,
+          "changeLast48h": 519,
+          "changeLast48hPercent": 3.47,
+          "low24hPrice": 15457,
+          "properties": {
+            "propertiesType": "ItemPropertiesWeaponMod",
+            "ergonomics": -0.25,
+            "recoilModifier": 0,
+            "accuracyModifier": 0,
+            "slots": [
+              {
+                "id": "59e0bed186f774156f04ce85",
+                "nameId": "mod_foregrip",
+                "required": false,
+                "filters": {
+                  "allowedCategories": [],
+                  "allowedItems": [
+                    "5c7fc87d2e221644f31c0298",
+                    "5cda9bcfd7f00c0c0b53e900",
+                    "59f8a37386f7747af3328f06",
+                    "8cafc7768def399063014330",
+                    "5a7dbfc1159bd40016548fde",
+                    "619386379fb0c665d5490dbe",
+                    "5c87ca002e221600114cb150",
+                    "588226d124597767ad33f787",
+                    "588226dd24597767ad33f789",
+                    "588226e62459776e3e094af7",
+                    "588226ef24597767af46e39c",
+                    "59fc48e086f77463b1118392",
+                    "5fce0cf655375d18a253eff0",
+                    "5cf4fb76d7f00c065703d3ac",
+                    "5b057b4f5acfc4771e1bd3e9",
+                    "5c791e872e2216001219c40a",
+                    "558032614bdc2de7118b4585",
+                    "58c157be86f77403c74b2bb6",
+                    "58c157c886f774032749fb06",
+                    "5f6340d3ca442212f4047eb2",
+                    "591af28e86f77414a27a9e1d",
+                    "5c1cd46f2e22164bef5cfedb",
+                    "5c1bc4812e22164bef5cfde7",
+                    "5c1bc5612e221602b5429350",
+                    "5c1bc5af2e221602b412949b",
+                    "5c1bc5fb2e221602b1779b32",
+                    "5c1bc7432e221602b412949d",
+                    "5c1bc7752e221602b1779b34",
+                    "64806bdd26c80811d408d37a",
+                    "64807a29e5ffe165600abc97",
+                    "648067db042be0705c0b3009",
+                    "65169d5b30425317755f8e25",
+                    "655df24fdf80b12750626d0a",
+                    "655dccfdbdcc6b5df71382b6",
+                    "661e52e29c8b4dadef008577",
+                    "661e53149c8b4dadef008579",
+                    "661e52415be02310ed07a07a",
+                    "661e52b5b099f32c28003586",
+                    "6984b690b457c5047e0c01fa",
+                    "6984b74a5aab442620032fe6",
+                    "6a16f3711c209e26040a5410",
+                    "6a16f3811c209e26040a5413",
+                    "6a675e0706a5419b2508f26c",
+                    "6b168db4450fe2a5f4060094",
+                    "6b16b7a897c6caa1fa048774"
+                  ],
+                  "excludedCategories": [],
+                  "excludedItems": []
+                },
+                "name": "MOD_FOREGRIP"
+              }
+            ]
+          },
+          "minLevelForFlea": 0,
+          "accuracyModifier": 0,
+          "recoilModifier": 0,
+          "ergonomicsModifier": -0.25,
+          "stackMaxSize": 1,
+          "velocity": 0,
+          "loudness": 0,
+          "hasGrid": false,
+          "backgroundColor": "blue",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 25,
+              "priceRUB": 4496,
+              "currency": "USD",
+              "currencyItem": "5696686a4bdc2da3298b456a",
+              "minTraderLevel": 2,
+              "taskUnlock": null,
+              "restockAmount": 397500,
+              "buyLimit": 16
+            }
+          ],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 871,
+              "priceRUB": 871,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 531,
+              "priceRUB": 531,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 7,
+              "priceRUB": 871,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 935,
+              "priceRUB": 935,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 850,
+              "priceRUB": 850,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "59f8a37386f7747af3328f06": {
+          "id": "59f8a37386f7747af3328f06",
+          "name": "59f8a37386f7747af3328f06 Name",
+          "shortName": "59f8a37386f7747af3328f06 ShortName",
+          "normalizedName": "fortis-shift-tactical-foregrip",
+          "description": "59f8a37386f7747af3328f06 Description",
+          "updated": "2026-12-31T05:18:06.000Z",
+          "width": 1,
+          "height": 1,
+          "weight": 0.09,
+          "lastOfferCount": 3,
+          "types": ["mods"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Fortis_Shift_tactical_foregrip",
+          "link": "https://tarkov.dev/item/fortis-shift-tactical-foregrip",
+          "iconLink": "https://assets.tarkov.dev/59f8a37386f7747af3328f06-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/59f8a37386f7747af3328f06-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/59f8a37386f7747af3328f06-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/59f8a37386f7747af3328f06-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/59f8a37386f7747af3328f06-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/59f8a37386f7747af3328f06-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 12500,
+          "categories": [
+            "55818af64bdc2d5b648b4570",
+            "550aa4154bdc2dd8348b456b",
+            "5448fe124bdc2da5018b4567",
+            "566162e44bdc2d3f298b4573",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": [
+            "5b5f71de86f774093f2ecf13",
+            "5b5f71b386f774093f2ecf11",
+            "5b5f71a686f77447ed5636ab"
+          ],
+          "lastScan": "2026-12-31T03:28:03.000Z",
+          "lastLowPrice": 38888,
+          "avg24hPrice": 36322,
+          "high24hPrice": 288000,
+          "changeLast48h": 519,
+          "changeLast48hPercent": 1.45,
+          "low24hPrice": 25555,
+          "properties": {
+            "propertiesType": "ItemPropertiesWeaponMod",
+            "ergonomics": 12,
+            "recoilModifier": 0,
+            "accuracyModifier": 0,
+            "slots": []
+          },
+          "minLevelForFlea": 20,
+          "accuracyModifier": 0,
+          "recoilModifier": 0,
+          "ergonomicsModifier": 12,
+          "stackMaxSize": 1,
+          "velocity": 0,
+          "loudness": 0,
+          "hasGrid": false,
+          "backgroundColor": "blue",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 153,
+              "priceRUB": 28506,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568",
+              "minTraderLevel": 3,
+              "taskUnlock": null,
+              "restockAmount": 350000,
+              "buyLimit": 5
+            }
+          ],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 5125,
+              "priceRUB": 5125,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 3125,
+              "priceRUB": 3125,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 40,
+              "priceRUB": 5125,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 5500,
+              "priceRUB": 5500,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 5000,
+              "priceRUB": 5000,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "59e0bdb186f774156f04ce82": {
+          "id": "59e0bdb186f774156f04ce82",
+          "name": "59e0bdb186f774156f04ce82 Name",
+          "shortName": "59e0bdb186f774156f04ce82 ShortName",
+          "normalizedName": "vltor-casv-keymod-2-inch-rail",
+          "description": "59e0bdb186f774156f04ce82 Description",
+          "updated": "2026-12-31T04:08:09.000Z",
+          "width": 1,
+          "height": 1,
+          "weight": 0.065,
+          "lastOfferCount": 3,
+          "types": ["mods"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Vltor_CASV_KeyMod_2_inch_rail",
+          "link": "https://tarkov.dev/item/vltor-casv-keymod-2-inch-rail",
+          "iconLink": "https://assets.tarkov.dev/59e0bdb186f774156f04ce82-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/59e0bdb186f774156f04ce82-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/59e0bdb186f774156f04ce82-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/59e0bdb186f774156f04ce82-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/59e0bdb186f774156f04ce82-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/59e0bdb186f774156f04ce82-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 1581,
+          "categories": [
+            "55818b224bdc2dde698b456f",
+            "55802f3e4bdc2de7118b4584",
+            "5448fe124bdc2da5018b4567",
+            "566162e44bdc2d3f298b4573",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": [
+            "5b5f755f86f77447ec5d770e",
+            "5b5f750686f774093e6cb503",
+            "5b5f71a686f77447ed5636ab"
+          ],
+          "lastScan": "2026-12-30T15:48:03.000Z",
+          "lastLowPrice": 16600,
+          "avg24hPrice": 18714,
+          "high24hPrice": 30000,
+          "changeLast48h": 0,
+          "changeLast48hPercent": 0,
+          "low24hPrice": 12222,
+          "properties": {
+            "propertiesType": "ItemPropertiesWeaponMod",
+            "ergonomics": -0.15,
+            "recoilModifier": 0,
+            "accuracyModifier": 0,
+            "slots": [
+              {
+                "id": "59e0bdb186f774156f04ce83",
+                "nameId": "mod_tactical",
+                "required": false,
+                "filters": {
+                  "allowedCategories": [],
+                  "allowedItems": [
+                    "5a800961159bd4315e3a1657",
+                    "57fd23e32459772d0805bcf1",
+                    "544909bb4bdc2d6f028b4577",
+                    "5c06595c0db834001a66af6c",
+                    "5cc9c20cd7f00c001336c65d",
+                    "5d2369418abbc306c62e0c80",
+                    "5b07dd285acfc4001754240d",
+                    "56def37dd2720bec348b456a",
+                    "5a7b483fe899ef0016170d15",
+                    "61605d88ffa6e502ac5e7eeb",
+                    "5a5f1ce64f39f90b401987bc",
+                    "560d657b4bdc2da74d8b4572",
+                    "5b3a337e5acfc4704b4a19a0",
+                    "5c5952732e2216398b5abda2",
+                    "57d17e212459775a1179a0f5",
+                    "6267c6396b642f77f56f5c1c",
+                    "6272370ee4013c5d7e31f418",
+                    "6272379924e29f06af4d5ecb",
+                    "626becf9582c3e319310b837",
+                    "644a3df63b0b6f03e101e065",
+                    "646f6322f43d0c5d62063715",
+                    "689c8981bce76ccfbf01862f",
+                    "68bedc0365e7dcf94f0cb0fc",
+                    "6a186ccfbe0d66d438005e4e",
+                    "6b168ec12bffe1c4f90ed5a1",
+                    "6b1754fa829cee5aa8069b86"
+                  ],
+                  "excludedCategories": [],
+                  "excludedItems": []
+                },
+                "name": "MOD_TACTICAL"
+              }
+            ]
+          },
+          "minLevelForFlea": 0,
+          "accuracyModifier": 0,
+          "recoilModifier": 0,
+          "ergonomicsModifier": -0.15,
+          "stackMaxSize": 1,
+          "velocity": 0,
+          "loudness": 0,
+          "hasGrid": false,
+          "backgroundColor": "blue",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 20,
+              "priceRUB": 3574,
+              "currency": "USD",
+              "currencyItem": "5696686a4bdc2da3298b456a",
+              "minTraderLevel": 2,
+              "taskUnlock": null,
+              "restockAmount": 390500,
+              "buyLimit": 16
+            }
+          ],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 648,
+              "priceRUB": 648,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 395,
+              "priceRUB": 395,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 5,
+              "priceRUB": 648,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 695,
+              "priceRUB": 695,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 632,
+              "priceRUB": 632,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "56def37dd2720bec348b456a": {
+          "id": "56def37dd2720bec348b456a",
+          "name": "56def37dd2720bec348b456a Name",
+          "shortName": "56def37dd2720bec348b456a ShortName",
+          "normalizedName": "surefire-x400-ultra-tactical-flashlight-with-laser",
+          "description": "56def37dd2720bec348b456a Description",
+          "updated": "2026-12-31T03:58:08.000Z",
+          "width": 1,
+          "height": 1,
+          "weight": 0.138,
+          "lastOfferCount": 11,
+          "types": ["mods"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/SureFire_X400_Ultra_tactical_flashlight_with_laser",
+          "link": "https://tarkov.dev/item/surefire-x400-ultra-tactical-flashlight-with-laser",
+          "iconLink": "https://assets.tarkov.dev/56def37dd2720bec348b456a-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/56def37dd2720bec348b456a-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/56def37dd2720bec348b456a-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/56def37dd2720bec348b456a-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/56def37dd2720bec348b456a-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/56def37dd2720bec348b456a-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 11200,
+          "categories": [
+            "55818b164bdc2ddc698b456c",
+            "550aa4154bdc2dd8348b456b",
+            "5448fe124bdc2da5018b4567",
+            "566162e44bdc2d3f298b4573",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": [
+            "5b5f737886f774093e6cb4fb",
+            "5b5f736886f774094242f193",
+            "5b5f71b386f774093f2ecf11",
+            "5b5f71a686f77447ed5636ab"
+          ],
+          "lastScan": "2026-12-31T03:48:03.000Z",
+          "lastLowPrice": 20160,
+          "avg24hPrice": 20163,
+          "high24hPrice": 21022,
+          "changeLast48h": 11,
+          "changeLast48hPercent": 0.06,
+          "low24hPrice": 15555,
+          "properties": {
+            "propertiesType": "ItemPropertiesWeaponMod",
+            "ergonomics": -1,
+            "recoilModifier": 0,
+            "accuracyModifier": 0,
+            "slots": []
+          },
+          "minLevelForFlea": 25,
+          "accuracyModifier": 0,
+          "recoilModifier": 0,
+          "ergonomicsModifier": -1,
+          "stackMaxSize": 1,
+          "velocity": 0,
+          "loudness": 0,
+          "hasGrid": false,
+          "backgroundColor": "blue",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 114,
+              "priceRUB": 20260,
+              "currency": "USD",
+              "currencyItem": "5696686a4bdc2da3298b456a",
+              "minTraderLevel": 2,
+              "taskUnlock": null,
+              "restockAmount": 395000,
+              "buyLimit": 8
+            }
+          ],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 4592,
+              "priceRUB": 4592,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 2800,
+              "priceRUB": 2800,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 36,
+              "priceRUB": 4592,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 4928,
+              "priceRUB": 4928,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 4480,
+              "priceRUB": 4480,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "59e0be5d86f7742d48765bd2": {
+          "id": "59e0be5d86f7742d48765bd2",
+          "name": "59e0be5d86f7742d48765bd2 Name",
+          "shortName": "59e0be5d86f7742d48765bd2 ShortName",
+          "normalizedName": "vltor-casv-keymod-4-inch-rail",
+          "description": "59e0be5d86f7742d48765bd2 Description",
+          "updated": "2026-12-31T04:08:09.000Z",
+          "width": 1,
+          "height": 1,
+          "weight": 0.07,
+          "lastOfferCount": 1,
+          "types": ["mods"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Vltor_CASV_KeyMod_4_inch_rail",
+          "link": "https://tarkov.dev/item/vltor-casv-keymod-4-inch-rail",
+          "iconLink": "https://assets.tarkov.dev/59e0be5d86f7742d48765bd2-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/59e0be5d86f7742d48765bd2-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/59e0be5d86f7742d48765bd2-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/59e0be5d86f7742d48765bd2-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/59e0be5d86f7742d48765bd2-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/59e0be5d86f7742d48765bd2-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 1777,
+          "categories": [
+            "55818b224bdc2dde698b456f",
+            "55802f3e4bdc2de7118b4584",
+            "5448fe124bdc2da5018b4567",
+            "566162e44bdc2d3f298b4573",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": [
+            "5b5f755f86f77447ec5d770e",
+            "5b5f750686f774093e6cb503",
+            "5b5f71a686f77447ed5636ab"
+          ],
+          "lastScan": "2026-12-30T07:38:03.000Z",
+          "lastLowPrice": 10000,
+          "avg24hPrice": 10000,
+          "high24hPrice": 10000,
+          "changeLast48h": -8750,
+          "changeLast48hPercent": -46.67,
+          "low24hPrice": 10000,
+          "properties": {
+            "propertiesType": "ItemPropertiesWeaponMod",
+            "ergonomics": -0.2,
+            "recoilModifier": 0,
+            "accuracyModifier": 0,
+            "slots": [
+              {
+                "id": "59e0be5d86f7742d48765bd3",
+                "nameId": "mod_tactical",
+                "required": false,
+                "filters": {
+                  "allowedCategories": [],
+                  "allowedItems": [
+                    "5a800961159bd4315e3a1657",
+                    "57fd23e32459772d0805bcf1",
+                    "5c06595c0db834001a66af6c",
+                    "5cc9c20cd7f00c001336c65d",
+                    "5d2369418abbc306c62e0c80",
+                    "5b07dd285acfc4001754240d",
+                    "56def37dd2720bec348b456a",
+                    "5a7b483fe899ef0016170d15",
+                    "61605d88ffa6e502ac5e7eeb",
+                    "5a5f1ce64f39f90b401987bc",
+                    "560d657b4bdc2da74d8b4572",
+                    "5b3a337e5acfc4704b4a19a0",
+                    "5c5952732e2216398b5abda2",
+                    "57d17e212459775a1179a0f5",
+                    "6267c6396b642f77f56f5c1c",
+                    "6272370ee4013c5d7e31f418",
+                    "6272379924e29f06af4d5ecb",
+                    "626becf9582c3e319310b837",
+                    "644a3df63b0b6f03e101e065",
+                    "646f6322f43d0c5d62063715",
+                    "689c8981bce76ccfbf01862f",
+                    "544909bb4bdc2d6f028b4577",
+                    "68bedc0365e7dcf94f0cb0fc",
+                    "6a186ccfbe0d66d438005e4e",
+                    "6b168ec12bffe1c4f90ed5a1",
+                    "6b1754fa829cee5aa8069b86"
+                  ],
+                  "excludedCategories": [],
+                  "excludedItems": []
+                },
+                "name": "MOD_TACTICAL"
+              }
+            ]
+          },
+          "minLevelForFlea": 0,
+          "accuracyModifier": 0,
+          "recoilModifier": 0,
+          "ergonomicsModifier": -0.2,
+          "stackMaxSize": 1,
+          "velocity": 0,
+          "loudness": 0,
+          "hasGrid": false,
+          "backgroundColor": "blue",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 18,
+              "priceRUB": 3215,
+              "currency": "USD",
+              "currencyItem": "5696686a4bdc2da3298b456a",
+              "minTraderLevel": 2,
+              "taskUnlock": null,
+              "restockAmount": 390000,
+              "buyLimit": 16
+            }
+          ],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 728,
+              "priceRUB": 728,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 444,
+              "priceRUB": 444,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 6,
+              "priceRUB": 728,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 781,
+              "priceRUB": 781,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 710,
+              "priceRUB": 710,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "5947e98b86f774778f1448bc": {
+          "id": "5947e98b86f774778f1448bc",
+          "name": "5947e98b86f774778f1448bc Name",
+          "shortName": "5947e98b86f774778f1448bc ShortName",
+          "normalizedName": "ar-15-magpul-ubr-gen2-stock-black",
+          "description": "5947e98b86f774778f1448bc Description",
+          "updated": "2026-12-31T04:18:08.000Z",
+          "width": 2,
+          "height": 1,
+          "weight": 0.61,
+          "lastOfferCount": 2,
+          "types": ["mods"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/AR-15_Magpul_UBR_GEN2_stock",
+          "link": "https://tarkov.dev/item/ar-15-magpul-ubr-gen2-stock-black",
+          "iconLink": "https://assets.tarkov.dev/5947e98b86f774778f1448bc-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/5947e98b86f774778f1448bc-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/5947e98b86f774778f1448bc-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/5947e98b86f774778f1448bc-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/5947e98b86f774778f1448bc-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/5947e98b86f774778f1448bc-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 11120,
+          "categories": [
+            "55818a594bdc2db9688b456a",
+            "55802f3e4bdc2de7118b4584",
+            "5448fe124bdc2da5018b4567",
+            "566162e44bdc2d3f298b4573",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": [
+            "5b5f757486f774093e6cb507",
+            "5b5f750686f774093e6cb503",
+            "5b5f71a686f77447ed5636ab"
+          ],
+          "lastScan": "2026-12-29T19:38:03.000Z",
+          "lastLowPrice": 31111,
+          "avg24hPrice": 37222,
+          "changeLast48h": -495,
+          "changeLast48hPercent": -1.31,
+          "properties": {
+            "propertiesType": "ItemPropertiesWeaponMod",
+            "ergonomics": 8,
+            "recoilModifier": -0.225,
+            "accuracyModifier": 0,
+            "slots": [],
+            "durabilityBurnFactor": 0.99,
+            "increaseSizeForced": true,
+            "increaseSize": {
+              "right": 1
+            }
+          },
+          "minLevelForFlea": 20,
+          "accuracyModifier": 0,
+          "recoilModifier": -22.5,
+          "ergonomicsModifier": 8,
+          "stackMaxSize": 1,
+          "velocity": 0,
+          "loudness": 0,
+          "hasGrid": false,
+          "backgroundColor": "blue",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 113,
+              "priceRUB": 20116,
+              "currency": "USD",
+              "currencyItem": "5696686a4bdc2da3298b456a",
+              "minTraderLevel": 3,
+              "taskUnlock": null,
+              "restockAmount": 390000,
+              "buyLimit": 3
+            }
+          ],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 4559,
+              "priceRUB": 4559,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 2780,
+              "priceRUB": 2780,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 36,
+              "priceRUB": 4559,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 4892,
+              "priceRUB": 4892,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 4448,
+              "priceRUB": 4448,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "5bc09a18d4351e003562b68e": {
+          "id": "5bc09a18d4351e003562b68e",
+          "name": "5bc09a18d4351e003562b68e Name",
+          "shortName": "5bc09a18d4351e003562b68e ShortName",
+          "normalizedName": "magpul-mbus-gen2-flip-up-rear-sight",
+          "description": "5bc09a18d4351e003562b68e Description",
+          "updated": "2026-12-31T03:58:08.000Z",
+          "width": 1,
+          "height": 1,
+          "weight": 0.036,
+          "lastOfferCount": 2,
+          "types": ["mods"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Magpul_MBUS_Gen2_flip-up_rear_sight",
+          "link": "https://tarkov.dev/item/magpul-mbus-gen2-flip-up-rear-sight",
+          "iconLink": "https://assets.tarkov.dev/5bc09a18d4351e003562b68e-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/5bc09a18d4351e003562b68e-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/5bc09a18d4351e003562b68e-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/5bc09a18d4351e003562b68e-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/5bc09a18d4351e003562b68e-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/5bc09a18d4351e003562b68e-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 3600,
+          "categories": [
+            "55818ac54bdc2d5b648b456e",
+            "5448fe7a4bdc2d6f028b456b",
+            "550aa4154bdc2dd8348b456b",
+            "5448fe124bdc2da5018b4567",
+            "566162e44bdc2d3f298b4573",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": [
+            "5b5f746686f77447ec5d7708",
+            "5b5f73ec86f774093e6cb4fd",
+            "5b5f71b386f774093f2ecf11",
+            "5b5f71a686f77447ed5636ab"
+          ],
+          "lastScan": "2026-12-31T03:38:03.000Z",
+          "lastLowPrice": 9999,
+          "avg24hPrice": 9995,
+          "high24hPrice": 9999,
+          "changeLast48h": 4710,
+          "changeLast48hPercent": 89.11,
+          "low24hPrice": 6666,
+          "properties": {
+            "propertiesType": "ItemPropertiesScope",
+            "ergonomics": 0.5,
+            "recoilModifier": 0,
+            "accuracyModifier": 0,
+            "slots": [],
+            "zoomLevels": [[1]],
+            "sightingRange": 300,
+            "sightModes": [1],
+            "zeroingDistances": [[100]]
+          },
+          "minLevelForFlea": 0,
+          "accuracyModifier": 0,
+          "recoilModifier": 0,
+          "ergonomicsModifier": 0.5,
+          "stackMaxSize": 1,
+          "velocity": 0,
+          "loudness": 0,
+          "hasGrid": false,
+          "backgroundColor": "blue",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 4500,
+              "priceRUB": 4500,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f",
+              "minTraderLevel": 2,
+              "taskUnlock": null,
+              "restockAmount": 395000,
+              "buyLimit": 6
+            }
+          ],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 1476,
+              "priceRUB": 1476,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 900,
+              "priceRUB": 900,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 12,
+              "priceRUB": 1476,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 1584,
+              "priceRUB": 1584,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 1440,
+              "priceRUB": 1440,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "5bc09a30d4351e00367fb7c8": {
+          "id": "5bc09a30d4351e00367fb7c8",
+          "name": "5bc09a30d4351e00367fb7c8 Name",
+          "shortName": "5bc09a30d4351e00367fb7c8 ShortName",
+          "normalizedName": "magpul-mbus-gen2-flip-up-front-sight",
+          "description": "5bc09a30d4351e00367fb7c8 Description",
+          "updated": "2026-12-31T03:58:08.000Z",
+          "width": 1,
+          "height": 1,
+          "weight": 0.034,
+          "lastOfferCount": 1,
+          "types": ["mods"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Magpul_MBUS_Gen2_flip-up_front_sight",
+          "link": "https://tarkov.dev/item/magpul-mbus-gen2-flip-up-front-sight",
+          "iconLink": "https://assets.tarkov.dev/5bc09a30d4351e00367fb7c8-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/5bc09a30d4351e00367fb7c8-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/5bc09a30d4351e00367fb7c8-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/5bc09a30d4351e00367fb7c8-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/5bc09a30d4351e00367fb7c8-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/5bc09a30d4351e00367fb7c8-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 2444,
+          "categories": [
+            "55818ac54bdc2d5b648b456e",
+            "5448fe7a4bdc2d6f028b456b",
+            "550aa4154bdc2dd8348b456b",
+            "5448fe124bdc2da5018b4567",
+            "566162e44bdc2d3f298b4573",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": [
+            "5b5f746686f77447ec5d7708",
+            "5b5f73ec86f774093e6cb4fd",
+            "5b5f71b386f774093f2ecf11",
+            "5b5f71a686f77447ed5636ab"
+          ],
+          "lastScan": "2026-12-30T17:28:03.000Z",
+          "lastLowPrice": 6666,
+          "avg24hPrice": 6666,
+          "high24hPrice": 6666,
+          "changeLast48h": 667,
+          "changeLast48hPercent": 11.12,
+          "low24hPrice": 6666,
+          "properties": {
+            "propertiesType": "ItemPropertiesScope",
+            "ergonomics": 0.5,
+            "recoilModifier": 0,
+            "accuracyModifier": 0,
+            "slots": [],
+            "zoomLevels": [[1]],
+            "sightingRange": 300,
+            "sightModes": [1],
+            "zeroingDistances": [[100]]
+          },
+          "minLevelForFlea": 0,
+          "accuracyModifier": 0,
+          "recoilModifier": 0,
+          "ergonomicsModifier": 0.5,
+          "stackMaxSize": 1,
+          "velocity": 0,
+          "loudness": 0,
+          "hasGrid": false,
+          "backgroundColor": "blue",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 3055,
+              "priceRUB": 3055,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f",
+              "minTraderLevel": 2,
+              "taskUnlock": null,
+              "restockAmount": 395000,
+              "buyLimit": 6
+            }
+          ],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 1002,
+              "priceRUB": 1002,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 611,
+              "priceRUB": 611,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 8,
+              "priceRUB": 1002,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 1075,
+              "priceRUB": 1075,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 977,
+              "priceRUB": 977,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "57ae0171245977343c27bfcf": {
+          "id": "57ae0171245977343c27bfcf",
+          "name": "57ae0171245977343c27bfcf Name",
+          "shortName": "57ae0171245977343c27bfcf ShortName",
+          "normalizedName": "belomo-pk-06-reflex-sight",
+          "description": "57ae0171245977343c27bfcf Description",
+          "updated": "2026-12-31T03:58:08.000Z",
+          "width": 1,
+          "height": 1,
+          "weight": 0.09,
+          "lastOfferCount": 5,
+          "types": ["mods"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/BelOMO_PK-06_reflex_sight",
+          "link": "https://tarkov.dev/item/belomo-pk-06-reflex-sight",
+          "iconLink": "https://assets.tarkov.dev/57ae0171245977343c27bfcf-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/57ae0171245977343c27bfcf-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/57ae0171245977343c27bfcf-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/57ae0171245977343c27bfcf-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/57ae0171245977343c27bfcf-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/57ae0171245977343c27bfcf-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 7184,
+          "categories": [
+            "55818acf4bdc2dde698b456b",
+            "5448fe7a4bdc2d6f028b456b",
+            "550aa4154bdc2dd8348b456b",
+            "5448fe124bdc2da5018b4567",
+            "566162e44bdc2d3f298b4573",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": [
+            "5b5f744786f774094242f197",
+            "5b5f73ec86f774093e6cb4fd",
+            "5b5f71b386f774093f2ecf11",
+            "5b5f71a686f77447ed5636ab"
+          ],
+          "lastScan": "2026-12-31T03:38:03.000Z",
+          "lastLowPrice": 9777,
+          "avg24hPrice": 9999,
+          "high24hPrice": 15000,
+          "changeLast48h": -743,
+          "changeLast48hPercent": -6.92,
+          "low24hPrice": 8888,
+          "properties": {
+            "propertiesType": "ItemPropertiesScope",
+            "ergonomics": 0,
+            "recoilModifier": 0,
+            "accuracyModifier": 0,
+            "slots": [],
+            "zoomLevels": [[1, 1, 1]],
+            "sightingRange": 100,
+            "sightModes": [3],
+            "zeroingDistances": [[25, 50, 100]]
+          },
+          "minLevelForFlea": 25,
+          "accuracyModifier": 0,
+          "recoilModifier": 0,
+          "ergonomicsModifier": 0,
+          "stackMaxSize": 1,
+          "velocity": 0,
+          "loudness": 0,
+          "hasGrid": false,
+          "backgroundColor": "blue",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 9771,
+              "priceRUB": 9771,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f",
+              "minTraderLevel": 1,
+              "taskUnlock": null,
+              "restockAmount": 401500,
+              "buyLimit": 10
+            }
+          ],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 2945,
+              "priceRUB": 2945,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 1796,
+              "priceRUB": 1796,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 23,
+              "priceRUB": 2945,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 3160,
+              "priceRUB": 3160,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 2873,
+              "priceRUB": 2873,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "5a32808386f774764a3226d9": {
+          "id": "5a32808386f774764a3226d9",
+          "name": "5a32808386f774764a3226d9 Name",
+          "shortName": "5a32808386f774764a3226d9 ShortName",
+          "normalizedName": "colt-m4a1-556x45-assault-rifle-2k17-ny",
+          "updated": "2026-12-31T04:48:08.000Z",
+          "width": 5,
+          "height": 2,
+          "weight": 5.93,
+          "lastOfferCount": null,
+          "types": ["noFlea", "preset"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Colt_M4A1_5.56x45_assault_rifle",
+          "link": "https://tarkov.dev/item/colt-m4a1-556x45-assault-rifle-2k17-ny",
+          "iconLink": "https://assets.tarkov.dev/5a32808386f774764a3226d9-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/5a32808386f774764a3226d9-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/5a32808386f774764a3226d9-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/5a32808386f774764a3226d9-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/5a32808386f774764a3226d9-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/5a32808386f774764a3226d9-8x.webp",
+          "containsItems": [
+            {
+              "item": "5447a9cd4bdc2dbd208b4567",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "59db3a1d86f77429e05b4e92",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "59c1383d86f774290a37e0ca",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "59e6920f86f77411d82aa167",
+              "count": 60,
+              "attributes": {}
+            },
+            {
+              "item": "59bfe68886f7746004266202",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "57adff4f24597737f373b6e6",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "55d35ee94bdc2d61338b4568",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "59bffc1f86f77435b128b872",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "59bffbb386f77435b379b9c2",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "56eabcd4d2720b66698b4574",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "595cf16b86f77427440c32e2",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "5649a2464bdc2d91118b45a8",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "58d39d3d86f77445bb794ae7",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "58d399e486f77442e0016fe7",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "59e0bed186f774156f04ce84",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "59f8a37386f7747af3328f06",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "59e0bdb186f774156f04ce82",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "56def37dd2720bec348b456a",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "59e0be5d86f7742d48765bd2",
+              "count": 2,
+              "attributes": {}
+            },
+            {
+              "item": "544909bb4bdc2d6f028b4577",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "5947e98b86f774778f1448bc",
+              "count": 1,
+              "attributes": {}
+            },
+            {
+              "item": "56ea7165d2720b6e518b4583",
+              "count": 1,
+              "attributes": {}
+            }
+          ],
+          "discardLimit": -1,
+          "basePrice": 343077,
+          "categories": [
+            "5447b5f14bdc2d61278b4567",
+            "5422acb9af1c889c16000029",
+            "566162e44bdc2d3f298b4573",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": ["5b5f78fc86f77409407a7f90", "5b5f78dc86f77409407a7f8e"],
+          "lastScan": "2026-12-31T04:31:13.000Z",
+          "lastLowPrice": null,
+          "avg24hPrice": null,
+          "high24hPrice": null,
+          "changeLast48h": null,
+          "changeLast48hPercent": null,
+          "properties": {
+            "propertiesType": "ItemPropertiesPreset",
+            "ergonomics": 68.4,
+            "recoilVertical": 69,
+            "recoilHorizontal": 198,
+            "moa": 2.75,
+            "default": false,
+            "baseItem": "5447a9cd4bdc2dbd208b4567"
+          },
+          "minLevelForFlea": 25,
+          "backgroundColor": "black",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 140602,
+              "priceRUB": 140602,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 85750,
+              "priceRUB": 85750,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 1091,
+              "priceRUB": 140602,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 150918,
+              "priceRUB": 150918,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 137223,
+              "priceRUB": 137223,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "59e6920f86f77411d82aa167": {
+          "id": "59e6920f86f77411d82aa167",
+          "name": "59e6920f86f77411d82aa167 Name",
+          "shortName": "59e6920f86f77411d82aa167 ShortName",
+          "normalizedName": "556x45mm-fmj",
+          "description": "59e6920f86f77411d82aa167 Description",
+          "updated": "2026-12-31T05:08:09.000Z",
+          "width": 1,
+          "height": 1,
+          "weight": 0.012,
+          "lastOfferCount": 2,
+          "types": ["ammo", "noFlea"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/5.56x45mm_FMJ",
+          "link": "https://tarkov.dev/item/556x45mm-fmj",
+          "iconLink": "https://assets.tarkov.dev/59e6920f86f77411d82aa167-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/59e6920f86f77411d82aa167-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/59e6920f86f77411d82aa167-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/59e6920f86f77411d82aa167-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/59e6920f86f77411d82aa167-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/59e6920f86f77411d82aa167-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 85,
+          "categories": [
+            "5485a8684bdc2da71d8b4567",
+            "5661632d4bdc2d903d8b456b",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": [
+            "6b07fb119c6c0d01350b9239",
+            "5b47574386f77428ca22b33b",
+            "5b47574386f77428ca22b346"
+          ],
+          "lastScan": "2026-12-31T04:49:04.000Z",
+          "lastLowPrice": null,
+          "avg24hPrice": null,
+          "high24hPrice": null,
+          "changeLast48h": null,
+          "changeLast48hPercent": null,
+          "properties": {
+            "propertiesType": "ItemPropertiesAmmo",
+            "ballisticCoeficient": 0.252,
+            "bulletDiameterMilimeters": 5.7,
+            "bulletMassGrams": 3.75,
+            "caliber": "Caliber556x45NATO",
+            "stackMaxSize": 80,
+            "tracer": false,
+            "tracerColor": "red",
+            "ammoType": "bullet",
+            "projectileCount": 1,
+            "damage": 57,
+            "armorDamage": 33,
+            "fragmentationChance": 0.5,
+            "ricochetChance": 0.26,
+            "penetrationChance": 0.425,
+            "penetrationPower": 23,
+            "penetrationPowerDeviation": 0.21,
+            "accuracyModifier": 0,
+            "recoilModifier": 0,
+            "initialSpeed": 957,
+            "heavyBleedModifier": 0,
+            "lightBleedModifier": 0,
+            "durabilityBurnFactor": 1,
+            "heatFactor": 1.501,
+            "staminaBurnPerDamage": 0.144,
+            "misfireChance": 0.154,
+            "failureToFeedChance": 0.02
+          },
+          "minLevelForFlea": 25,
+          "stackMaxSize": 80,
+          "tracer": false,
+          "tracerColor": "red",
+          "ammoType": "bullet",
+          "projectileCount": 1,
+          "damage": 57,
+          "armorDamage": 33,
+          "fragmentationChance": 0.5,
+          "ricochetChance": 0.26,
+          "penetrationPower": 23,
+          "recoil": 0,
+          "hasGrid": false,
+          "backgroundColor": "yellow",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 1,
+              "priceRUB": 169,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568",
+              "minTraderLevel": 2,
+              "taskUnlock": null,
+              "restockAmount": 355000,
+              "buyLimit": 300
+            }
+          ],
+          "sellToTrader": [
+            {
+              "trader": "54cb50c76803fa8b248b4571",
+              "price": 34,
+              "priceRUB": 34,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 21,
+              "priceRUB": 21,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 0,
+              "priceRUB": 34,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 37,
+              "priceRUB": 37,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "6617beeaa9cfa777ca915b7c",
+              "price": 34,
+              "priceRUB": 34,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "5c06779c86f77426e00dd782": {
+          "id": "5c06779c86f77426e00dd782",
+          "name": "5c06779c86f77426e00dd782 Name",
+          "shortName": "5c06779c86f77426e00dd782 ShortName",
+          "normalizedName": "bundle-of-wires",
+          "description": "5c06779c86f77426e00dd782 Description",
+          "updated": "2026-12-31T05:18:08.000Z",
+          "width": 1,
+          "height": 1,
+          "weight": 0.25,
+          "lastOfferCount": 30,
+          "types": ["barter"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Bundle_of_wires",
+          "link": "https://tarkov.dev/item/bundle-of-wires",
+          "iconLink": "https://assets.tarkov.dev/5c06779c86f77426e00dd782-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/5c06779c86f77426e00dd782-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/5c06779c86f77426e00dd782-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/5c06779c86f77426e00dd782-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/5c06779c86f77426e00dd782-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/5c06779c86f77426e00dd782-8x.webp",
+          "containsItems": [],
+          "discardLimit": 1,
+          "basePrice": 7400,
+          "categories": [
+            "57864a66245977548f04a81f",
+            "5448eb774bdc2d0a728b4567",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": ["5b47574386f77428ca22b2ef", "5b47574386f77428ca22b33e"],
+          "lastScan": "2026-12-31T05:08:03.000Z",
+          "lastLowPrice": 35000,
+          "avg24hPrice": 28881,
+          "high24hPrice": 69900,
+          "changeLast48h": 2332,
+          "changeLast48hPercent": 8.78,
+          "low24hPrice": 15555,
+          "properties": null,
+          "minLevelForFlea": 20,
+          "stackMaxSize": 1,
+          "hasGrid": false,
+          "backgroundColor": "blue",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [],
+          "sellToTrader": [
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 1850,
+              "priceRUB": 1850,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 24,
+              "priceRUB": 3034,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 3256,
+              "priceRUB": 3256,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "5c06782b86f77426df5407d2": {
+          "id": "5c06782b86f77426df5407d2",
+          "name": "5c06782b86f77426df5407d2 Name",
+          "shortName": "5c06782b86f77426df5407d2 ShortName",
+          "normalizedName": "capacitors",
+          "description": "5c06782b86f77426df5407d2 Description",
+          "updated": "2026-12-31T05:18:08.000Z",
+          "width": 1,
+          "height": 1,
+          "weight": 0.1,
+          "lastOfferCount": 45,
+          "types": ["barter"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Capacitors",
+          "link": "https://tarkov.dev/item/capacitors",
+          "iconLink": "https://assets.tarkov.dev/5c06782b86f77426df5407d2-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/5c06782b86f77426df5407d2-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/5c06782b86f77426df5407d2-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/5c06782b86f77426df5407d2-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/5c06782b86f77426df5407d2-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/5c06782b86f77426df5407d2-8x.webp",
+          "containsItems": [],
+          "discardLimit": 1,
+          "basePrice": 2500,
+          "categories": [
+            "57864a66245977548f04a81f",
+            "5448eb774bdc2d0a728b4567",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": ["5b47574386f77428ca22b2ef", "5b47574386f77428ca22b33e"],
+          "lastScan": "2026-12-31T05:08:03.000Z",
+          "lastLowPrice": 21000,
+          "avg24hPrice": 23208,
+          "high24hPrice": 32888,
+          "changeLast48h": -7334,
+          "changeLast48hPercent": -24.01,
+          "low24hPrice": 12989,
+          "properties": null,
+          "minLevelForFlea": 20,
+          "stackMaxSize": 1,
+          "hasGrid": false,
+          "backgroundColor": "blue",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [],
+          "sellToTrader": [
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 625,
+              "priceRUB": 625,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 8,
+              "priceRUB": 1025,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            },
+            {
+              "trader": "5a7c2eca46aef81a7ca2145d",
+              "price": 1100,
+              "priceRUB": 1100,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
+        },
+        "62a09cb7a04c0c5c6e0a84f8": {
+          "id": "62a09cb7a04c0c5c6e0a84f8",
+          "name": "62a09cb7a04c0c5c6e0a84f8 Name",
+          "shortName": "62a09cb7a04c0c5c6e0a84f8 ShortName",
+          "normalizedName": "press-pass-issued-for-noiceguy",
+          "description": "62a09cb7a04c0c5c6e0a84f8 Description",
+          "updated": "2026-12-31T05:08:03.000Z",
+          "width": 1,
+          "height": 2,
+          "weight": 0.12,
+          "lastOfferCount": 12,
+          "types": ["barter"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Press_pass_(issued_for_NoiceGuy)",
+          "link": "https://tarkov.dev/item/press-pass-issued-for-noiceguy",
+          "iconLink": "https://assets.tarkov.dev/62a09cb7a04c0c5c6e0a84f8-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/62a09cb7a04c0c5c6e0a84f8-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/62a09cb7a04c0c5c6e0a84f8-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/62a09cb7a04c0c5c6e0a84f8-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/62a09cb7a04c0c5c6e0a84f8-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/62a09cb7a04c0c5c6e0a84f8-8x.webp",
+          "containsItems": [],
+          "discardLimit": 0,
+          "basePrice": 50000,
+          "categories": [
+            "57864a3d24597754843f8721",
+            "5448eb774bdc2d0a728b4567",
+            "54009119af1c881c07000029"
+          ],
+          "handbookCategories": ["5b47574386f77428ca22b2f1", "5b47574386f77428ca22b33e"],
+          "lastScan": "2026-12-31T05:08:03.000Z",
+          "lastLowPrice": 100000,
+          "avg24hPrice": 91557,
+          "high24hPrice": 199998,
+          "changeLast48h": -11711,
+          "changeLast48hPercent": -11.34,
+          "low24hPrice": 65000,
+          "properties": null,
+          "minLevelForFlea": 30,
+          "stackMaxSize": 1,
+          "hasGrid": false,
+          "backgroundColor": "violet",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [],
+          "sellToTrader": [
+            {
+              "trader": "579dc571d53a0658a154fbec",
+              "price": 12500,
+              "priceRUB": 12500,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "58330581ace78e27b8b10cee",
+              "price": 22000,
+              "priceRUB": 22000,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            },
+            {
+              "trader": "5935c25fb3acc3127c3d8cd9",
+              "price": 161,
+              "priceRUB": 20500,
+              "currency": "EUR",
+              "currencyItem": "569668774bdc2da2298b4568"
+            }
+          ]
+        },
+        "699f0b877c23862b4b0ee19c": {
+          "id": "699f0b877c23862b4b0ee19c",
+          "name": "699f0b877c23862b4b0ee19c Name",
+          "shortName": "699f0b877c23862b4b0ee19c ShortName",
+          "normalizedName": "paradigm-shipping-poster",
+          "description": "699f0b877c23862b4b0ee19c Description",
+          "updated": "2026-12-31T04:58:08.000Z",
+          "width": 2,
+          "height": 2,
+          "weight": 0.1,
+          "lastOfferCount": 23,
+          "types": ["poster"],
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Paradigm_Shipping_poster",
+          "link": "https://tarkov.dev/item/paradigm-shipping-poster",
+          "iconLink": "https://assets.tarkov.dev/699f0b877c23862b4b0ee19c-icon.webp",
+          "gridImageLink": "https://assets.tarkov.dev/699f0b877c23862b4b0ee19c-grid-image.webp",
+          "baseImageLink": "https://assets.tarkov.dev/699f0b877c23862b4b0ee19c-base-image.webp",
+          "inspectImageLink": "https://assets.tarkov.dev/699f0b877c23862b4b0ee19c-image.webp",
+          "image512pxLink": "https://assets.tarkov.dev/699f0b877c23862b4b0ee19c-512.webp",
+          "image8xLink": "https://assets.tarkov.dev/699f0b877c23862b4b0ee19c-8x.webp",
+          "containsItems": [],
+          "discardLimit": -1,
+          "basePrice": 30000,
+          "categories": ["6759673c76e93d8eb20b2080", "54009119af1c881c07000029"],
+          "handbookCategories": ["5b47574386f77428ca22b2f4", "5b47574386f77428ca22b33e"],
+          "lastScan": "2026-12-31T04:38:03.000Z",
+          "lastLowPrice": 89999,
+          "avg24hPrice": 95865,
+          "high24hPrice": 222222,
+          "changeLast48h": -14963,
+          "changeLast48hPercent": -13.5,
+          "low24hPrice": 84000,
+          "properties": null,
+          "minLevelForFlea": 25,
+          "stackMaxSize": 1,
+          "hasGrid": false,
+          "backgroundColor": "yellow",
+          "conflictingItems": [],
+          "conflictingSlotIds": [],
+          "conflictingCategories": [],
+          "buyFromTrader": [],
+          "sellToTrader": [
+            {
+              "trader": "5ac3b934156ae10c4430e83c",
+              "price": 13200,
+              "priceRUB": 13200,
+              "currency": "RUB",
+              "currencyItem": "5449016a4bdc2d6f028b456f"
+            }
+          ]
         }
       },
       "armorMaterials": {
@@ -16936,6 +19890,84 @@
     "573719762459775a626ccbc1 Description": "A 9x18mm Makarov P gzh (GAU Index - 57-N-181-01) cartridge with a 6.1 gram lead core bullet with a bimetallic jacket in a bimetallic case. This is a rudimentary cartridge that was released alongside the adoption of the PM pistol in the USSR.",
     "5736026a245977644601dc61 Name": "7.62x25mm TT P gl",
     "5736026a245977644601dc61 ShortName": "P",
-    "5736026a245977644601dc61 Description": "A 7.62x25mm Tokarev P gl (GAU Index - 57-N-132) cartridge with a 5.5 gram lead core bullet with a bimetallic jacket in a brass case. This is a rudimentary cartridge that was released alongside the adoption of the TT pistol in the USSR."
+    "5736026a245977644601dc61 Description": "A 7.62x25mm Tokarev P gl (GAU Index - 57-N-132) cartridge with a 5.5 gram lead core bullet with a bimetallic jacket in a brass case. This is a rudimentary cartridge that was released alongside the adoption of the TT pistol in the USSR.",
+    "59db3a1d86f77429e05b4e92 Name": "AR-15 Naroh Arms GRAL-S pistol grip",
+    "59db3a1d86f77429e05b4e92 ShortName": "GRAL-S",
+    "59db3a1d86f77429e05b4e92 Description": "The GRAL-S polymer pistol grip by Naroh Arms can be installed on any weapon that is compatible with the AR-15 pistol grips.",
+    "59c1383d86f774290a37e0ca Name": "AR-15 5.56x45 Magpul PMAG D-60 STANAG 60-round magazine",
+    "59c1383d86f774290a37e0ca ShortName": "PMAG D60",
+    "59c1383d86f774290a37e0ca Description": "The Magpul PMAG D-60 polymer 60-round magazine for 5.56x45 rounds.",
+    "59bfe68886f7746004266202 Name": "AR-15 Vltor MUR-1S 5.56x45 upper receiver",
+    "59bfe68886f7746004266202 ShortName": "MUR-1S",
+    "59bfe68886f7746004266202 Description": "The MUR-1S modular upper receiver for AR-based weapons, manufactured by Vltor. Fitted with mounts for attaching additional equipment.",
+    "5b5f764186f77447ec5d7714": "Receivers & slides",
+    "57adff4f24597737f373b6e6 Name": "SIG Sauer BRAVO4 4x30 scope",
+    "57adff4f24597737f373b6e6 ShortName": "BRAVO4",
+    "57adff4f24597737f373b6e6 Description": "Designed by SIG Sauer, the BRAVO4 4x30 optical scope sight features the uniquely large FOV, 43% wider than closest competitors. It also has an extra rail mount on top of it that allows installation of a backup compact sight.",
+    "5b5f740a86f77447ec5d7706": "Assault scopes",
+    "59bffc1f86f77435b128b872 Name": "SilencerCo Hybrid 46 Direct Thread Mount adapter",
+    "59bffc1f86f77435b128b872 ShortName": "DT Hybrid",
+    "59bffc1f86f77435b128b872 Description": "The Direct Thread Mount adapter for installation of SilencerCo Hybrid 46 silencer directly onto the barrel threading.",
+    "5b5f72f786f77447ec5d7702": "Muzzle adapters",
+    "59bffbb386f77435b379b9c2 Name": "SilencerCo Hybrid 46 multi-caliber sound suppressor",
+    "59bffbb386f77435b379b9c2 ShortName": "Hybrid 46",
+    "59bffbb386f77435b379b9c2 Description": "The SilencerCo Hybrid 46 multi-caliber silencer is designed for use with pistols from 9mm to .45 ACP and rifles from 5.56mm to .45. Respective adapter required for installation on the system.",
+    "595cf16b86f77427440c32e2 Name": "AR-15 War Sport LVOA-S handguard (Black)",
+    "595cf16b86f77427440c32e2 ShortName": "LVOA-S",
+    "595cf16b86f77427440c32e2 Description": "The War Sport LVOA-S (SBR) lightweight handguard is designed for use with sport rifles based on AR-15 rifles.",
+    "59e0bed186f774156f04ce84 Name": "Vltor CASV KeyMod 6 inch rail",
+    "59e0bed186f774156f04ce84 ShortName": "CASV 6\"",
+    "59e0bed186f774156f04ce84 Description": "The Vltor CASV 6 inch rail for KeyMod systems allows installation of additional equipment on the handguards equipped with a standard KeyMod interface.",
+    "59f8a37386f7747af3328f06 Name": "Fortis Shift tactical foregrip",
+    "59f8a37386f7747af3328f06 ShortName": "Shift",
+    "59f8a37386f7747af3328f06 Description": "The Shift vertical grip integrates form with functionality. Its hybrid-designed shape works both as a regular foregrip and as a comfortable hand stop when going with the thumb over bore method. The grip allows you to handle the weapon with the confidence, and the organic design enables the operator to manipulate the rifle in a way that’s most comfortable at any given moment.",
+    "59e0bdb186f774156f04ce82 Name": "Vltor CASV KeyMod 2 inch rail",
+    "59e0bdb186f774156f04ce82 ShortName": "CASV 2\"",
+    "59e0bdb186f774156f04ce82 Description": "The Vltor CASV 2 inch KeyMod rail allows installation of additional equipment on the handguards equipped with a standard KeyMod interface.",
+    "56def37dd2720bec348b456a Name": "SureFire X400 Ultra tactical flashlight with laser",
+    "56def37dd2720bec348b456a ShortName": "X400U",
+    "56def37dd2720bec348b456a Description": "The X400U flashlight by SureFire is engineered to fit virtually any rail-equipped pistol or rifle. Combines a laser designator and a flashlight.",
+    "5b5f737886f774093e6cb4fb": "Tactical combo devices",
+    "5b5f736886f774094242f193": "Light & laser devices",
+    "59e0be5d86f7742d48765bd2 Name": "Vltor CASV KeyMod 4 inch rail",
+    "59e0be5d86f7742d48765bd2 ShortName": "CASV 4\"",
+    "59e0be5d86f7742d48765bd2 Description": "The Vltor CASV 4 inch KeyMod rail allows installation of additional equipment on the handguards equipped with a standard KeyMod interface.",
+    "5947e98b86f774778f1448bc Name": "AR-15 Magpul UBR GEN2 stock (Black)",
+    "5947e98b86f774778f1448bc ShortName": "UBR GEN2",
+    "5947e98b86f774778f1448bc Description": "The UBR GEN2 telescoping stock, manufactured by Magpul. Black version.",
+    "5bc09a18d4351e003562b68e Name": "Magpul MBUS Gen2 flip-up rear sight",
+    "5bc09a18d4351e003562b68e ShortName": "MBUS RS",
+    "5bc09a18d4351e003562b68e Description": "The MBUS Gen2 removable flip-up rear sight, installed on the mount. Manufactured by Magpul.",
+    "5bc09a30d4351e00367fb7c8 Name": "Magpul MBUS Gen2 flip-up front sight",
+    "5bc09a30d4351e00367fb7c8 ShortName": "MBUS FS",
+    "5bc09a30d4351e00367fb7c8 Description": "The MBUS Gen2 removable flip-up front sight, installed on the mount. Manufactured by Magpul.",
+    "57ae0171245977343c27bfcf Name": "BelOMO PK-06 reflex sight",
+    "57ae0171245977343c27bfcf ShortName": "PK-06",
+    "57ae0171245977343c27bfcf Description": "A modern open reflex sight with automatic reticle brightness adjustment and switching between 3 reticle types, manufactured by Zenit-BelOMO.",
+    "5a32808386f774764a3226d9 Name": "Colt M4A1 5.56x45 assault rifle 2k17 NY",
+    "5a32808386f774764a3226d9 ShortName": "M4A1 2k17 NY",
+    "5b5f78fc86f77409407a7f90": "Assault rifles",
+    "59e6920f86f77411d82aa167 Name": "5.56x45mm FMJ",
+    "59e6920f86f77411d82aa167 ShortName": "FMJ",
+    "59e6920f86f77411d82aa167 Description": "A .223 Remington (5.56x45mm) FMJ cartridge with a 3.6 gram lead core bullet with a bimetallic jacket in a steel case; intended for hunting, home defense, and target practice. Despite its rudimentary design and not having the full energy of an intermediate cartridge, the bullet is capable of piercing through basic ballistic body protections.",
+    "6b07fb119c6c0d01350b9239": "5.56×45mm NATO",
+    "5b47574386f77428ca22b33b": "Rounds",
+    "5b47574386f77428ca22b346": "Ammo",
+    "5c06779c86f77426e00dd782 Name": "Bundle of wires",
+    "5c06779c86f77426e00dd782 ShortName": "Wires",
+    "5c06779c86f77426e00dd782 Description": "Pieces of various purpose wires. Might be usable for electronic purposes.",
+    "5b47574386f77428ca22b2ef": "Electronics",
+    "5b47574386f77428ca22b33e": "Barter items",
+    "5c06782b86f77426df5407d2 Name": "Capacitors",
+    "5c06782b86f77426df5407d2 ShortName": "Caps",
+    "5c06782b86f77426df5407d2 Description": "Various electrical capacitors. Useful in electrical engineering.",
+    "62a09cb7a04c0c5c6e0a84f8 Name": "Press pass (issued for NoiceGuy)",
+    "62a09cb7a04c0c5c6e0a84f8 ShortName": "Pass",
+    "62a09cb7a04c0c5c6e0a84f8 Description": "A press pass issued to the famous journalist and reporter of Tarkov - NoiceGuy.",
+    "5b47574386f77428ca22b2f1": "Valuables",
+    "699f0b877c23862b4b0ee19c Name": "Paradigm Shipping poster",
+    "699f0b877c23862b4b0ee19c ShortName": "Paradigm",
+    "699f0b877c23862b4b0ee19c Description": "A poster seemingly related to either a merger or acquisition involving TerraGroup. The acquired company, Paradigm, appears to be connected to maritime transport.",
+    "5b47574386f77428ca22b2f4": "Others"
   }
 }

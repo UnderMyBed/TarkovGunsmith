@@ -2,7 +2,7 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "rea
 import type { AttachablePart, BuilderMode, ItemAvailability, SlotNode } from "@tarkov/data";
 import { Button, Input, cn } from "@tarkov/ui";
 import { formatRub } from "./build-price.js";
-import { signedPercent } from "./details-panel.js";
+import { signedPercent } from "./percent.js";
 import { Delta, type Direction } from "./delta.js";
 import { useQuestName } from "./quest-names.js";
 import { shownAvailability } from "./shown-availability.js";
@@ -44,8 +44,6 @@ export interface SlotInspectorProps {
   onEscape?: (() => void) | undefined;
   /** The element's `id`: `useSlotSelection`'s `inspectorId`, which Enter in the tree focuses. */
   id?: string | undefined;
-  /** Given, a Close button heads the inspector: the phone's bottom sheet (`slot-sheet.tsx`). */
-  onClose?: (() => void) | undefined;
   /** Merged over the inspector's own panel classes. */
   className?: string | undefined;
 }
@@ -96,7 +94,6 @@ export function SlotInspector({
   pricesReady,
   onEscape,
   id,
-  onClose,
   className,
 }: SlotInspectorProps) {
   const questName = useQuestName();
@@ -168,8 +165,7 @@ export function SlotInspector({
     <section
       ref={sectionRef}
       id={id}
-      // In the phone's sheet the dialog carries this name; the section inside it takes none.
-      aria-label={onClose ? undefined : `${slot.label} options`}
+      aria-label={`${slot.label} options`}
       tabIndex={-1}
       onKeyDown={onKeyDown}
       className={cn(
@@ -178,7 +174,7 @@ export function SlotInspector({
       )}
     >
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3">
-        <div className={cn("flex min-w-0 gap-3", onClose && "w-full items-start justify-between")}>
+        <div className="flex min-w-0 gap-3">
           <div className="flex min-w-0 flex-col gap-1">
             <h2 className="text-20 font-bold leading-tight">
               {slot.label}{" "}
@@ -192,24 +188,6 @@ export function SlotInspector({
               {fitted ? `Fitted: ${fitted.name}` : "Nothing fitted"}
             </p>
           </div>
-          {onClose && (
-            <Button
-              variant="secondary"
-              size="icon"
-              className="h-11 w-11 shrink-0"
-              aria-label="Close"
-              onClick={onClose}
-              // The sheet opens with focus here; the repeats of the key held to open it must not
-              // click it shut.
-              onKeyDown={(e) => {
-                if (e.repeat) e.preventDefault();
-              }}
-            >
-              <svg aria-hidden width="12" height="12" viewBox="0 0 12 12" fill="none">
-                <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.6" />
-              </svg>
-            </Button>
-          )}
         </div>
         <div className="flex flex-wrap items-end gap-2">
           {count > 0 && (

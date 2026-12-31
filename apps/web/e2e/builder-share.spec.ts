@@ -2,13 +2,17 @@ import type { Page, Route } from "@playwright/test";
 import { test, expect, expectNoLiveThirdParty, installUpstreamBoundary } from "./upstream.js";
 import { capturedItemName } from "./upstream-fixtures.js";
 import {
+  buildName,
+  expectFitted,
   expectPreset,
+  fittedNames,
   M4A1_LABEL,
   pickWeapon,
+  problems,
+  renameBuild,
+  shareBuild,
+  swapIn,
   weaponPicker,
-  fitButton,
-  selectSlot,
-  slotRow,
 } from "./builder-helpers.js";
 
 /**
@@ -55,38 +59,18 @@ const SOPMOD_II_COUNT = Object.keys(SOPMOD_II).length;
 
 const STATS = [
   "Ergonomics",
-  "Vertical recoil",
-  "Horizontal recoil",
-  "Weight",
-  "Accuracy",
+  "Vert. recoil",
+  "Horiz. recoil",
+  "Weight, kg",
+  "Accuracy, MOA",
   "Muzzle velocity",
-  "Sighting range",
-  "Capacity",
+  "Sight range, m",
+  "Magazine",
 ] as const;
 
-function attached(page: Page, count: number) {
-  return page.getByText(`${count} attached`, { exact: true });
-}
-
-/**
- * Each slot row's path and the name of the part fitted there, read from the row's own item
- * cell (`slot-tree.tsx`: the `data-fitted-part` span). Rows with nothing fitted are left out.
- */
-function fittedParts(page: Page): Promise<Record<string, string>> {
-  return page.evaluate(() =>
-    Object.fromEntries(
-      Array.from(
-        document.querySelectorAll<HTMLElement>('[role="treeitem"][data-slot-path]'),
-      ).flatMap((d) => {
-        const name = d.querySelector("[data-fitted-part]")?.textContent;
-        return name ? [[d.dataset.slotPath ?? "", name]] : [];
-      }),
-    ),
-  );
-}
-
-/** Every stat the stat strip and the Details panel show, label to value. */
+/** Every stat the page shows, label to value. */
 async function stats(page: Page): Promise<Record<string, string>> {
+  await page.getByText("More stats", { exact: true }).click();
   const out: Record<string, string> = {};
   for (const label of STATS) {
     out[label] = await page
@@ -97,23 +81,6 @@ async function stats(page: Page): Promise<Record<string, string>> {
       .innerText();
   }
   return out;
-}
-
-/** Each slot row's path and what its tree row says is fitted there. */
-function slotRows(page: Page): Promise<Record<string, string>> {
-  return page.evaluate(() =>
-    Object.fromEntries(
-      Array.from(document.querySelectorAll<HTMLElement>('[role="treeitem"][data-slot-path]')).map(
-        (d) => [d.dataset.slotPath ?? "", d.textContent ?? ""],
-      ),
-    ),
-  );
-}
-
-async function fitPart(page: Page, slotPath: string, name: string) {
-  await selectSlot(page, slotPath);
-  await fitButton(page, name).click();
-  await expect(slotRow(page, slotPath)).toContainText(name);
 }
 
 function serve(page: Page, id: string, body: unknown) {
@@ -130,24 +97,23 @@ test.describe("Builder share links", () => {
     await page.goto("/builder", { waitUntil: "networkidle" });
     await pickWeapon(page);
     await expectPreset(page, /^M4A1 Carbine/);
-    await fitPart(page, "mod_pistol_grip", MOE_GRIP_NAME);
-    await fitPart(page, "mod_magazine", PMAG_NAME);
-    await expect(attached(page, 12)).toBeVisible();
-    await page.getByLabel("Build name").fill("Round trip");
+    await swapIn(page, "mod_pistol_grip", MOE_GRIP_NAME);
+    await swapIn(page, "mod_magazine", PMAG_NAME);
+    await expectFitted(page, 12);
+    await renameBuild(page, "Round trip");
 
-    const sharedRows = await slotRows(page);
+    const sharedParts = await fittedNames(page);
     const sharedStats = await stats(page);
     // What the reader must match is really on the page: the swapped parts, and a value for
     // every stat.
-    expect(sharedRows.mod_pistol_grip).toContain(MOE_GRIP_NAME);
-    expect(sharedRows.mod_magazine).toContain(PMAG_NAME);
-    expect(Object.keys(sharedRows).length).toBeGreaterThan(12);
+    expect(sharedParts.mod_pistol_grip).toBe(MOE_GRIP_NAME);
+    expect(sharedParts.mod_magazine).toBe(PMAG_NAME);
     for (const label of STATS) expect(sharedStats[label], label).toMatch(/\d/);
 
     const posted = page.waitForResponse(
       (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/builds",
     );
-    await page.getByRole("button", { name: "Share build" }).click();
+    await shareBuild(page);
     const response = await posted;
     expect(response.status()).toBe(201);
     const { id } = (await response.json()) as { id: string };
@@ -157,7 +123,6 @@ test.describe("Builder share links", () => {
       attachments: { mod_pistol_grip: MOE_GRIP, mod_magazine: PMAG },
       name: "Round trip",
     });
-    await expect(page.getByText("Build URL copied")).toBeVisible();
 
     // A visitor with nothing stored: no draft, no profile, a first visit's theorycraft.
     const context = await browser.newContext();
@@ -166,10 +131,10 @@ test.describe("Builder share links", () => {
       const escaped = await installUpstreamBoundary(reader, "fresh");
       await reader.goto(`/builder/${id}`, { waitUntil: "networkidle" });
 
-      await expect(attached(reader, 12)).toBeVisible({ timeout: 15_000 });
+      await expectFitted(reader, 12);
       await expect(weaponPicker(reader)).toHaveValue(M4A1_LABEL);
-      await expect(reader.getByLabel("Build name")).toHaveValue("Round trip");
-      expect(await slotRows(reader)).toEqual(sharedRows);
+      await expect(buildName(reader, "Round trip")).toBeVisible();
+      expect(await fittedNames(reader)).toEqual(sharedParts);
       expect(await stats(reader)).toEqual(sharedStats);
       expectNoLiveThirdParty(escaped);
     } finally {
@@ -215,22 +180,22 @@ test.describe("Builder share links", () => {
       });
       await page.goto(`/builder/${id}`, { waitUntil: "networkidle" });
 
-      await expect(attached(page, SOPMOD_II_COUNT)).toBeVisible({ timeout: 15_000 });
+      await expectFitted(page, SOPMOD_II_COUNT);
       await expect(weaponPicker(page)).toHaveValue(M4A1_LABEL);
-      await expect(page.getByText(/couldn't be placed on this weapon/)).toHaveCount(0);
+      await expect(problems(page)).toHaveCount(0);
       // Every part in the slot it was saved in, by name: a migration that moved or swapped
       // parts would still fit nineteen of them.
-      expect(await fittedParts(page)).toEqual(
+      expect(await fittedNames(page)).toEqual(
         Object.fromEntries(
           Object.entries(SOPMOD_II).map(([path, itemId]) => [path, capturedItemName(itemId)]),
         ),
       );
-      await expect(page.getByLabel("Build name")).toHaveValue(
-        version >= 4 ? `v${version} SOPMOD` : "",
-      );
-      if (version >= 4) {
-        await expect(page.getByLabel("Notes")).toHaveValue("Saved long ago");
-      }
+      await expect(
+        buildName(page, version >= 4 ? `v${version} SOPMOD` : "M4A1 build"),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Share", exact: true }).click();
+      await expect(page.getByLabel("Notes")).toHaveValue(version >= 4 ? "Saved long ago" : "");
+      await page.getByRole("button", { name: "Close" }).click();
 
       // The author's profile arrives under the current quest names, level defaulted.
       await expect(

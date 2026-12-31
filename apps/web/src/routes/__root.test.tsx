@@ -29,7 +29,7 @@ describe("__root shell (header nav, footer)", () => {
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     // The wordmark moves into the workbench bar and still leads home.
     expect(within(bar).getByRole("link", { name: "TarkovGunsmith" })).toHaveAttribute("href", "/");
-    expect(within(bar).getByRole("link", { name: "Compare" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Compare two shared builds" })).toHaveAttribute(
       "href",
       "/builder/compare",
     );

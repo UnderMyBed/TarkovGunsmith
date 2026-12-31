@@ -1,14 +1,14 @@
 import type { Page, Route } from "@playwright/test";
 import { test, expect } from "./upstream.js";
-import { choosePreset, expectPreset, pickWeapon, stat } from "./builder-helpers.js";
+import { choosePreset, expectFitted, expectPreset, pickWeapon, stat } from "./builder-helpers.js";
 
 /**
- * The stat strip's and Details panel's stats, each in its unit, for two captured M4A1 presets (#220). The expected
+ * The build page's stats, each in its unit, for two captured M4A1 presets (#220). The expected
  * figures follow from the captured records: MOA is the parts' summed centerOfImpact at
  * 100/2.9089 MOA per cm, the accuracy modifiers then scaling it; muzzle velocity is the default
  * ammo's (M855, 922 m/s) times the summed velocity percents; sighting range is the longest of the
- * weapon's and its sights'. Upstream publishes 2.17 and 2.75 MOA for these presets, which is
- * the base figure shown under each.
+ * weapon's and its sights'. Upstream publishes 2.17 and 2.75 MOA for these presets, before
+ * accuracy modifiers.
  */
 
 async function expectStat(page: Page, label: string, value: string, detail?: string) {
@@ -25,15 +25,16 @@ test.describe("Builder stats", () => {
     await pickWeapon(page);
     await expectPreset(page, /^M4A1 Carbine/);
 
+    await page.getByText("More stats", { exact: true }).click();
     // (0.01 + 0.053) cm through the 14.5" barrel; no part carries an accuracy modifier.
-    await expectStat(page, "Accuracy", "2.17 MOA", "base 2.17 · accuracy 0%");
-    await expectStat(page, "Muzzle velocity", "922 m/s", "M855 · 0%");
+    await expectStat(page, "Accuracy, MOA", "2.17", "Same as stock");
+    await expectStat(page, "Muzzle velocity", "922 m/s with M855");
     await expectStat(page, "Effective distance", "500 m");
     // The fitted scope's 600 m outranges the weapon's own 100 m.
-    await expectStat(page, "Sighting range", "600 m");
-    await expectStat(page, "Fire rate", "800 rpm");
-    await expectStat(page, "Capacity", "30 rds");
-    await expectStat(page, "Load/unload modifier", "0%");
+    await expectStat(page, "Sight range, m", "600");
+    await expectStat(page, "Fire rate", "800 rounds a minute");
+    await expectStat(page, "Magazine", "30 rounds");
+    await expectStat(page, "Load and unload time", "0%");
     await expectStat(page, "Malfunction chance", "8%");
   });
 
@@ -45,11 +46,12 @@ test.describe("Builder stats", () => {
     await expectPreset(page, /^M4A1 Carbine/);
     await choosePreset(page, /^M4A1 SOPMOD II/);
 
+    await page.getByText("More stats", { exact: true }).click();
     // The 10.3" barrel's 0.07 cm sets the base; a +3% accuracy part tightens it to 2.67.
-    await expectStat(page, "Accuracy", "2.67 MOA", "base 2.75 · accuracy +3%");
+    await expectStat(page, "Accuracy, MOA", "2.67", "0.50 worse");
     // −11% from the barrel and +0.7% from a part: 922 × 0.897.
-    await expectStat(page, "Muzzle velocity", "827 m/s", "M855 · −10.3%");
-    await expectStat(page, "Sighting range", "800 m");
+    await expectStat(page, "Muzzle velocity", "827 m/s with M855");
+    await expectStat(page, "Sight range, m", "800", "Stock 600");
   });
 
   test("a build whose ergonomics sum below 0 shows the game's 0, with the sum on hover", async ({
@@ -83,16 +85,15 @@ test.describe("Builder stats", () => {
       }),
     );
     await page.goto(`/builder/${id}`, { waitUntil: "networkidle" });
-    await expect(page.getByText("9 attached", { exact: true })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/couldn't be placed on this weapon/)).toHaveCount(0);
+    await expectFitted(page, 9);
 
     const note = "−1 before the game's floor at 0";
     const cell = stat(page, "Ergonomics");
-    // The strip's value is the game's 0, with the plain sum on hover.
+    // The value is the game's 0, with the plain sum on hover.
     const value = cell.locator("dd").first();
     await expect(value).toHaveText("0");
     await expect(value).toHaveAttribute("title", note);
-    // Under it: stock 48, and the delta −48 (named "worse") against the floored 0.
-    await expect(cell.locator("dd").nth(1)).toHaveText("48 stock −48 worse");
+    // Under it, the difference from the Carbine preset is measured from the floored 0.
+    await expect(cell.locator("dd").nth(1)).toHaveText(/ worse$/);
   });
 });

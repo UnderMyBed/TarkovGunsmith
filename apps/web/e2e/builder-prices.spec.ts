@@ -1,7 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 import { test, expect } from "./upstream.js";
 import { upstreamFixtureBody } from "./upstream-fixtures.js";
-import { pickWeapon, stat, weaponPicker, slotRow } from "./builder-helpers.js";
+import { card, pickWeapon, stat, weaponPicker } from "./builder-helpers.js";
 
 /**
  * Live prices (#212): a Web Worker fetches upstream's `items` document and posts back only the
@@ -15,7 +15,7 @@ const M4A1 = "5447a9cd4bdc2dbd208b4567";
 async function pickM4A1(page: Page): Promise<void> {
   await expect(weaponPicker(page)).toBeEnabled({ timeout: 15_000 });
   await pickWeapon(page);
-  await expect(slotRow(page, "mod_reciever")).toBeVisible();
+  await expect(card(page, "mod_reciever")).toBeVisible();
 }
 
 test.describe("Builder prices", () => {
@@ -49,8 +49,7 @@ test.describe("Builder prices", () => {
 
     // Until prices arrive the build has no cost, and a budget cannot be checked.
     await expect(page.getByText("Prices loading…", { exact: true })).toBeVisible();
-    await expect(page.getByTestId("build-cost")).toHaveCount(0);
-    await expect(stat(page, "Cost")).toHaveText("Cost—Waiting for prices");
+    await expect(stat(page, "Price").locator("dd").nth(1)).toHaveText("Waiting for prices");
     await page.getByRole("button", { name: "Optimize", exact: true }).click();
     const budget = page.getByLabel("Budget");
     await expect(budget).toBeDisabled();
@@ -67,9 +66,7 @@ test.describe("Builder prices", () => {
     await expect(page.getByText(/^Prices as of /)).toBeVisible({ timeout: 15_000 });
     // The seeded build is exactly the M4A1 Carbine preset, so it costs the preset's own flea
     // price and nothing more: its parts come with it.
-    await expect(page.getByTestId("build-cost")).toHaveText(
-      "Cost₽26,666as the M4A1 Carbine preset",
-    );
+    await expect(stat(page, "Price").locator("dd").first()).toHaveText("₽26,666");
   });
 
   test("that fail to load leave the Builder working, every price unknown", async ({ page }) => {
@@ -86,8 +83,7 @@ test.describe("Builder prices", () => {
         exact: true,
       }),
     ).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("build-cost")).toHaveCount(0);
-    await expect(stat(page, "Cost")).toHaveText("Cost—No prices");
+    await expect(stat(page, "Price").locator("dd").nth(1)).toHaveText("Prices didn't load");
     // Asked once and retried once, each a `no-cache` request and a fallback to the HTTP cache,
     // which holds no copy and so asks upstream too; the components mounted since do not ask.
     expect(asked).toBe(4);

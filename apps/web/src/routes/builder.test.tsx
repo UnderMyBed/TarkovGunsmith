@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { cardFor, fittedParts, optionFor, statOf } from "../test/build-page.js";
 import { renderRoute } from "../test/render-route.js";
 import { createTestClient } from "../test/test-client.js";
 import { createTestBuilderData } from "../test/test-builder-data.js";
@@ -32,11 +33,6 @@ afterEach(() => {
   localStorage.clear();
 });
 
-/** A stat's value: the `<dd>` after its `<dt>`, in the stat strip or the Details panel. */
-function stat(label: string): HTMLElement {
-  return screen.getByText(label, { selector: "dt" }).nextElementSibling as HTMLElement;
-}
-
 const presetSelect = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Preset" });
 const selectedPreset = () => presetSelect().selectedOptions[0]?.textContent ?? "";
 const presetOption = (name: RegExp) =>
@@ -46,30 +42,13 @@ const presetOption = (name: RegExp) =>
  * Pick the fixture M4A1 (which starts from its default preset: the muzzle and the stock), then
  * clear it with the Empty preset.
  */
-/**
- * Select the slot tree's row labelled `slot`, and return the inspector's row for the part whose
- * text matches `name`.
- */
-async function partIn(
-  user: ReturnType<typeof userEvent.setup>,
-  slot: string,
-  name: RegExp,
-): Promise<HTMLElement> {
-  await user.click(screen.getByRole("treeitem", { name: new RegExp(`^${slot}\\b`) }));
-  const row = within(screen.getByRole("list", { name: "Parts" }))
-    .getAllByRole("listitem")
-    .find((li) => name.test(li.textContent ?? ""));
-  if (!row) throw new Error(`no ${String(name)} in the ${slot} inspector`);
-  return row;
-}
-
 async function selectFixtureWeapon(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByText("1 weapons available on your profile");
   await pickWeapon(user);
-  // Slot tree only appears once useWeaponTree resolves.
-  await screen.findByText("2 attached", { exact: true });
+  // The parts only appear once useWeaponTree resolves.
+  await waitFor(() => expect(fittedParts()).toHaveLength(2));
   await user.selectOptions(presetSelect(), presetOption(/^Empty/));
-  await screen.findByText("0 attached", { exact: true });
+  await waitFor(() => expect(fittedParts()).toHaveLength(0));
 }
 
 describe("/builder", () => {
@@ -79,7 +58,7 @@ describe("/builder", () => {
     await screen.findByText("1 weapons available on your profile");
     await pickWeapon(user);
 
-    expect(await screen.findByText("2 attached", { exact: true })).toBeInTheDocument();
+    await waitFor(() => expect(fittedParts()).toHaveLength(2));
     expect(selectedPreset()).toMatch(/^M4A1 Default \(default\)/);
     // Progression mode: the other preset says what it needs.
     expect(presetOption(/^M4A1 Stock/)).toHaveTextContent("Locked · Mechanic LL2");
@@ -97,43 +76,36 @@ describe("/builder", () => {
 
     await selectFixtureWeapon(user);
 
-    // Both fixture slots resolved from the weapon's raw `properties.slots`.
-    expect(screen.getByRole("treeitem", { name: /^Muzzle\b/ })).toBeInTheDocument();
-    expect(screen.getByText("Stock")).toBeInTheDocument();
-    // Stock spec (no mods attached yet).
-    expect(stat("Mods attached")).toHaveTextContent("0");
+    // Both fixture slots resolved from the weapon's raw `properties.slots`, both open.
+    expect(screen.getByRole("button", { name: /^Add muzzle/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Add stock/ })).toBeInTheDocument();
     // The bare gun item's own stats, as upstream publishes them, not an assembled weapon's:
     // #213 shipped from a fixture that gave the receiver 3.4 kg and 47 ergonomics.
-    expect(stat("Ergonomics")).toHaveTextContent(/^48$/);
-    expect(stat("Vertical recoil")).toHaveTextContent(/^119$/);
-    expect(stat("Horizontal recoil")).toHaveTextContent(/^342$/);
-    expect(stat("Weight")).toHaveTextContent("0.75 kg");
+    expect(statOf("Ergonomics")).toHaveTextContent(/^48$/);
+    expect(statOf("Vert. recoil")).toHaveTextContent(/^119$/);
+    expect(statOf("Horiz. recoil")).toHaveTextContent(/^342$/);
+    expect(statOf("Weight, kg")).toHaveTextContent(/^0\.75$/);
   });
 
-  it("attaching an available mod updates the mod count; a locked mod renders a Locked pill with its gate", async () => {
+  it("fits a part that can be bought, and says what a locked one needs", async () => {
     const user = userEvent.setup();
     await renderRoute("/builder");
     await selectFixtureWeapon(user);
 
-    const stockButton = await partIn(user, "Stock", /AR-15 Magpul MOE Carbine stock \(FDE\)/);
-    // mod-stock (the MOE stock) needs Peacekeeper LL3; DEFAULT_PROFILE's traders are all LL1
-    // and flea is off,
-    // so itemAvailability has no satisfying path — the SlotInspector renders it LOCKED with the
-    // cheapest unmet requirement alongside it.
-    expect(within(stockButton).getByText("Locked")).toBeInTheDocument();
-    expect(within(stockButton).getByText("Peacekeeper LL3")).toBeInTheDocument();
+    // DEFAULT_PROFILE's traders are all LL1 and its flea is off: the MOE stock needs
+    // Peacekeeper LL3, the A2 flash hider Mechanic LL1.
+    await user.click(cardFor("Add stock"));
+    expect(optionFor(/MOE Carbine stock \(FDE\)/)).toHaveTextContent("Peacekeeper LL3");
 
-    const muzzleButton = await partIn(user, "Muzzle", /AR-15 Colt USGI A2 5.56x45 flash hider/);
-    // mod-muzzle (the A2 flash hider) needs only Mechanic LL1, available under the default profile.
-    expect(within(muzzleButton).getByText("LL1")).toBeInTheDocument();
-
-    await user.click(within(muzzleButton).getByRole("button", { name: /^Fit / }));
-
-    expect(await screen.findByText("1 attached")).toBeInTheDocument();
-    expect(stat("Mods attached")).toHaveTextContent("1");
+    await user.click(cardFor("Add muzzle"));
+    const muzzle = optionFor(/Colt USGI A2/);
+    expect(muzzle).toHaveTextContent("Mechanic LL1");
+    await user.click(within(muzzle).getByRole("button", { name: /^Fit / }));
+    expect(fittedParts()).toHaveLength(1);
+    expect(optionFor(/Colt USGI A2/)).toHaveTextContent("Fitted");
   });
 
-  it("shares the current build: POSTs it, shows the copied-URL toast, and writes to the clipboard", async () => {
+  it("shares the build from the dialog: nothing is sent before Copy link, and a change after it drops the link", async () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(window.navigator, "clipboard", {
@@ -151,44 +123,78 @@ describe("/builder", () => {
     await renderRoute("/builder");
     await selectFixtureWeapon(user);
 
-    await user.click(screen.getByRole("button", { name: "Share build" }));
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    const dialog = screen.getByRole("dialog", { name: "Share this build" });
+    await user.type(within(dialog).getByLabelText("Notes"), "For night raids");
+    await user.click(within(dialog).getByRole("checkbox", { name: /^Attach my progression/ }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "Copy link" }));
 
-    // The toast is a status; so is the weapon picker's (silent) result count.
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("status").some((el) => el.textContent?.includes("Build URL copied")),
-      ).toBe(true),
+    expect(await within(dialog).findByLabelText("Link copied")).toHaveValue(
+      `${window.location.origin}/builder/abcdefgh`,
     );
-    expect(screen.getByText(/\/builder\/abcdefgh/)).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/builds",
       expect.objectContaining({ method: "POST" }),
     );
+    const sent = JSON.parse(
+      (fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string,
+    ) as object;
+    expect(sent).toMatchObject({
+      description: "For night raids",
+      profileSnapshot: { flea: false },
+    });
     // Assert on the mock we created, not on navigator.clipboard.writeText — reading the
     // method back off the object detaches it, which `no-unbound-method` correctly flags.
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining("/builder/abcdefgh"));
-    // The workbench bar marks the build shared.
-    expect(screen.getByText("Shared")).toBeInTheDocument();
+
+    await user.type(within(dialog).getByLabelText("Name"), "Night raid");
+    expect(within(dialog).queryByLabelText("Link copied")).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Copy link" })).toBeInTheDocument();
   });
 
-  it("opens the optimizer from the stat strip once a weapon is picked, and round-trips back to the editor", async () => {
+  it("gives the link to copy by hand when the clipboard refuses, and says when it can't be made", async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(window.navigator, "clipboard", {
+      value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
+      configurable: true,
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValue(
+        new Response(JSON.stringify({ id: "abcdefgh", url: "ignored" }), { status: 201 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    await renderRoute("/builder");
+    await selectFixtureWeapon(user);
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    await user.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The link couldn't be made.");
+    await user.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(await screen.findByLabelText("Copy this link to share the build")).toHaveValue(
+      `${window.location.origin}/builder/abcdefgh`,
+    );
+  });
+
+  it("opens the optimizer once a weapon is picked, and round-trips back to the editor", async () => {
     const user = userEvent.setup();
     await renderRoute("/builder");
     await selectFixtureWeapon(user);
 
     await user.click(screen.getByRole("button", { name: "Optimize" }));
 
-    // The workbench switches into optimize mode: the side panel takes the inspector's place
-    // and the Build panel shows the slot tree with pins.
+    // The workbench switches into optimize mode: its panel takes the swap panel's place
+    // and the slot tree with pins the board's.
     expect(await screen.findByRole("complementary", { name: "Optimizer" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Build with proposed changes" })).toBeInTheDocument();
     expect(screen.getByRole("tree", { name: "Slots" })).toBeInTheDocument();
-    // The editor's Build panel is gone while the optimizer is showing, and so is Optimize.
-    expect(screen.queryByRole("region", { name: "Build" })).not.toBeInTheDocument();
+    // The board is gone while the optimizer is showing, and so is Optimize.
+    expect(screen.queryByRole("region", { name: "All parts" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Optimize" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Close the optimizer" }));
-    expect(await screen.findByRole("region", { name: "Build" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "All parts" })).toBeInTheDocument();
     expect(screen.queryByRole("complementary", { name: "Optimizer" })).not.toBeInTheDocument();
   });
 
@@ -215,8 +221,8 @@ describe("/builder", () => {
 
     await user.click(screen.getByRole("button", { name: /Back to editor/ }));
 
-    // Back in the editor view: the empty Build panel says what to do.
-    expect(await screen.findByText("No weapon selected")).toBeInTheDocument();
+    // Back in the editor view: the empty page says what to do.
+    expect(await screen.findByText("No gun picked")).toBeInTheDocument();
   });
 
   it("opens the compare-from-build dialog and hands off to /builder/compare on confirm", async () => {
@@ -234,14 +240,16 @@ describe("/builder", () => {
     expect(screen.queryByText("Compare this build")).not.toBeInTheDocument();
   });
 
-  it("offers Compare as a link to the Compare page before a weapon is picked", async () => {
+  it("offers the Compare page but no build actions before a weapon is picked", async () => {
     await renderRoute("/builder");
-    await screen.findByText("No weapon selected");
-    expect(screen.getByRole("link", { name: "Compare" })).toHaveAttribute(
+    await screen.findByText("No gun picked");
+    expect(screen.getByRole("link", { name: "Compare two shared builds" })).toHaveAttribute(
       "href",
       "/builder/compare",
     );
-    expect(screen.queryByRole("button", { name: "Share build" })).not.toBeInTheDocument();
+    for (const name of ["Share", "Compare", "Undo"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
   });
 
   it("surfaces a data error when the items resource fails to load", async () => {
@@ -259,22 +267,19 @@ describe("/builder on a first visit", () => {
     await screen.findByText("1 weapons");
     expect(screen.getByText("Set your progression.")).toBeInTheDocument();
     await pickWeapon(user);
-    await screen.findByText("2 attached", { exact: true });
+    await waitFor(() => expect(fittedParts()).toHaveLength(2));
 
-    // The Peacekeeper LL3 stock is open in theorycraft, and the toggle is not offered there.
-    const stockButton = await partIn(user, "Stock", /AR-15 Magpul MOE Carbine stock \(FDE\)/);
-    expect(within(stockButton).queryByText("Locked")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Show all items")).not.toBeInTheDocument();
+    // The Peacekeeper LL3 stock is open in theorycraft.
+    await user.click(cardFor("Stock:"));
+    const stock = () => optionFor(/MOE Carbine stock \(FDE\)/);
+    expect(stock()).toHaveTextContent("Peacekeeper LL3, ₽");
 
     await user.click(screen.getByRole("button", { name: "My progression…" }));
     const panel = screen.getByRole("dialog", { name: "Your progression" });
     await user.click(within(panel).getByRole("button", { name: "LL1" }));
     await screen.findByText("1 weapons available on your profile");
-    expect(
-      within(await partIn(user, "Stock", /AR-15 Magpul MOE Carbine stock \(FDE\)/)).getByText(
-        "Locked",
-      ),
-    ).toBeInTheDocument();
+    // LL1 can't buy the stock alone; it comes with the gun.
+    expect(stock()).toHaveTextContent("Comes with the gun");
   });
 });
 
@@ -286,7 +291,7 @@ describe("/builder optimize mode, in theorycraft with a profile set", () => {
     await renderRoute("/builder");
     await screen.findByText("1 weapons");
     await pickWeapon(user);
-    await screen.findByText("2 attached", { exact: true });
+    await waitFor(() => expect(fittedParts()).toHaveLength(2));
     // Set a profile, then go back to theorycraft: the profile is kept, set aside.
     await user.click(screen.getByRole("button", { name: "My progression…" }));
     const panel = screen.getByRole("dialog", { name: "Your progression" });
@@ -309,27 +314,24 @@ describe("/builder draft", () => {
   async function pickFixture(user: ReturnType<typeof userEvent.setup>) {
     await screen.findByText("1 weapons available on your profile");
     await pickWeapon(user);
-    await screen.findByText("2 attached", { exact: true });
+    await waitFor(() => expect(fittedParts()).toHaveLength(2));
   }
 
   it("restores the build after the page is opened again", async () => {
     const user = userEvent.setup();
     await renderRoute("/builder");
     await pickFixture(user);
-    await user.click(
-      // The default preset fitted it already, so this is its (inert) Fitted.
-      within(await partIn(user, "Muzzle", /AR-15 Colt USGI A2 5.56x45 flash hider/)).getByRole(
-        "button",
-        { name: /^(Fit|Fitted:) / },
-      ),
-    );
-    await user.type(screen.getByLabelText("Build name"), "Night raid");
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+    await user.type(screen.getByLabelText("Build name"), "Night raid{Enter}");
+    expect(screen.getByRole("button", { name: "Rename" })).toHaveFocus();
     cleanup();
 
     await renderRoute("/builder");
-    expect(await screen.findByDisplayValue("Night raid")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Night raid" }),
+    ).toBeInTheDocument();
     await waitFor(() => expect(weaponCombobox()).toHaveValue(M4A1_NAME));
-    expect(await screen.findByText("2 attached", { exact: true })).toBeInTheDocument();
+    await waitFor(() => expect(fittedParts()).toHaveLength(2));
   });
 
   it("opening the page with a draft writes nothing", async () => {
@@ -341,7 +343,7 @@ describe("/builder draft", () => {
     cleanup();
 
     await renderRoute("/builder");
-    await screen.findByText("2 attached", { exact: true });
+    await waitFor(() => expect(fittedParts()).toHaveLength(2));
     expect(localStorage.getItem(DRAFT_KEY)).toBe(stored);
   });
 
@@ -353,11 +355,11 @@ describe("/builder draft", () => {
 
     await user.click(screen.getByRole("button", { name: "New build" }));
     await user.click(screen.getByRole("button", { name: "Keep this build" }));
-    expect(screen.getByText("2 attached", { exact: true })).toBeInTheDocument();
+    expect(fittedParts()).toHaveLength(2);
 
     await user.click(screen.getByRole("button", { name: "New build" }));
     await user.click(screen.getByRole("button", { name: "Discard" }));
-    expect(await screen.findByText("No weapon selected")).toBeInTheDocument();
+    expect(await screen.findByText("No gun picked")).toBeInTheDocument();
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
   });
 
@@ -369,7 +371,7 @@ describe("/builder draft", () => {
     await renderRoute("/builder");
 
     await screen.findByText("1 weapons available on your profile");
-    expect(screen.getByText("No weapon selected")).toBeInTheDocument();
+    expect(screen.getByText("No gun picked")).toBeInTheDocument();
     expect(warn).toHaveBeenCalledTimes(1);
     expect(error).not.toHaveBeenCalled();
     expect(localStorage.getItem(DRAFT_KEY)).toBe("{not json");
@@ -423,7 +425,7 @@ describe("/builder draft when the game data fails", () => {
 
     net.fail = false;
     await user.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByDisplayValue("Mine")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Mine" })).toBeInTheDocument();
     expect(localStorage.getItem(DRAFT_KEY)).toBe(STORED);
   });
 

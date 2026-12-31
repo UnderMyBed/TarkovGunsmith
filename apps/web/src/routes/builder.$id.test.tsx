@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
+import { fittedParts } from "../test/build-page.js";
 import { renderRoute } from "../test/render-route.js";
 import { createTestClient } from "../test/test-client.js";
 import { createTestBuilderData } from "../test/test-builder-data.js";
@@ -29,7 +30,7 @@ const VALID_ID = "abcdefgh"; // 8 chars from the builds-api id alphabet.
  */
 async function expectNotSeeded(savedCount: number): Promise<void> {
   const select = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Preset" });
-  expect(screen.getByText(`${savedCount} attached`, { exact: true })).toBeInTheDocument();
+  expect(fittedParts()).toHaveLength(savedCount);
   await waitFor(() => expect(select.options.length).toBeGreaterThan(2));
   expect(select.selectedOptions[0]).toHaveTextContent("Custom parts");
 }
@@ -111,11 +112,10 @@ describe("/builder/$id", () => {
     expect(await screen.findByText(/Loaded build/)).toBeInTheDocument();
     expect(screen.getByText(VALID_ID)).toBeInTheDocument();
 
-    expect(await screen.findByText("1 attached")).toBeInTheDocument();
+    await waitFor(() => expect(fittedParts()).toHaveLength(1));
     expect(
-      await screen.findByText(/1 mod from the saved build couldn't be placed on this weapon\./),
+      await screen.findByText("A part of this build is no longer in the game."),
     ).toBeInTheDocument();
-    expect(screen.getByText("mod-vanished — not a part the Builder knows")).toBeInTheDocument();
     await expectNotSeeded(1);
   });
 
@@ -135,9 +135,9 @@ describe("/builder/$id", () => {
     );
     await renderRoute(`/builder/${VALID_ID}`);
 
-    expect(await screen.findByText("1 attached")).toBeInTheDocument();
+    await waitFor(() => expect(fittedParts()).toHaveLength(1));
     expect(
-      await screen.findByText(/1 mod from the saved build couldn't be placed on this weapon\./),
+      await screen.findByText(/^A part of this build doesn't fit the gun: /),
     ).toBeInTheDocument();
   });
 
@@ -158,7 +158,7 @@ describe("/builder/$id", () => {
     expect(await screen.findByText(/Loaded build/)).toBeInTheDocument();
     // `migrateV1ToV2` walks the resolved slot tree and places "mod-muzzle" into the one slot
     // whose `allowedItemIds` contains it (`mod_muzzle`) — landing as a single v2 attachment.
-    expect(await screen.findByText("1 attached")).toBeInTheDocument();
+    await waitFor(() => expect(fittedParts()).toHaveLength(1));
     await expectNotSeeded(1);
   });
 });
@@ -180,7 +180,7 @@ describe("/builder/$id edits", () => {
       vi.fn().mockImplementation(() => Promise.resolve(jsonResponse(SHARED))),
     );
     await renderRoute(`/builder/${VALID_ID}`);
-    await screen.findByText("1 attached");
+    await waitFor(() => expect(fittedParts()).toHaveLength(1));
     // Opening it writes nothing.
     expect(localStorage.getItem(sharedDraftKey(VALID_ID))).toBeNull();
     expect(screen.queryByText("Edited from the shared build")).not.toBeInTheDocument();
@@ -188,7 +188,7 @@ describe("/builder/$id edits", () => {
     await chooseEmptyPreset(user);
     // The shared parts match no preset, so the picker asks before replacing them.
     await user.click(await screen.findByRole("button", { name: "Replace" }));
-    expect(await screen.findByText("0 attached")).toBeInTheDocument();
+    await waitFor(() => expect(fittedParts()).toHaveLength(0));
     expect(screen.getByText("Edited from the shared build")).toBeInTheDocument();
     expect(localStorage.getItem(sharedDraftKey(VALID_ID))).not.toBeNull();
     // The /builder draft is another build.
@@ -197,12 +197,12 @@ describe("/builder/$id edits", () => {
 
     await renderRoute(`/builder/${VALID_ID}`);
     expect(await screen.findByText("Edited from the shared build")).toBeInTheDocument();
-    expect(await screen.findByText("0 attached")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("Shared one")).toBeInTheDocument();
+    await waitFor(() => expect(fittedParts()).toHaveLength(0));
+    expect(screen.getByRole("heading", { level: 1, name: "Shared one" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Revert" }));
     await user.click(screen.getByRole("button", { name: "Keep my edits" }));
-    expect(screen.getByText("0 attached")).toBeInTheDocument();
+    expect(fittedParts()).toHaveLength(0);
     expect(localStorage.getItem(sharedDraftKey(VALID_ID))).not.toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Revert" }));
@@ -210,7 +210,7 @@ describe("/builder/$id edits", () => {
       screen.getByText("Discard your edits and go back to the shared build?"),
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Discard" }));
-    expect(await screen.findByText("1 attached")).toBeInTheDocument();
+    await waitFor(() => expect(fittedParts()).toHaveLength(1));
     expect(screen.queryByText("Edited from the shared build")).not.toBeInTheDocument();
     expect(localStorage.getItem(sharedDraftKey(VALID_ID))).toBeNull();
   });
@@ -244,10 +244,10 @@ describe("/builder/$id edits across a refetch", () => {
         ),
     );
     const { queryClient } = await renderRoute(`/builder/${VALID_ID}`);
-    await screen.findByText("1 attached");
+    await waitFor(() => expect(fittedParts()).toHaveLength(1));
     await chooseEmptyPreset(user);
     await user.click(await screen.findByRole("button", { name: "Replace" }));
-    await screen.findByText("0 attached");
+    await waitFor(() => expect(fittedParts()).toHaveLength(0));
     const stored = localStorage.getItem(sharedDraftKey(VALID_ID));
     expect(stored).not.toBeNull();
     return { user, net, queryClient, stored };
@@ -260,7 +260,7 @@ describe("/builder/$id edits across a refetch", () => {
       await queryClient.refetchQueries({ queryKey: ["build", VALID_ID] });
     });
     await settle();
-    expect(screen.getByText("0 attached")).toBeInTheDocument();
+    expect(fittedParts()).toHaveLength(0);
     expect(screen.queryByText("Couldn't reach build storage")).not.toBeInTheDocument();
 
     net.fail = false;
@@ -268,7 +268,8 @@ describe("/builder/$id edits across a refetch", () => {
       await queryClient.refetchQueries({ queryKey: ["build", VALID_ID] });
     });
     await settle();
-    await user.type(screen.getByLabelText("Build name"), "X");
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+    await user.type(screen.getByLabelText("Build name"), "{End}X{Enter}");
     const stored = JSON.parse(localStorage.getItem(sharedDraftKey(VALID_ID)) ?? "") as {
       build: { attachments: object; name: string };
     };
@@ -290,11 +291,12 @@ describe("/builder/$id edits across a refetch", () => {
       await reset;
     });
     await settle();
-    expect(await screen.findByText("0 attached")).toBeInTheDocument();
+    await waitFor(() => expect(fittedParts()).toHaveLength(0));
     expect(screen.getByText("Edited from the shared build")).toBeInTheDocument();
     expect(localStorage.getItem(sharedDraftKey(VALID_ID))).toBe(stored);
 
-    await user.type(screen.getByLabelText("Build name"), "X");
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+    await user.type(screen.getByLabelText("Build name"), "{End}X{Enter}");
     const after = JSON.parse(localStorage.getItem(sharedDraftKey(VALID_ID)) ?? "") as {
       build: { attachments: object; name: string };
     };

@@ -4,7 +4,7 @@ import { cn } from "../lib/cn.js";
 
 const CDN_BASE = "https://assets.tarkov.dev";
 
-export type IconVariant = "icon" | "grid-image" | "base-image";
+export type IconVariant = "icon" | "grid-image" | "base-image" | "512";
 
 /**
  * Build the CDN URL for a tarkov-api item icon.

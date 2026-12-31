@@ -48,6 +48,23 @@
   /* A row the optimizer proposes to change. Foreground on it is 11.0:1; dim text 5.5:1. */
   --color-proposed: #263040;
 
+  /* The build page's bench: the light grey the game shows guns on, so dark parts read. Text on
+   * it is `bench-ink` (5.9:1, 8.3:1 on a part card), or `bench-ink-2` for the second line. */
+  --color-bench: #8f938c;
+  --color-bench-card: #a6aaa2;
+  --color-bench-selected: #f1f0ea;
+  --color-bench-line: #4b4f4a;
+  --color-bench-ink: #121416;
+  --color-bench-ink-2: #262a26;
+  /* A part on the bench that is a problem, always with words: 5.0:1 on a part card. */
+  --color-bench-bad: #6a1d00;
+
+  /* Something wrong with a build, and the panel that asks before parts come off. */
+  --color-warning: #3a2a1e;
+  --color-warning-foreground: #f7d9c4;
+  --color-warning-link: #ffc9a3;
+  --color-ask: #2a2320;
+
   /* Strokes + inputs */
   --color-border: #34383f;
   --color-border-strong: #454a53;

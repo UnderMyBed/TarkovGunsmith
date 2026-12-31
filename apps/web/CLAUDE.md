@@ -52,6 +52,7 @@ Production setup + verification + rotation commands live in [`docs/operations/lo
 - **File-based routes only.** Files in `src/routes/` become routes. The plugin generates `route-tree.gen.ts` automatically.
 - **Page components get a route file.** A new feature (e.g. `/widgets`) gets `src/routes/widgets.tsx` with the route definition + page component inline, OR delegates to `src/features/<name>/`.
 - **Parked pages.** Features hidden from the UI keep their page component in `src/features/<name>/` and a route file that only redirects to `/builder`. To un-park one, re-add `createFileRoute` with the component to its route file and add its nav entry in `__root.tsx`.
+- **The build page** is `src/features/builder/bench/`: `bench.tsx` composes it, the `.ts` modules beside it hold its rules (which area a slot belongs to, what a swap costs, what the build price covers, what is wrong with a build), and `useBuilderState.ts` holds the build with its undo history. One column (`useNarrowLayout`) shows the parts and the swap panel in turns. `src/test/m4a1-24.ts` is the 24-part M4A1 it is designed against, and unit tests and Playwright both use it.
 - **Data via `@tarkov/data` hooks.** Never call `fetch` or the JSON API directly from a route file.
 - **UI via `@tarkov/ui` primitives.** Shadcn-CLI inline if a primitive isn't there yet, then extract upstream in a follow-up.
 - **`src/route-tree.gen.ts` is generated.** Excluded from coverage, formatting will rewrite it as needed.

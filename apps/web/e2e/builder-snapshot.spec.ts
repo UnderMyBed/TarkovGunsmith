@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test, expect } from "./upstream.js";
-import { pickWeapon } from "./builder-helpers.js";
+import { expectFitted, pickWeapon, problems } from "./builder-helpers.js";
 
 /**
  * The Builder runs on the build-time snapshot (#211): its weapons, parts and slots come from
@@ -66,11 +66,8 @@ test.describe("Builder snapshot", () => {
     );
     await page.goto("/builder/abcd2346", { waitUntil: "networkidle" });
 
-    await expect(page.getByText("1 attached")).toBeVisible({ timeout: 15_000 });
-    await expect(
-      page.getByText("1 mod from the saved build couldn't be placed on this weapon."),
-    ).toBeVisible();
-    await expect(page.getByText(`${BOGUS_PART} — not a part the Builder knows`)).toBeVisible();
+    await expectFitted(page, 1);
+    await expect(problems(page)).toContainText("A part of this build is no longer in the game.");
   });
 
   test("a tab opened before a deploy is told to reload", async ({ page }) => {

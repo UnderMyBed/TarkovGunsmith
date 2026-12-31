@@ -6,10 +6,14 @@ import {
   OPTIMIZER_CHANGED_SLOTS,
 } from "./upstream.js";
 import {
+  cardButton,
   choosePreset,
+  expectFitted,
   expectPreset,
   pickFirstWeapon as pickFirst,
   pickWeapon,
+  problems,
+  shareBuild,
   slotRow,
 } from "./builder-helpers.js";
 
@@ -34,11 +38,7 @@ async function pickFirstWeapon(page: Page): Promise<string | null> {
 /** New builds start from the weapon's default preset; these tests build from an empty weapon. */
 async function startEmpty(page: Page): Promise<void> {
   await choosePreset(page, /^Empty/);
-  await expect(attached(page, 0)).toBeVisible();
-}
-
-function attached(page: Page, count: number) {
-  return page.getByText(`${count} attached`, { exact: true });
+  await expectFitted(page, 0);
 }
 
 /** The tree's rows the proposal changes: the checkable ones. */
@@ -60,20 +60,7 @@ async function runAndWait(page: Page, changed: number): Promise<void> {
 const proposal = (page: Page) => page.getByRole("region", { name: "Proposal" });
 
 /** How many slots `min-recoil` changes on the M4A1 Carbine preset, over the captured document. */
-const OPTIMIZER_CARBINE_CHANGED_SLOTS = 12;
-
-/**
- * The changes still ticked after unticking that proposal's barrel: the barrel takes its gas
- * block and the suppressor below it, and the handguard (with its lower handguard and that one's
- * foregrip) goes too, because the new handguard clashes with the old barrel's gas block.
- */
-const OPTIMIZER_CARBINE_KEPT_WITHOUT_BARREL = 6;
-
-/**
- * The parts on the build those six changes make: the Carbine preset's 12, less the magazine,
- * the rear sight and the old stock's buttstock the changes take off, plus the new stock's.
- */
-const OPTIMIZER_CARBINE_ATTACHED_WITHOUT_BARREL = 10;
+const OPTIMIZER_CARBINE_CHANGED_SLOTS = 15;
 
 test.describe("builder optimize mode", () => {
   test("run, untick a change by keyboard, apply the rest; the build shares and survives a reload", async ({
@@ -111,7 +98,7 @@ test.describe("builder optimize mode", () => {
 
     await proposal(page).getByRole("button", { name: "Apply ticked changes" }).click();
     await expect(page).not.toHaveURL(/\?view=optimize/);
-    await expect(attached(page, kept)).toBeVisible();
+    await expectFitted(page, kept);
 
     // The applied build is the build: Share sends it, and a reload restores it from the draft.
     let shared: { attachments: Record<string, string> } | null = null;
@@ -124,13 +111,11 @@ test.describe("builder optimize mode", () => {
         body: JSON.stringify({ id: "abcd2400", url: "/api/builds/abcd2400" }),
       });
     });
-    await page.getByRole("button", { name: "Share build" }).click();
-    await expect(page.getByText("Build URL copied")).toBeVisible();
-    await expect(page.getByText(/\/builder\/abcd2400$/)).toBeVisible();
+    await shareBuild(page);
     expect(Object.keys(shared!.attachments)).toHaveLength(kept);
 
     await page.reload({ waitUntil: "networkidle" });
-    await expect(attached(page, kept)).toBeVisible({ timeout: 15_000 });
+    await expectFitted(page, kept);
   });
 
   for (const [objective, label, changed] of [
@@ -153,51 +138,37 @@ test.describe("builder optimize mode", () => {
 
       await proposal(page).getByRole("button", { name: "Apply ticked changes" }).click();
       await expect(page).not.toHaveURL(/\?view=optimize/);
-      await expect(attached(page, changed)).toBeVisible();
+      await expectFitted(page, changed);
       // The Builder flags a build with an empty required slot or two parts that clash.
-      await expect(page.getByText(/^Incomplete · /)).toHaveCount(0);
-      await expect(page.getByText(/^Conflict · /)).toHaveCount(0);
+      await expect(problems(page)).toHaveCount(0);
     });
   }
 
-  test("unticking a change that clears a conflict unticks what needs it, so Apply has no conflict", async ({
+  test("unticking a change unticks what needs it, so Apply leaves a build that works", async ({
     page,
   }) => {
     await page.goto("/builder", { waitUntil: "networkidle" });
     await pickWeapon(page);
-    await choosePreset(page, /Carbine/);
     await expectPreset(page, /Carbine/);
 
-    // On the captured data the proposal swaps the barrel and the handguard, and each new part
-    // clashes with an old one the other change takes off: the new A2 barrel with the old M4
-    // handguard, the new RIS II handguard with the old barrel's front-sight gas block.
+    // On the captured data the proposal swaps the upper receiver, and the barrel and the handguard
+    // it puts on fit only the new one.
     await openOptimizer(page);
-    await page.getByRole("button", { name: "Run", exact: true }).click();
-    await expect(proposal(page)).toContainText(
-      `${OPTIMIZER_CARBINE_CHANGED_SLOTS} of ${OPTIMIZER_CARBINE_CHANGED_SLOTS} ticked`,
-      { timeout: 15_000 },
-    );
+    await runAndWait(page, OPTIMIZER_CARBINE_CHANGED_SLOTS);
+    const receiver = slotRow(page, "mod_reciever");
     const barrel = slotRow(page, "mod_reciever/mod_barrel");
-    const handguard = slotRow(page, "mod_reciever/mod_handguard");
-    await expect(barrel).toHaveAttribute("aria-label", /makes room for the new Handguard/);
+    await expect(barrel).toHaveAttribute("aria-label", /required by the new Receiver/);
 
-    await barrel.focus();
+    await receiver.focus();
     await page.keyboard.press("Space");
+    await expect(receiver).toHaveAttribute("aria-checked", "false");
     await expect(barrel).toHaveAttribute("aria-checked", "false");
-    await expect(handguard).toHaveAttribute("aria-checked", "false");
-    await expect(handguard).toHaveAttribute(
-      "aria-label",
-      /conflicts with M4A1 front sight with gas block/,
-    );
-    await expect(proposal(page)).toContainText(
-      `${OPTIMIZER_CARBINE_KEPT_WITHOUT_BARREL} of ${OPTIMIZER_CARBINE_CHANGED_SLOTS} ticked`,
-    );
+    await expect(proposal(page)).toContainText(`6 of ${OPTIMIZER_CARBINE_CHANGED_SLOTS} ticked`);
 
     await proposal(page).getByRole("button", { name: "Apply ticked changes" }).click();
     await expect(page).not.toHaveURL(/\?view=optimize/);
-    await expect(attached(page, OPTIMIZER_CARBINE_ATTACHED_WITHOUT_BARREL)).toBeVisible();
-    await expect(page.getByText(/^Conflict · /)).toHaveCount(0);
-    await expect(page.getByText(/^Incomplete · /)).toHaveCount(0);
+    await expect(cardButton(page, "mod_reciever")).toHaveAttribute("title", /^M4A1 /);
+    await expect(problems(page)).toHaveCount(0);
   });
 
   test("a run can be cancelled, and the page answers while it runs", async ({ page }) => {
@@ -282,7 +253,7 @@ test.describe("builder optimize mode", () => {
   }) => {
     await page.goto("/builder", { waitUntil: "networkidle" });
     await pickWeapon(page);
-    await expect(page.getByText(/^[1-9]\d* attached$/)).toBeVisible();
+    await expect(page.locator("[data-card-path]").first()).toBeVisible();
     // The SOPMOD II preset fills slots below optional ones; the default preset does not.
     await choosePreset(page, /^M4A1 SOPMOD II/);
     await expectPreset(page, /^M4A1 SOPMOD II/);
@@ -400,7 +371,7 @@ test.describe("builder optimize mode", () => {
     await runAndWait(page, OPTIMIZER_CHANGED_SLOTS);
     await proposal(page).getByRole("button", { name: "Discard" }).click();
     await expect(page).not.toHaveURL(/\?view=optimize/);
-    await expect(attached(page, 0)).toBeVisible();
+    await expectFitted(page, 0);
   });
 
   test("Close leaves optimize mode without a run", async ({ page }) => {

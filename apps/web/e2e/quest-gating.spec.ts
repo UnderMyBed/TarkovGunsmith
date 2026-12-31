@@ -2,10 +2,10 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./upstream.js";
 import {
   openProgression,
+  openSlot,
   pickWeapon,
   progressionPanel,
-  selectSlot,
-  partRow,
+  swapOption,
 } from "./builder-helpers.js";
 
 /**
@@ -14,8 +14,8 @@ import {
  * Colt carbine buffer tube, whose stock slot takes it.
  *
  * Basic mode assumes the quests gating an offer at the profile's loyalty level are done and
- * marks the item; advanced mode asks for the quest, which the profile editor lists among the
- * captures' three quests that gate gear.
+ * says so; advanced mode asks for the quest, which the profile editor lists among the
+ * captures' four quests that gate gear.
  */
 
 const PROFILE_KEY = "tg:player-profile";
@@ -42,8 +42,8 @@ async function seedProfile(page: Page, mode: "basic" | "advanced"): Promise<void
 async function openBufferTubeStockSlot(page: Page) {
   await pickWeapon(page);
   // The buffer tube's own stock slot, nested under the stock slot.
-  await selectSlot(page, "mod_stock/mod_stock_000");
-  return partRow(page, PRS);
+  await openSlot(page, "mod_stock/mod_stock_000");
+  return swapOption(page, PRS);
 }
 
 test.describe("quest gating", () => {
@@ -54,10 +54,7 @@ test.describe("quest gating", () => {
     await page.goto("/builder");
 
     const option = await openBufferTubeStockSlot(page);
-    const pill = option.getByText("LL3 · quest");
-    await expect(pill).toBeVisible();
-    await expect(pill).toHaveAttribute("title", "Assumes I Need More Power is complete");
-    await expect(option.getByText("Locked")).toHaveCount(0);
+    await expect(option).toContainText("Peacekeeper LL3 after I Need More Power, ₽");
 
     await openProgression(page);
     await progressionPanel(page).getByText("Edit profile").click();
@@ -75,19 +72,17 @@ test.describe("quest gating", () => {
     await page.goto("/builder");
 
     const option = await openBufferTubeStockSlot(page);
-    await expect(option.getByText("Locked")).toBeVisible();
-    await expect(option.getByText("Quest: I Need More Power")).toBeVisible();
+    await expect(option).toContainText("Needs the quest I Need More Power");
 
     await openProgression(page);
     await progressionPanel(page).getByText("Edit profile").click();
-    // The captures hold three quests that gate gear, and the editor lists exactly those.
-    await expect(page.getByText("— 0 of 3 complete")).toBeVisible();
+    // The captures hold four quests that gate gear, and the editor lists exactly those.
+    await expect(page.getByText("— 0 of 4 complete")).toBeVisible();
     const quests = page.locator("ul").filter({ has: page.getByLabel("I Need More Power") });
-    await expect(quests.getByRole("checkbox")).toHaveCount(3);
+    await expect(quests.getByRole("checkbox")).toHaveCount(4);
 
     await page.getByLabel("I Need More Power").check();
-    await expect(page.getByText("— 1 of 3 complete")).toBeVisible();
-    await expect(option.getByText("LL3", { exact: true })).toBeVisible();
-    await expect(option.getByText("Locked")).toHaveCount(0);
+    await expect(page.getByText("— 1 of 4 complete")).toBeVisible();
+    await expect(option).toContainText("Peacekeeper LL3, ₽");
   });
 });

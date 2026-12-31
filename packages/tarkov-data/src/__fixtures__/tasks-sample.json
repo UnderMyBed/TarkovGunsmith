@@ -1348,6 +1348,230 @@
           "lightkeeperRequired": false,
           "taskImageLink": "https://assets.tarkov.dev/5b477f7686f7744d1b23c4d2.webp",
           "map": null
+        },
+        "5c0d4e61d09282029f53920e": {
+          "id": "5c0d4e61d09282029f53920e",
+          "name": "5c0d4e61d09282029f53920e name",
+          "trader": "5935c25fb3acc3127c3d8cd9",
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/The_Guide",
+          "minPlayerLevel": 32,
+          "taskRequirements": [],
+          "traderRequirements": [],
+          "objectives": [
+            {
+              "id": "5c0e6876d09282029e2fffe0",
+              "description": "5c0e6876d09282029e2fffe0",
+              "type": "extract",
+              "count": 1,
+              "optional": false,
+              "exitStatus": ["ExpBonusSurvived", "marathon Name"],
+              "maps": ["5704e3c2d2720bac5b8b4567", "5714dbc024597771384a510d"]
+            },
+            {
+              "id": "5c13982286f774365a69cc4d",
+              "description": "5c13982286f774365a69cc4d",
+              "type": "extract",
+              "count": 1,
+              "optional": false,
+              "exitStatus": ["ExpBonusSurvived", "marathon Name"],
+              "maps": ["5704e554d2720bac5b8b456e", "5704e5fad2720bc05b8b4567"]
+            },
+            {
+              "id": "5c13989886f7747878361a50",
+              "description": "5c13989886f7747878361a50",
+              "type": "extract",
+              "count": 1,
+              "optional": false,
+              "exitStatus": ["ExpBonusSurvived", "marathon Name"],
+              "maps": [
+                "55f2d3fd4bdc2d5f408b4567",
+                "59fc81d786f774390775787e",
+                "56f40101d2720b2a4d8b45d6"
+              ]
+            },
+            {
+              "id": "5c1931e686f7747ce71bcbea",
+              "description": "5c1931e686f7747ce71bcbea",
+              "type": "extract",
+              "count": 1,
+              "optional": false,
+              "exitStatus": ["ExpBonusSurvived", "marathon Name"],
+              "maps": [
+                "5b0fc42d86f7744a585f9105",
+                "6a294a5b5eb5f9a1700417b7",
+                "5704e4dad2720bb55b8b4567"
+              ]
+            },
+            {
+              "id": "6a5cdc97790159682d2bc19e",
+              "description": "6a5cdc97790159682d2bc19e",
+              "type": "shoot",
+              "count": 15,
+              "optional": false,
+              "shotType": "kill",
+              "bodyParts": [],
+              "usingWeapon": [],
+              "usingWeaponMods": [],
+              "distance": {
+                "value": 0,
+                "compareMethod": ">="
+              },
+              "timeFromHour": 0,
+              "timeUntilHour": 0,
+              "wearing": [],
+              "notWearing": [],
+              "enemyHealthEffect": null,
+              "targetNames": ["Any"],
+              "playerHealthEffect": null,
+              "zones": [],
+              "maps": []
+            },
+            {
+              "id": "65e08b7a2f82d184fcf9ef61",
+              "description": "65e08b7a2f82d184fcf9ef61",
+              "type": "extract",
+              "count": 1,
+              "optional": false,
+              "exitStatus": ["ExpBonusSurvived", "marathon Name"],
+              "maps": [
+                "653e6760052c01c1c805532f",
+                "65b8d6f5cdde2479cb2a3125",
+                "5714dc692459777137212e12"
+              ]
+            }
+          ],
+          "failConditions": [
+            {
+              "id": "5c0d4f46d09282029f539216",
+              "description": "5c0d4f46d09282029f539216",
+              "type": "extract",
+              "count": 1,
+              "optional": false,
+              "exitStatus": ["ExpBonusKilled", "ExpBonusLeft", "ExpBonusMissingInAction"],
+              "maps": [
+                "5704e554d2720bac5b8b456e",
+                "59fc81d786f774390775787e",
+                "56f40101d2720b2a4d8b45d6",
+                "653e6760052c01c1c805532f",
+                "5704e4dad2720bb55b8b4567",
+                "5704e5fad2720bc05b8b4567",
+                "5704e3c2d2720bac5b8b4567",
+                "55f2d3fd4bdc2d5f408b4567",
+                "5714dc692459777137212e12",
+                "5b0fc42d86f7744a585f9105",
+                "5714dbc024597771384a510d",
+                "65b8d6f5cdde2479cb2a3125",
+                "6a294a5b5eb5f9a1700417b7"
+              ]
+            }
+          ],
+          "startRewards": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "finishRewards": {
+            "traderStanding": [
+              {
+                "standing": 1.5,
+                "trader": "5935c25fb3acc3127c3d8cd9"
+              }
+            ],
+            "items": [
+              {
+                "item": "5696686a4bdc2da3298b456a",
+                "count": 2750,
+                "attributes": {}
+              },
+              {
+                "item": "5c0e66e2d174af02a96252f4",
+                "count": 1,
+                "attributes": {}
+              }
+            ],
+            "offerUnlock": [
+              {
+                "id": "6aaa7cd69bed3583e33fbc68",
+                "level": 4,
+                "item": "59bfe68886f7746004266202",
+                "count": 1,
+                "contains": [],
+                "attributes": [],
+                "trader": "5935c25fb3acc3127c3d8cd9"
+              },
+              {
+                "id": "5c19318086f7745fa96afd4a",
+                "level": 4,
+                "item": "5c0e66e2d174af02a96252f4",
+                "count": 1,
+                "contains": [],
+                "attributes": [],
+                "trader": "5935c25fb3acc3127c3d8cd9"
+              }
+            ],
+            "skillLevelReward": [
+              {
+                "level": 2,
+                "skill": "StressResistance"
+              },
+              {
+                "level": 4,
+                "skill": "DMR"
+              }
+            ],
+            "traderUnlock": [],
+            "craftUnlock": [
+              {
+                "level": 3,
+                "station": "5d484fda654e7600681d9315",
+                "item": "5ba26835d4351e0035628ff5",
+                "count": 60
+              }
+            ],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "failureOutcome": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "restartable": true,
+          "experience": 65000,
+          "factionName": "Any",
+          "neededKeys": [],
+          "availableDelaySecondsMin": 0,
+          "availableDelaySecondsMax": 0,
+          "otherRequirements": [
+            {
+              "id": "6a5cdb909787085f199aff19",
+              "type": "globalVariable",
+              "variableId": "6a5ba4c57cbb93b629051591",
+              "compareMethod": ">=",
+              "value": 3
+            }
+          ],
+          "normalizedName": "the-guide",
+          "kappaRequired": false,
+          "lightkeeperRequired": false,
+          "taskImageLink": "https://assets.tarkov.dev/5c0d4e61d09282029f53920e.webp",
+          "map": null
         }
       }
     },
@@ -1397,6 +1621,16 @@
     "6a5cd11e5cf929b0f5d76816": "Hand over the found in raid item: Metal fuel tank or Expeditionary fuel tank",
     "5a3ba65f86f7743af1475f11": "Locate the generators in the west wing of the Health Resort on Shoreline",
     "60e71c11d54b755a3b53eb65 name": "Night Sweep",
-    "5b477f7686f7744d1b23c4d2 name": "Gunsmith Master - Part 7"
+    "5b477f7686f7744d1b23c4d2 name": "Gunsmith Master - Part 7",
+    "5c0d4e61d09282029f53920e name": "The Guide",
+    "5c0e6876d09282029e2fffe0": "Survive and extract from Woods or Interchange with the \"Survived\" exit status",
+    "ExpBonusSurvived": "Survived",
+    "marathon Name": "Transition",
+    "5c13982286f774365a69cc4d": "Survive and extract from Shoreline or Reserve with the \"Survived\" exit status",
+    "5c13989886f7747878361a50": "Survive and extract from Factory or Customs with the \"Survived\" exit status",
+    "5c1931e686f7747ce71bcbea": "Survive and extract from The Lab or Lighthouse with the \"Survived\" exit status",
+    "6a5cdc97790159682d2bc19e": "Eliminate any target",
+    "Any": "Any location",
+    "65e08b7a2f82d184fcf9ef61": "Survive and extract from Ground Zero or Streets of Tarkov with the \"Survived\" exit status"
   }
 }

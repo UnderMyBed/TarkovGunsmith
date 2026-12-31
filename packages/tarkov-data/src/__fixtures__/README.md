@@ -36,9 +36,9 @@ undercuts its cash gate (Badger latch, Mechanic LL1), a barter-only scope (ELCAN
 GP-coin barter. Every item those barters require is in `items-sample.json` with its flea price,
 except GP coin, which has none upstream.
 
-Every part the four weapon presets in `items-sample.json` list (the PM default, the M4A1
-Carbine default, the M4A1 SOPMOD II and the golden TT-33's default) is in the capture too, so
-`selectWeaponPresets` places all four. The golden TT's preset is sold only on the flea
+Every part the five weapon presets in `items-sample.json` list (the PM default, the M4A1
+Carbine default, the M4A1 SOPMOD II, the M4A1 2k17 NY and the golden TT-33's default) is in the capture too, so
+`selectWeaponPresets` places all five. The golden TT's preset is sold only on the flea
 market, which is what `preset-seed.test.ts` reads it for. The preset parts also widen the
 M4A1's and PM's slot options in the e2e suite.
 
@@ -54,8 +54,8 @@ each weapon's `defaultAmmo` to that cartridge's `shortName` and `initialSpeed` a
 missing one as drift: the PM's 9x18mm PM P gzh (`573719762459775a626ccbc1`) and the TT's 7.62x25mm
 TT P gl (`5736026a245977644601dc61`), captured 2026-10-17.
 
-`legacy-buy-for.json` pins what the offer resolver returned for every fixture weapon and part
-before offers were split from prices (main at `2b8c53b`, over these same captures).
+`legacy-buy-for.json` pins what the offer resolver returned for the fixture weapons and parts
+captured before offers were split from prices (main at `2b8c53b`, over these same captures).
 `generate.test.ts` checks the snapshot against it. Regenerate it only when a capture changes
 those items' offers, and from the pre-split resolver, never from the code under test.
 
@@ -69,6 +69,11 @@ Captured 2026-10-17 and added to it for the MOA oracle: the MP-133's Default and
 presets, the Mossberg 590A1 Default and the MP7A1's Default and Wedge presets, with every part
 they list, because their parts carry non-zero `accuracyModifier`s and upstream's `moa` leaves
 those out. Every weapon in the file has its default ammo alongside it.
+
+Captured 2026-12-30: the parts of a 24-part M4A1, the build the screens are designed against. It is
+the "2k17 NY" preset (`5a32808386f774764a3226d9`, captured with it) plus flip-up front and rear sights and a
+second optic, and it is written out in `apps/web/src/test/m4a1-24.ts`. The barters rewarding
+those parts and the quest behind the MUR-1S's offer are in their own files' captures.
 
 **Refresh** by re-capturing from `json.tarkov.dev` when upstream shapes change, keeping the
 accept/reject mix above intact. `scripts/verify-upstream-contract.ts` checks these fixtures

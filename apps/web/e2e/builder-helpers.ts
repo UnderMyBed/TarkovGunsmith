@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { LL2_PROFILE, M4A1, M4A1_24 } from "../src/test/m4a1-24.js";
 import { expect } from "./upstream.js";
 
 /**
@@ -34,7 +35,7 @@ export async function pickFirstWeapon(page: Page): Promise<string> {
   return name;
 }
 
-/** The labelled "Preset" dropdown in the Build panel's header. */
+/** The labelled "Preset" dropdown under the build's stats. */
 export function presetSelect(page: Page) {
   return page.getByRole("combobox", { name: "Preset" });
 }
@@ -75,7 +76,7 @@ export async function openProgression(page: Page): Promise<void> {
 }
 
 /**
- * One stat in the stat strip or the Details panel: a `dl > div` cell whose `<dt>` is `label`.
+ * One stat on the build page or the optimizer's strip: a `dl > div` cell whose `<dt>` is `label`.
  * Its first `<dd>` is the value, the second (where there is one) the line under it.
  */
 export function stat(page: Page, label: string) {
@@ -84,7 +85,133 @@ export function stat(page: Page, label: string) {
     .filter({ has: page.locator("dt").getByText(label, { exact: true }) });
 }
 
-/** Where the slot tree and its inspector live: the page, or one side of Compare. */
+/** The build page's card for the slot at `path`, fitted or open. */
+export function card(page: Page, path: string) {
+  return page.locator(`[data-card-path="${path}"]`);
+}
+
+/** The card's main button, which selects the slot. */
+export function cardButton(page: Page, path: string) {
+  return card(page, path).getByRole("button").first();
+}
+
+/** Wait for the build page to show exactly `count` fitted parts. */
+export async function expectFitted(page: Page, count: number): Promise<void> {
+  await expect(page.locator("[data-card-path]").first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("[data-card-path] button[aria-label^='Lock ']")).toHaveCount(count, {
+    timeout: 15_000,
+  });
+}
+
+/** Every fitted part's full name, by slot path. */
+export async function fittedNames(page: Page): Promise<Record<string, string>> {
+  return Object.fromEntries(
+    await page.locator("[data-card-path]").evaluateAll((cards) =>
+      cards.flatMap((el) => {
+        const name = el.querySelector("button[title]")?.getAttribute("title");
+        return name ? [[el.getAttribute("data-card-path") ?? "", name] as const] : [];
+      }),
+    ),
+  );
+}
+
+/** The panel listing what fits the selected slot. */
+export function swapPanel(page: Page) {
+  return page.getByRole("region", { name: /: parts that fit$/ });
+}
+
+/** The panel's row for the first part whose text matches `name`. */
+export function swapOption(page: Page, name: string | RegExp) {
+  return swapPanel(page)
+    .getByRole("list", { name: / options$/ })
+    .getByRole("listitem")
+    .filter({ hasText: name })
+    .first();
+}
+
+/** The slot of the handguard ten parts of the 24-part M4A1 sit on. */
+export const HANDGUARD = "mod_reciever/mod_handguard";
+/** A handguard that takes none of those ten. */
+export const MK10 = /Alexander Arms MK10/;
+
+/**
+ * Open the 24-part M4A1 the build page is designed against, as a player at LL2 with every trader
+ * has it: from the browser's own draft.
+ */
+export async function openM4A1With24Parts(page: Page): Promise<void> {
+  const build = {
+    version: 6,
+    weaponId: M4A1,
+    attachments: M4A1_24,
+    orphaned: [],
+    createdAt: "2026-12-30T00:00:00.000Z",
+    name: "Night M4",
+  };
+  await page.addInitScript(
+    ([profile, draft]) => {
+      window.localStorage.setItem("tg:builder-mode", "progression");
+      window.localStorage.setItem("tg:player-profile", profile!);
+      // Once: a reload keeps what the page itself has saved since.
+      if (window.localStorage.getItem("tg:builder-draft") === null) {
+        window.localStorage.setItem("tg:builder-draft", draft!);
+      }
+    },
+    [JSON.stringify(LL2_PROFILE), JSON.stringify({ draft: 1, writtenAt: 1, build })],
+  );
+  await page.goto("/builder", { waitUntil: "networkidle" });
+  await expectFitted(page, 24);
+}
+
+/** Select the slot at `path` on the build page. */
+export async function openSlot(page: Page, path: string): Promise<void> {
+  await cardButton(page, path).click();
+  await expect(swapPanel(page)).toBeVisible();
+}
+
+/**
+ * Select the slot at `path` and fit the first part matching `name`, unless it is fitted already;
+ * agrees to setting other parts aside when asked.
+ */
+export async function swapIn(page: Page, path: string, name: string | RegExp): Promise<void> {
+  await openSlot(page, path);
+  const option = swapOption(page, name);
+  await expect(option).toBeVisible();
+  if ((await option.getByText("Fitted", { exact: true }).count()) === 0) {
+    await option.getByRole("button", { name: /^Fit / }).click();
+    const agree = page.getByRole("button", { name: /^Fit it, set \d+ aside$/ });
+    if ((await agree.count()) > 0) await agree.click();
+  }
+  await expect(option.getByText("Fitted", { exact: true })).toBeVisible();
+}
+
+/** What is wrong with the build, as the bar over the board lists it. */
+export function problems(page: Page) {
+  return page.getByRole("list", { name: "Problems with this build" });
+}
+
+/** The build's name, which is the page's heading. */
+export function buildName(page: Page, name: string) {
+  return page.getByRole("heading", { level: 1, name, exact: true });
+}
+
+/** Rename the build in place. */
+export async function renameBuild(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: "Rename" }).click();
+  await page.getByLabel("Build name").fill(name);
+  await page.keyboard.press("Enter");
+  await expect(buildName(page, name)).toBeVisible();
+}
+
+/** Open the Share dialog and make the link; waits for it to be copied. */
+export async function shareBuild(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Share this build" });
+  await dialog.getByRole("button", { name: "Copy link" }).click();
+  // Refused the clipboard, as headless Chromium may, the dialog gives the link to copy by hand.
+  await expect(dialog.getByLabel(/^(Link copied|Copy this link)/)).toHaveValue(/\/builder\/\w+$/);
+}
+
+/** Where a slot tree and its inspector live: the optimizer's page, or one side of Compare. */
 type Root = Page | Locator;
 
 /** The slot tree's row for `path`: a `treeitem` carrying the slot path. */
@@ -111,14 +238,9 @@ export async function selectSlot(root: Root, path: string): Promise<void> {
   await expect(row).toHaveAttribute("aria-selected", "true");
 }
 
-/**
- * The slot inspector: the region named "<slot> options" beside the tree, or at phone width the
- * bottom sheet (a dialog) of that name that holds it.
- */
+/** A Compare side's slot inspector: the region named "<slot> options" beside its tree. */
 export function inspector(root: Root) {
-  return root
-    .getByRole("region", { name: / options$/ })
-    .or(root.getByRole("dialog", { name: / options$/ }));
+  return root.getByRole("region", { name: / options$/ });
 }
 
 /** The inspector's row for the part whose text matches `name` (a part name, or its start). */
@@ -131,15 +253,4 @@ export function partRow(root: Root, name: string | RegExp) {
 /** A part row's action: "Fit", or "Fitted" on the part in the slot. */
 export function fitButton(root: Root, name: string | RegExp) {
   return partRow(root, name).first().locator("[data-part-action]");
-}
-
-/**
- * Select the slot at `path` and fit the first part matching `name`, unless it is fitted there
- * already; waits for it to show as fitted.
- */
-export async function fitPart(root: Root, path: string, name: string | RegExp): Promise<void> {
-  await selectSlot(root, path);
-  const action = fitButton(root, name);
-  if ((await action.innerText()) !== "Fitted") await action.click();
-  await expect(action).toHaveText("Fitted");
 }

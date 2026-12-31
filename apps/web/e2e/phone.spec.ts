@@ -2,20 +2,21 @@ import type { ConsoleMessage, Locator, Page } from "@playwright/test";
 import { test, expect, OPTIMIZER_CHANGED_SLOTS } from "./upstream.js";
 import { ROUTES } from "./routes.js";
 import {
+  cardButton,
   choosePreset,
-  expectPreset,
-  fitButton,
+  expectFitted,
+  HANDGUARD,
+  MK10,
+  openM4A1With24Parts,
   pickFirstWeapon,
-  pickWeapon,
-  slotRow,
-  stat,
+  swapOption,
+  swapPanel,
 } from "./builder-helpers.js";
 
 /**
  * The site at phone width (the `phone` project in `playwright.config.ts`: 390 × 844, touch,
  * mobile viewport). Every shipped route loads cleanly and fits the screen, and the Builder's
- * phone layout works: a tree of tappable rows whose parts open in a bottom sheet, the stat strip
- * as a 3×2 grid, and Compare and Optimize in a bar fixed to the bottom of the screen.
+ * phone layout works: one column, where the parts and the panel that swaps one take turns.
  *
  * "Fits" is measured against the 390 px viewport, not `window.innerWidth`. On a mobile
  * viewport Chromium widens the layout viewport to whatever overflows, so `innerWidth` follows
@@ -23,7 +24,6 @@ import {
  */
 
 const PHONE_WIDTH = 390;
-const PHONE_HEIGHT = 844;
 
 function captureConsoleErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -101,16 +101,6 @@ async function expectFits(page: Page, where: string): Promise<void> {
   expect(await overflowing(page), `${where}: elements that do not fit`).toEqual([]);
 }
 
-/** The bar fixed to the bottom of a phone screen, with Compare and Optimize. */
-function actionBar(page: Page): Locator {
-  return page.getByRole("navigation", { name: "Build actions" });
-}
-
-/** The bottom sheet for the slot labelled `slot`. */
-function sheet(page: Page, slot: string): Locator {
-  return page.getByRole("dialog", { name: `${slot} options` });
-}
-
 async function box(locator: Locator) {
   const b = await locator.boundingBox();
   if (b === null) throw new Error("element has no box");
@@ -130,154 +120,67 @@ test.describe("phone width", () => {
     });
   }
 
-  test("the Builder picks a weapon, applies its preset and changes a part in the sheet", async ({
+  test("a clashing swap, its undo and its refit work by touch, and everything fits", async ({
     page,
   }) => {
     const errors = captureConsoleErrors(page);
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await pickWeapon(page);
-    await expectPreset(page, /^M4A1 Carbine/);
-    await expect(stat(page, "Fire rate").locator("dd").first()).toHaveText("800 rpm");
-    await expect(stat(page, "Capacity").locator("dd").first()).toHaveText("30 rds");
-    // Once a weapon is picked, the top bar, the stat strip and the slot rows still fit (#265).
-    await expectFits(page, "the Builder with a weapon");
+    await openM4A1With24Parts(page);
+    // Ten areas of text, 24 cards, a warning and a price in the hundreds of thousands: all fit.
+    await expectFits(page, "the build page");
+    const panel = swapPanel(page);
+    await expect(panel).toHaveCount(0);
 
-    // Swap the STANAG for the PMAG by touch: tap the magazine row, then Fit in the sheet.
-    const magazine = slotRow(page, "mod_magazine");
-    await magazine.tap();
-    await expect(sheet(page, "Magazine")).toBeVisible();
-    await expectFits(page, "the magazine sheet");
-    // The sheet's controls are thumb-sized: 44 px or taller.
-    const controls = sheet(page, "Magazine").locator('button, input[type="search"], select');
-    for (const control of await controls.all()) {
-      expect(
-        (await box(control)).height,
-        await control.evaluate((el) => el.outerHTML.slice(0, 80)),
-      ).toBeGreaterThanOrEqual(44);
+    await cardButton(page, HANDGUARD).tap();
+    await expect(panel).toBeFocused();
+    await expect(page.getByRole("region", { name: "All parts" })).toHaveCount(0);
+    await expectFits(page, "the swap panel");
+    // What a thumb presses is 44 px or taller.
+    for (const control of await panel.locator("button, input").all()) {
+      const { height } = await box(control);
+      const which = await control.evaluate((el) => el.outerHTML.slice(0, 80));
+      expect(Math.round(height), which).toBeGreaterThanOrEqual(44);
     }
-    await fitButton(page, /AR-15 5\.56x45 Magpul PMAG 30 GEN M3 W STANAG 30-round magazine/).tap();
 
-    // Fit closes the sheet, and focus is back on the row, which shows the new part.
-    await expect(sheet(page, "Magazine")).toBeHidden();
-    await expect(magazine).toBeFocused();
-    await expect(magazine).toContainText("PMAG 30 GEN M3");
-    await expect(magazine).toHaveAttribute("aria-selected", "true");
-    await expectPreset(page, /^Custom parts$/, 5_000);
-    await expectFits(page, "the Builder after a fit");
+    await swapOption(page, MK10).getByRole("button", { name: /^Fit / }).tap();
+    const ask = page.getByRole("alertdialog");
+    await expect(ask).toBeInViewport();
+    await expectFits(page, "the question");
+    await ask.getByRole("button", { name: "Fit it, set 11 aside" }).tap();
+
+    // Back on the parts, at the one that changed.
+    await expect(cardButton(page, HANDGUARD)).toBeFocused();
+    await expect(cardButton(page, HANDGUARD)).toBeInViewport();
+    await expectFitted(page, 14);
+    await expectFits(page, "the tray");
+    await page.getByRole("button", { name: "Refit LVOA-S" }).tap();
+    await expectFitted(page, 24);
+    await page.getByRole("button", { name: "Undo" }).tap();
+    await expectFitted(page, 14);
+
     expect(errors, `Console errors on the Builder:\n${errors.join("\n")}`).toEqual([]);
   });
 
-  test("the sheet closes on Escape and on Close, and focus goes back to the row", async ({
-    page,
-  }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await pickWeapon(page);
-    await expectPreset(page, /^M4A1 Carbine/);
-    const magazine = slotRow(page, "mod_magazine");
-
-    await magazine.tap();
-    const open = sheet(page, "Magazine");
-    await expect(open).toBeVisible();
-    // Focus moves into the sheet, a modal over the page.
-    await expect(open.locator(":focus")).toHaveCount(1);
-    await expect(open).toHaveAttribute("aria-modal", "true");
-    await page.keyboard.press("Escape");
-    await expect(open).toBeHidden();
-    await expect(magazine).toBeFocused();
-
-    await magazine.tap();
-    await open.getByRole("button", { name: "Close" }).tap();
-    await expect(open).toBeHidden();
-    await expect(magazine).toBeFocused();
-  });
-
-  test("the phone layout: full-width picker, 3×2 stats, 52 px rows, and a bar the page clears", async ({
-    page,
-  }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await pickWeapon(page);
-    await expectPreset(page, /^M4A1 Carbine/);
-
-    // The picker has a row of its own under the wordmark and Share, and the mode switch sits
-    // under it, the full width of the bar.
-    const workbench = page.getByRole("region", { name: "Workbench" });
-    const content = (await box(workbench)).width - 2 * 16;
-    const share = workbench.getByRole("button", { name: "Share build" });
-    await expect(share).toBeVisible();
-    const shareBox = await box(share);
-    const picker = await box(workbench.getByRole("combobox", { name: "Weapon" }));
-    const modes = await box(page.getByRole("group", { name: "Builder mode" }));
-    expect(picker.y).toBeGreaterThanOrEqual(shareBox.y + shareBox.height);
-    expect(picker.x).toBeLessThan(16 + 24);
-    expect(modes.y).toBeGreaterThanOrEqual(picker.y + picker.height);
-    expect(modes.x).toBeCloseTo(16, 0);
-    expect(modes.width).toBeCloseTo(content, 0);
-    // Compare and Optimize are neither in the top bar nor in the stat strip.
-    await expect(workbench.getByRole("button", { name: "Compare" })).toHaveCount(0);
-    await expect(
-      page.getByRole("region", { name: "Build stats" }).getByRole("button", { name: "Optimize" }),
-    ).toHaveCount(0);
-
-    // Six stat cells in three columns and two rows.
-    const cells = page.getByRole("region", { name: "Build stats" }).locator("dl > div");
-    await expect(cells).toHaveCount(6);
-    const cellBoxes = await Promise.all((await cells.all()).map(box));
-    expect(new Set(cellBoxes.map((b) => Math.round(b.x))).size).toBe(3);
-    expect(new Set(cellBoxes.map((b) => Math.round(b.y))).size).toBe(2);
-
-    // Every row is at least 52 px tall.
-    const rows = await page.getByRole("tree", { name: "Slots" }).getByRole("treeitem").all();
-    expect(rows.length).toBeGreaterThan(0);
-    for (const row of rows) expect((await box(row)).height).toBeGreaterThanOrEqual(52);
-
-    // Compare and Optimize sit in a bar fixed to the screen's bottom edge.
-    const actions = actionBar(page);
-    await expect(actions.getByRole("button", { name: "Compare" })).toBeVisible();
-    await expect(actions.getByRole("button", { name: "Optimize" })).toBeVisible();
-    const fixed = await box(actions);
-    expect(fixed.y + fixed.height).toBeCloseTo(PHONE_HEIGHT, 0);
-
-    // Scrolled to the end, the last panel and the footer end above the bar, not under it.
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const barTop = (await box(actions)).y;
-    const details = await box(page.getByRole("region", { name: "Details" }));
-    expect(details.y + details.height).toBeLessThanOrEqual(barTop);
-    const footer = await box(page.getByRole("contentinfo"));
-    expect(footer.y + footer.height).toBeLessThanOrEqual(barTop);
-    await expect(
-      page.getByRole("contentinfo").getByRole("link", { name: /GitHub/ }),
-    ).toBeInViewport();
-  });
-
-  test("a seven-figure cost fits its cell on one line", async ({ page }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await pickWeapon(page);
-    const cost = page.getByTestId("build-cost").locator("dd").first();
-    await expect(cost).toHaveText(/^₽[\d,]+$/);
-    await page.evaluate(() => document.fonts.ready);
-    // The capture's builds cost five figures; set the widest figures a cost can take into the
-    // real cell, in the real font, and measure them there.
-    for (const figure of ["₽1,234,567", "₽1,234,567+"]) {
-      const fit = await cost.evaluate((dd, text) => {
-        dd.textContent = text;
-        const lineHeight = parseFloat(getComputedStyle(dd).lineHeight);
-        return {
-          overflow: dd.scrollWidth - dd.clientWidth,
-          lines: Math.round(dd.getBoundingClientRect().height / lineHeight),
-        };
-      }, figure);
-      expect(fit, figure).toEqual({ overflow: 0, lines: 1 });
-    }
-    await expectFits(page, "a seven-figure cost");
+  test("the switch between the parts and the panel keeps the selected part", async ({ page }) => {
+    await openM4A1With24Parts(page);
+    await cardButton(page, "mod_magazine").tap();
+    const view = page.getByRole("group", { name: "View" });
+    await expect(view.getByRole("button", { name: "Swap part" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await view.getByRole("button", { name: "All parts" }).tap();
+    await expect(cardButton(page, "mod_magazine")).toBeFocused();
+    await view.getByRole("button", { name: "Swap part" }).tap();
+    await expect(page.getByRole("heading", { level: 2, name: "Magazine" })).toBeVisible();
   });
 
   test("optimize mode stacks the optimizer under the tree, runs, and fits", async ({ page }) => {
     await page.goto("/builder", { waitUntil: "networkidle" });
     await pickFirstWeapon(page);
     await choosePreset(page, /^Empty/);
-    await expect(page.getByText("0 attached", { exact: true })).toBeVisible();
+    await expectFitted(page, 0);
 
-    await actionBar(page).getByRole("button", { name: "Optimize" }).tap();
+    await page.getByRole("button", { name: "Optimize", exact: true }).tap();
     await expect(page).toHaveURL(/\?view=optimize/);
     const optimizer = page.getByRole("complementary", { name: "Optimizer" });
     await expect(optimizer).toBeVisible();
@@ -299,8 +202,8 @@ test.describe("phone width", () => {
     await expect(page.getByRole("region", { name: "Build stats, proposed" })).toBeVisible();
     await expectFits(page, "optimize mode with a proposal");
 
-    await actionBar(page).getByRole("button", { name: "Back to build" }).tap();
+    await page.getByRole("button", { name: "Close the optimizer" }).tap();
     await expect(optimizer).toBeHidden();
-    await expect(page.getByRole("region", { name: "Build", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "All parts" })).toBeVisible();
   });
 });
