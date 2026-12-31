@@ -10,24 +10,17 @@
  * every price while live prices are loading or after they failed — leaves the path open at
  * an unknown price. Unknown is never 0, and one unknown price makes a total unknown.
  */
-import type { PlayerProfile } from "./build-schema.js";
 import {
   itemAvailability,
   type AvailabilityInput,
   type ItemAvailability,
   type PriceGate,
 } from "./item-availability.js";
-import type { BuilderMode } from "./preset-seed.js";
 import type { BuyForEntry } from "./queries/shared/buy-for.js";
 
 export type { PriceGate } from "./item-availability.js";
 
 type Obtainable = Extract<ItemAvailability, { available: true }>;
-
-/** Whose gates price the build: the profile in progression mode, none in theorycraft. */
-export function priceGate(mode: BuilderMode, profile: PlayerProfile): PriceGate {
-  return mode === "theorycraft" ? null : profile;
-}
 
 /**
  * The price of the cheapest path `gate` can use to obtain `item`, or `null` when it can use

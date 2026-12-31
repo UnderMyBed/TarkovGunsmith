@@ -83,7 +83,6 @@ The `pnpm seed:build` helper (see `scripts/seed-local-build.ts`) is the fastest 
 ```
 ✓ seeded build: abc12345
   share URL:    http://localhost:5173/builder/abc12345
-  compare URL:  http://localhost:5173/builder/compare
 ```
 
 If the fixture ever drifts from the current `Build` schema in `@tarkov/data`, the script fails loudly with the zod parse issues — update `scripts/fixtures/build-m4a1.json` to match.

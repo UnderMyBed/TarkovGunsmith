@@ -15,7 +15,7 @@
 - **Weapon builder (`/builds`)** — pick a gun, fit parts that go on it, and see what each one changes before you fit it. Your builds are kept in your browser.
 - **Your profile (`/profile`)** — set your level and traders once, and every page shows what you can buy.
 - **Auto build** — lock the parts you want, set a budget if you have one, and see the best builds from most ergonomic to least recoil.
-- **Compare (`/builder/compare`)** — diff two builds, stat by stat and mod by mod.
+- **Compare (`/builder/compare`)** — put two builds side by side: their stats, and the parts that differ.
 - **Share builds** — every build gets a short URL. Send it to your squad. Import on any device.
 
 ## Try it

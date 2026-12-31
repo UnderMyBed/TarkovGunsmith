@@ -1,119 +1,89 @@
-// apps/web/src/routes/builder.compare.$pairId.tsx
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useBuilderSnapshot, useLoadPair, LoadPairError } from "@tarkov/data";
-import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  Skeleton,
-} from "@tarkov/ui";
-import { CompareWorkspace } from "../features/builder/compare/compare-workspace.js";
-import { loadPair } from "../features/builder/compare/known-parts.js";
+import { useMemo } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { LoadPairError, useLoadPair, type BuildPair } from "@tarkov/data";
+import { Button, Skeleton, buttonVariants, cn } from "@tarkov/ui";
+import { ComparePage } from "../features/builder/compare/compare-page.js";
+import { writeSides, type CompareSides } from "../features/builder/compare/compare-sides.js";
+import { PAGE } from "../features/nav/page.js";
 
 export const Route = createFileRoute("/builder/compare/$pairId")({
-  component: LoadedComparePage,
+  component: SharedComparePage,
 });
 
-function LoadedComparePage() {
+/** A comparison opened from its link. Picking another build moves on to the player's own. */
+function SharedComparePage() {
   const { pairId } = Route.useParams();
   const query = useLoadPair(pairId);
-  // The pair's parts are resolved against the game data before the workspace takes them as
-  // its initial state, so a part that has left the game starts out orphaned.
-  const snapshot = useBuilderSnapshot();
-
-  if (query.isLoading || snapshot.isLoading) {
-    return (
-      <div className="grid grid-cols-2 gap-4 p-4" role="status" aria-busy="true">
-        <div className="flex flex-col gap-3">
-          <Skeleton width="50%" height="1.75rem" />
-          <Skeleton rows={4} height="2rem" />
-        </div>
-        <div className="flex flex-col gap-3">
-          <Skeleton width="50%" height="1.75rem" />
-          <Skeleton rows={4} height="2rem" />
-        </div>
-      </div>
-    );
-  }
-
-  if (query.error) {
-    return <LoadErrorCard error={query.error} id={pairId} onRetry={() => void query.refetch()} />;
-  }
-
-  if (!query.data) {
-    return (
-      <LoadErrorCard
-        error={new Error("No data")}
-        id={pairId}
-        onRetry={() => void query.refetch()}
-      />
-    );
-  }
-
-  if (!snapshot.data) {
-    // The pair itself loaded; its sides cannot be read without the game data.
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Game data couldn&apos;t be loaded</CardTitle>
-          <CardDescription>{snapshot.error?.message ?? "No game data"}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button onClick={() => void snapshot.refetch()} size="sm">
-            Try again
-          </Button>
-        </CardContent>
-      </Card>
-    );
-  }
-
+  if (query.data) return <LoadedPair key={pairId} pair={query.data} />;
+  if (query.error) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
   return (
-    <CompareWorkspace initialPair={loadPair(query.data, snapshot.data)} initialPairId={pairId} />
+    <div className={PAGE}>
+      <h1 className={HEADING}>Compare builds</h1>
+      <div role="status" aria-busy="true" aria-label="Loading the comparison">
+        <Skeleton rows={6} height="4rem" />
+      </div>
+    </div>
   );
 }
 
-function LoadErrorCard({ error, id, onRetry }: { error: Error; id: string; onRetry: () => void }) {
-  const code = error instanceof LoadPairError ? error.code : "unreachable";
-  const { title, body } = (() => {
-    switch (code) {
-      case "invalid-id":
-        return {
-          title: "Invalid comparison id",
-          body: `The id "${id}" doesn't match the comparison-id format.`,
-        };
-      case "not-found":
-        return {
-          title: "Comparison not found",
-          body: "This comparison doesn't exist. Comparisons saved under the old 30-day policy may have expired; new ones never do.",
-        };
-      case "invalid-schema":
-        return {
-          title: "Corrupted comparison",
-          body: "The stored comparison failed schema validation.",
-        };
-      default:
-        return {
-          title: "Couldn't reach comparison storage",
-          body: "The request failed. Check your connection and retry.",
-        };
-    }
-  })();
+const HEADING = "text-[27px] font-bold leading-[1.15]";
 
+function LoadedPair({ pair }: { pair: BuildPair }) {
+  const navigate = useNavigate();
+  const sides = useMemo<CompareSides>(
+    () => ({
+      left: pair.left === null ? null : { build: pair.left },
+      right: pair.right === null ? null : { build: pair.right },
+    }),
+    [pair],
+  );
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{body}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex gap-2">
-        <Button onClick={onRetry}>Retry</Button>
-        <Link to="/builder/compare">
-          <Button variant="secondary">Start a new comparison</Button>
+    <ComparePage
+      sides={sides}
+      onChange={(next) => {
+        writeSides(next);
+        void navigate({ to: "/builder/compare" });
+      }}
+      shared={{
+        name: pair.name,
+        description: pair.description,
+        profile: pair.leftProfile ?? pair.rightProfile,
+      }}
+    />
+  );
+}
+
+function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  const code = error instanceof LoadPairError ? error.code : "unreachable";
+  const [title, body] = {
+    "invalid-id": ["This link isn’t right", "Check that the whole link was copied."],
+    "not-found": [
+      "This comparison doesn’t exist",
+      "Links made before comparisons were kept for good may have expired.",
+    ],
+    "invalid-schema": [
+      "This comparison can’t be read",
+      "It may have been made by a newer version of the site. Reload the page to try again.",
+    ],
+    unreachable: ["The comparison didn’t load", "Check your connection and try again."],
+  }[code];
+  return (
+    <div className={PAGE}>
+      <h1 className={HEADING}>{title}</h1>
+      <p className="text-sm text-[var(--color-foreground-2)]">{body}</p>
+      <p className="flex flex-wrap gap-2">
+        {code === "unreachable" && (
+          <Button className="h-11" onClick={onRetry}>
+            Try again
+          </Button>
+        )}
+        <Link
+          to="/builder/compare"
+          className={cn(buttonVariants({ variant: "secondary" }), "h-11")}
+        >
+          Compare builds of yours
         </Link>
-      </CardContent>
-    </Card>
+      </p>
+    </div>
   );
 }

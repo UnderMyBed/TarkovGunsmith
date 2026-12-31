@@ -1,16 +1,14 @@
 import { useId, useState } from "react";
 import {
   resolveBuild,
-  type BuilderMode,
   type ConflictFields,
   type ItemAvailability,
   type WeaponPreset,
   type WeaponTree,
 } from "@tarkov/data";
 import { Button } from "@tarkov/ui";
-import { formatRequirement } from "./slot-tree.js";
+import { needsLine, sellerLine } from "./bench/where-to-buy.js";
 import { useQuestName } from "./quest-names.js";
-import { availabilityLabel, shownAvailability } from "./shown-availability.js";
 
 export interface PresetSelectProps {
   /** One weapon's presets, the default first (`selectWeaponPresets` order). */
@@ -21,14 +19,8 @@ export interface PresetSelectProps {
   known: ReadonlyMap<string, ConflictFields>;
   /** The build's current attachments. */
   attachments: Readonly<Record<string, string>>;
-  /** How the Builder's gate can buy each preset; in theorycraft, every gate open. */
+  /** How the player can buy each preset, or `null` when it isn't known. */
   getAvailability?: (presetId: string) => ItemAvailability | null;
-  /**
-   * The Builder's mode. In theorycraft a preset nothing sells is shown as neither locked nor
-   * sold anywhere (`shownAvailability`); progression shows what blocks it. Defaults to
-   * progression.
-   */
-  mode?: BuilderMode;
   /** Replaces the build's attachments wholesale. */
   onApply: (attachments: Readonly<Record<string, string>>) => void;
 }
@@ -39,6 +31,8 @@ interface Option {
   readonly isDefault: boolean;
   readonly attachments: Readonly<Record<string, string>>;
 }
+
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 /** The option value of an empty build, and of the build's own parts when no preset matches. */
 const EMPTY = "empty";
@@ -60,8 +54,8 @@ function sameAttachments(
  *
  * The option whose parts match the build is the selected one, comparing only the parts actually
  * on the weapon (`resolveBuild`), so a stale key under a removed part changes nothing; a build
- * that matches none reads "Custom parts". Each option says how the gate can buy it, and a locked
- * preset says what locks it but can still be chosen: its parts are what the player is exploring.
+ * that matches none reads "Custom parts". Each option says where it is bought, or what it is
+ * waiting on; one the player can't buy yet can still be chosen.
  * Applying replaces every part, so when the build holds parts that match no preset (the
  * player's own work) the dropdown asks before replacing them, and stays on "Custom parts" until
  * the player says Replace.
@@ -72,7 +66,6 @@ export function PresetSelect({
   known,
   attachments,
   getAvailability,
-  mode = "progression",
   onApply,
 }: PresetSelectProps) {
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -99,12 +92,9 @@ export function PresetSelect({
   function text(option: Option): string {
     const name = option.isDefault ? `${option.label} (default)` : option.label;
     if (option === EMPTY_OPTION) return name;
-    const availability = shownAvailability(mode, getAvailability?.(option.id) ?? null);
+    const availability = getAvailability?.(option.id) ?? null;
     if (availability === null) return name;
-    if (!availability.available) {
-      return `${name} · Locked · ${formatRequirement(availability, questName)}`;
-    }
-    return `${name} · ${availabilityLabel(availability)}`;
+    return `${name}, ${availability.available ? sellerLine(availability) : lowerFirst(needsLine(availability, questName))}`;
   }
 
   function choose(optionId: string) {

@@ -272,13 +272,6 @@ describe("whole-build changes", () => {
     );
   });
 
-  it("a new weapon clears the tray and the locks, without needing its tree", () => {
-    const s = bench(FULL, { aside: [{ path: "x", itemId: "grip", under: {} }], locked: ["rail"] });
-    expect(
-      applyWorkbenchAction(s, { type: "changeWeapon", weaponId: "w2", seed: { a: "b" } }, null),
-    ).toEqual({ weaponId: "w2", attachments: { a: "b" }, orphaned: [], locked: [], aside: [] });
-  });
-
   it("dismissing orphans touches nothing else", () => {
     const s = bench(FULL, { orphaned: ["old"], locked: ["rail"] });
     expect(run(s, { type: "dismissOrphaned" })).toEqual(bench(FULL, { locked: ["rail"] }));

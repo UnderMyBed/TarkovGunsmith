@@ -3,22 +3,18 @@ import {
   buildPriceUnder,
   DEFAULT_PROFILE,
   itemAvailability,
-  priceGate,
   snapshotPartCatalog,
   snapshotWeaponList,
   snapshotWeaponPresets,
   type AvailabilityInput,
   type BuyForEntry,
+  type ItemAvailability,
   type AttachablePart,
   type BuildPriceInput,
   type PlayerProfile,
   type PriceGate,
 } from "@tarkov/data";
 import { capturedBuilderData } from "../../src/test/captured-data.js";
-import {
-  availabilityLabel,
-  shownAvailability,
-} from "../../src/features/builder/shown-availability.js";
 import { availabilityPill } from "./og-availability.js";
 import { fetchOgRowsForBuild } from "./og-graphql.js";
 
@@ -92,6 +88,14 @@ const LL4: PlayerProfile = {
   },
 };
 
+/** One purchase as the pill words it. */
+function label(a: ItemAvailability): string {
+  if (!a.available) return "Locked";
+  if (a.kind === "flea") return "Flea";
+  const level = a.kind === "barter" ? `LL${a.minLevel} barter` : `LL${a.minLevel}`;
+  return a.assumedQuest === null ? level : `${level} · quest`;
+}
+
 describe("availabilityPill", () => {
   it("names the highest trader level any path needs, LL1 included", () => {
     expect(pill(null, item(cash("prapor", 1, 20_000)))).toBe("LL1");
@@ -104,7 +108,7 @@ describe("availabilityPill", () => {
     expect(pill(null, gun, item(barter("prapor", 3, 6_000)))).toBe("LL3 barter");
   });
 
-  it("says barter, Flea and quest when a path is one, in the Builder's words", () => {
+  it("says barter, Flea and quest when a path is one", () => {
     const gun = item(cash("mechanic", 2, 30_000));
     expect(pill(null, gun, item(barter("prapor", 3, 6_000)))).toBe("LL3 barter");
     expect(pill(null, gun, item(flea(9_000)))).toBe("LL2 · Flea");
@@ -114,12 +118,9 @@ describe("availabilityPill", () => {
     expect(pill(null, item(flea(31_000)))).toBe("Flea");
   });
 
-  it("reads a quest-gated barter as the Builder labels it", () => {
+  it("says a barter waits on a quest", () => {
     const stock = item(barter("prapor", 3, 21_000, "shootout-picnic"));
-    // The Builder's label for the same offer under the same profile.
-    const builder = itemAvailability(stock, LL4);
-    expect(availabilityLabel(builder)).toBe("LL3 barter · quest");
-    expect(pill(LL4, stock)).toBe(availabilityLabel(builder));
+    expect(pill(LL4, stock)).toBe("LL3 barter · quest");
   });
 
   it("reads Locked when the profile cannot buy the build", () => {
@@ -173,16 +174,12 @@ describe("availabilityPill", () => {
   });
 });
 
-// ---------- Parity with the Builder over the captured game data ----------
+// ---------- Over the captured game data ----------
 
-/** What the Builder's pill says for one item: `useBuilderState`'s gate, `BuildPanel`'s filter. */
-function builderPill(item: AvailabilityInput, profile: PlayerProfile | undefined): string | null {
-  const mode = profile === undefined ? "theorycraft" : "progression";
-  const shown = shownAvailability(
-    mode,
-    itemAvailability(item, priceGate(mode, profile ?? DEFAULT_PROFILE)),
-  );
-  return shown === null ? null : availabilityLabel(shown);
+/** What the pill should say for one item on its own: where `itemAvailability` says to buy it. */
+function itemPill(item: AvailabilityInput, profile: PlayerProfile | undefined): string | null {
+  const a = itemAvailability(item, profile ?? null);
+  return !a.available && profile === undefined ? null : label(a);
 }
 
 const M4A1 = "5447a9cd4bdc2dbd208b4567";
@@ -205,7 +202,7 @@ const PROFILES: Array<PlayerProfile | undefined> = [
   { ...LL4, flea: true, level: 30 },
 ];
 
-describe("the card's pill against the Builder's, over the captured records", () => {
+describe("the card's pill over the captured records", () => {
   const cases: { name: string; attachments: Readonly<Record<string, string>> }[] = [
     // A bare weapon: its own offers count. Production printed LL2 for this (#254).
     { name: "bare M4A1", attachments: {} },
@@ -236,27 +233,24 @@ describe("the card's pill against the Builder's, over the captured records", () 
     "with a stock nobody sells": ["LL3", "Locked", "Locked", "Locked", "Locked"],
   };
 
-  it.each(cases)(
-    "prints the Builder's verdict for a build $name",
-    async ({ name, attachments }) => {
-      const data = await capturedBuilderData();
-      const pills = PROFILES.map(
-        (profile) =>
-          fetchOgRowsForBuild({ weaponId: M4A1, attachments, gate: profile ?? null }, data)
-            .availability,
-      );
-      expect(pills).toEqual(expected[name]);
-    },
-  );
+  it.each(cases)("prints how a build $name is bought", async ({ name, attachments }) => {
+    const data = await capturedBuilderData();
+    const pills = PROFILES.map(
+      (profile) =>
+        fetchOgRowsForBuild({ weaponId: M4A1, attachments, gate: profile ?? null }, data)
+          .availability,
+    );
+    expect(pills).toEqual(expected[name]);
+  });
 
-  it("agrees with each item's Builder pill: the weapon, and the stocks under their tube", async () => {
+  it("agrees with each item on its own: the weapon, and the stocks under their tube", async () => {
     const data = await capturedBuilderData();
     const table = data.prices.prices;
     const weapon = snapshotWeaponList(data.snapshot, table).find((w) => w.id === M4A1)!;
     const parts = new Map(snapshotPartCatalog(data.snapshot, table).map((p) => [p.id, p]));
     const builder = (id: string) =>
-      PROFILES.map((p) => builderPill(id === M4A1 ? weapon : parts.get(id)!, p));
-    // The bare weapon's card is its Builder pill exactly.
+      PROFILES.map((p) => itemPill(id === M4A1 ? weapon : parts.get(id)!, p));
+    // The bare weapon's card is its own pill exactly.
     expect(builder(M4A1)).toEqual(expected["bare M4A1"]);
     expect(builder(BUFFER_TUBE)).toEqual(["LL2", "Locked", "LL2", "LL2", "LL2"]);
     expect(builder(PRS_GEN3)).toEqual(["Flea", "Locked", "LL3 · quest", "Locked", "Flea"]);
@@ -264,7 +258,7 @@ describe("the card's pill against the Builder's, over the captured records", () 
     expect(builder(RAVAGE_RED)).toEqual([null, "Locked", "Locked", "Locked", "Locked"]);
   });
 
-  it("is the Builder's pill for every captured weapon and part on its own", async () => {
+  it("reads right for every captured weapon and part on its own", async () => {
     const data = await capturedBuilderData();
     const table = data.prices.prices;
     const items = [
@@ -278,7 +272,7 @@ describe("the card's pill against the Builder's, over the captured records", () 
         const input = { weapon: one, parts: [] };
         expect([one.id, availabilityPill(gate, input, buildPriceUnder(gate, input))]).toEqual([
           one.id,
-          builderPill(one, profile),
+          itemPill(one, profile),
         ]);
       }
     }
@@ -317,9 +311,7 @@ describe("the card's pill against the Builder's, over the captured records", () 
     // need LL4 and the flea.
     expect(cards.map((c) => c.availability)).toEqual(Array(5).fill("LL2 barter"));
     const parts = new Map(snapshotPartCatalog(data.snapshot, table).map((p) => [p.id, p]));
-    const ownPills = new Set(
-      Object.values(attachments).map((id) => builderPill(parts.get(id)!, LL4)),
-    );
+    const ownPills = new Set(Object.values(attachments).map((id) => itemPill(parts.get(id)!, LL4)));
     expect(ownPills.has("LL4")).toBe(true);
   });
 
@@ -365,9 +357,7 @@ describe("the card's pill against the Builder's, over the captured records", () 
         const offers = (input.weapon.buyFor ?? [])
           .filter((e) => (id === null ? e.preset === undefined : e.preset?.id === id))
           .concat(preset?.buyFor ?? []);
-        labels.push(
-          availabilityLabel(itemAvailability({ buyFor: offers, types: input.weapon.types }, gate)),
-        );
+        labels.push(label(itemAvailability({ buyFor: offers, types: input.weapon.types }, gate)));
         for (const part of Object.values(preset?.attachments ?? {})) {
           left.set(part, (left.get(part) ?? 0) + 1);
         }
@@ -375,7 +365,7 @@ describe("the card's pill against the Builder's, over the captured records", () 
       for (const part of parts) {
         const n = left.get(part.id) ?? 0;
         if (n > 0) left.set(part.id, n - 1);
-        else labels.push(availabilityLabel(itemAvailability(part, gate)));
+        else labels.push(label(itemAvailability(part, gate)));
       }
       expect(labels).not.toContain("Locked");
       const levels = labels.flatMap((l) => /^LL(\d+)/.exec(l)?.[1] ?? []).map(Number);

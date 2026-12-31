@@ -1,4 +1,3 @@
-import type { Page, Route } from "@playwright/test";
 import { test, expect } from "./upstream.js";
 import {
   card,
@@ -26,12 +25,6 @@ const COLT_BUFFER_TUBE = "5649be884bdc2d79388b4577";
 const M4SS = "55d4ae6c4bdc2d8b2f8b456e";
 const CHARGING_HANDLE = "55d44fd14bdc2d962f8b456e";
 const CREATED = "2026-10-16T00:00:00.000Z";
-
-function serve(page: Page, url: string, body: unknown) {
-  return page.route(url, (route: Route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) }),
-  );
-}
 
 /** Where the build page names the handguard it could not place. */
 const HANDGUARD_ORPHANED = "A part of this build doesn't fit the gun: M4 Carbine.";
@@ -136,32 +129,5 @@ test.describe("Builder build integrity", () => {
     await expect(problems(page)).toContainText("ADAR wood and M4SS can't be fitted together.");
     await expect(card(page, "mod_pistol_grip")).toContainText("Clashes with M4SS");
     await expect(card(page, "mod_stock/mod_stock_000")).toContainText("Clashes with ADAR wood");
-  });
-
-  test("a saved comparison's side with a handguard under no upper lists it as orphaned", async ({
-    page,
-  }) => {
-    await serve(page, "**/api/pairs/abcd2355", {
-      v: 1,
-      createdAt: CREATED,
-      left: {
-        version: 2,
-        weaponId: M4A1,
-        attachments: {
-          "mod_reciever/mod_handguard": M4_CARBINE_HANDGUARD,
-          mod_pistol_grip: COLT_A2_GRIP,
-        },
-        orphaned: [],
-        createdAt: CREATED,
-      },
-      right: null,
-    });
-    await page.goto("/builder/compare/abcd2355", { waitUntil: "networkidle" });
-
-    await expect(page.getByText("1 attached · incomplete")).toBeVisible({ timeout: 15_000 });
-    await expect(
-      page.getByText("1 mod from the saved build couldn't be placed on this weapon."),
-    ).toBeVisible();
-    await expect(page.getByText("AR-15 Colt M4 Carbine Length handguard")).toBeVisible();
   });
 });

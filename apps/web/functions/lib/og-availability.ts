@@ -12,7 +12,7 @@ type Obtainable = Extract<ItemAvailability, { available: true }>;
 
 /**
  * The share card's availability pill: what it takes to make the purchase the card's price
- * stands for, in the words of the Builder's per-item pill (`availabilityLabel`).
+ * stands for.
  *
  * The pill describes the path `buildPriceUnder` chose (`price`, over the same `input`): the
  * weapon bought as the receiver or as the chosen preset (its own flea listing included), then
@@ -20,15 +20,12 @@ type Obtainable = Extract<ItemAvailability, { available: true }>;
  * `price-under.ts` walks it. A part the preset comes with is not a step, so the same purchase
  * reads the same under every profile that makes it.
  *
- * - `Locked` when `gate` is a profile and no path buys the build (`unobtainable`), the same
- *   rule as Compare's Locked pill.
+ * - `Locked` when `gate` is a profile and no path buys the build (`unobtainable`).
  * - Otherwise `LL{n}` for the highest trader level any step needs, with ` barter` only when a
  *   barter step is at that level; then `Flea` when a step is the flea, and `quest` when a step
- *   assumes a quest is done; joined with ` · `. For one step this is exactly that item's
- *   Builder pill.
- * - In theorycraft (`gate === null`) a part nobody sells is shown as nothing, not as gated,
- *   as `shownAvailability` shows it in the Builder: the path is chosen as if the part were not
- *   on the build. A weapon nobody sells leaves only its parts.
+ *   assumes a quest is done; joined with ` · `.
+ * - With everything unlocked (`gate === null`) a part nobody sells is shown as nothing, not as
+ *   gated: the path is chosen as if the part were not on the build. A weapon nobody sells leaves only its parts.
  * - `null` when no step has a source to name; the card then leaves the pill off.
  */
 export function availabilityPill(
@@ -40,8 +37,7 @@ export function availabilityPill(
   let parts = input.parts;
   if (chosen.status === "unobtainable") {
     if (gate !== null) return "Locked";
-    // Theorycraft opens every gate, so what is missing is what nobody sells, which the
-    // Builder shows as nothing. Choose the path for the rest.
+    // Every gate is open, so what is missing is what nobody sells. Choose the path for the rest.
     parts = parts.filter((part) => itemAvailability(part, null).available);
     chosen = buildPriceUnder(null, { ...input, parts });
   }

@@ -47,7 +47,6 @@ import { useLoadBuild } from "./useLoadBuild.js";
 import { useSaveBuild } from "./useSaveBuild.js";
 import { useLoadPair } from "./useLoadPair.js";
 import { useSavePair } from "./useSavePair.js";
-import { useForkPair } from "./useForkPair.js";
 
 const failingClient = { fetchResource: () => Promise.reject(new Error("upstream down")) };
 
@@ -452,31 +451,5 @@ describe("useSavePair", () => {
     act(() => result.current.mutate(validPair));
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error?.message).toMatch(/savePair failed/);
-  });
-});
-
-describe("useForkPair", () => {
-  it("POSTs to fork the pair and resolves with { id, url } on success", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ id: "xyz98765", url: "https://x/pairs/xyz98765" }), {
-          status: 201,
-          headers: { "Content-Type": "application/json" },
-        }),
-      ),
-    );
-    const { result } = renderHook(() => useForkPair(), { wrapper: withQueryClient() });
-    act(() => result.current.mutate("abc23456"));
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toEqual({ id: "xyz98765", url: "https://x/pairs/xyz98765" });
-  });
-
-  it("surfaces a fork failure on .error", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("nope", { status: 500 })));
-    const { result } = renderHook(() => useForkPair(), { wrapper: withQueryClient() });
-    act(() => result.current.mutate("abc23456"));
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(result.current.error?.message).toMatch(/forkPair failed/);
   });
 });

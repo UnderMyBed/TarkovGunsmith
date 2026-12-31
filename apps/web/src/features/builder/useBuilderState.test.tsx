@@ -144,11 +144,11 @@ describe("useBuilderState and presets", () => {
     const { result, rerender } = renderHook(() =>
       useBuilderState(args({ initial: opened(WEAPON, kept) })),
     );
-    expect(result.current.isLoading).toBe(true);
+    expect(result.current.weaponPresets).toEqual([]);
 
     presetsQuery = { data: PRESETS, isLoading: false, error: null };
     rerender();
-    expect(result.current.isLoading).toBe(false);
+    expect(result.current.weaponPresets).toHaveLength(PRESETS[WEAPON].length);
     expect(result.current.attachments).toEqual(kept);
   });
 
@@ -182,13 +182,6 @@ describe("useBuilderState and presets", () => {
       result.current.dispatch({ type: "fit", path: "mod_stock", itemId: "mod-stock" }),
     ).toThrow(/No slot tree for weapon/);
     expect(result.current.attachments).toEqual(kept);
-  });
-
-  it("joins the presets' error into the Builder's", () => {
-    const error = new Error("presets down");
-    presetsQuery = { data: undefined, isLoading: false, error };
-    const { result } = renderHook(() => useBuilderState(args()));
-    expect(result.current.error).toBe(error);
   });
 });
 

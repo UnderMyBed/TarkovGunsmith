@@ -12,36 +12,30 @@ describe("/ (landing page)", () => {
 
     expect(screen.getByText("Know the numbers.")).toBeInTheDocument();
 
-    const openBuilder = screen.getByRole("link", { name: "Open the Builder ▸" });
+    const openBuilder = screen.getByRole("link", { name: "Open the Builder" });
     expect(openBuilder).toHaveAttribute("href", "/builds");
 
     expect(screen.queryByRole("link", { name: "Run a simulation" })).toBeNull();
     expect(document.querySelector('a[href="/sim"]')).toBeNull();
   });
 
-  it("resolves the compare and optimizer-promo links to their target routes", async () => {
+  it("links to Compare, and to Auto build's guns", async () => {
     await renderRoute("/");
 
-    const compareLink = screen.getByRole("link", { name: /or compare two builds/ });
-    expect(compareLink).toHaveAttribute("href", "/builder/compare");
-
-    const tryOptimizer = screen.getByRole("link", { name: "Try Optimizer" });
-    expect(tryOptimizer).toHaveAttribute("href", "/builds");
-
-    const learnMore = screen.getByRole("link", { name: "Learn more" });
-    expect(learnMore).toHaveAttribute("href", "/builds");
+    expect(screen.getByRole("link", { name: "or compare two builds" })).toHaveAttribute(
+      "href",
+      "/builder/compare",
+    );
+    expect(screen.getByRole("link", { name: "Pick a gun" })).toHaveAttribute("href", "/builds");
   });
 
-  it("renders all four 'what it does' feature cards", async () => {
+  it("says what the site does", async () => {
     await renderRoute("/");
     const features = screen.getByRole("region", { name: "What TarkovGunsmith does" });
-
-    expect(within(features).getByText("Builder")).toBeInTheDocument();
-    expect(within(features).getByText("Optimizer")).toBeInTheDocument();
-    expect(within(features).getByText("Compare")).toBeInTheDocument();
-    expect(within(features).getByText("Share")).toBeInTheDocument();
     expect(
-      screen.getByText("Slot tree editor with availability gating and live recompute."),
-    ).toBeInTheDocument();
+      within(features)
+        .getAllByRole("heading", { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual(["Your builds", "One profile", "Buy list", "Share and compare"]);
   });
 });

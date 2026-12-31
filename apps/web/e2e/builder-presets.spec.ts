@@ -73,16 +73,4 @@ test.describe("Builder presets", () => {
     // It matches no preset, so no preset is current: the dropdown reads "Custom parts".
     await expectPreset(page, /^Custom parts$/);
   });
-
-  test("a Compare side starts from the default preset", async ({ page }) => {
-    await page.goto("/builder/compare", { waitUntil: "networkidle" });
-    const left = page.locator("#compare-weapon-A");
-    await expect(left.locator(`option[value="${M4A1}"]`)).toHaveCount(1, { timeout: 15_000 });
-    await left.selectOption(M4A1);
-
-    await expect(page.getByText(`${CARBINE_PARTS} attached`, { exact: true })).toBeVisible({
-      timeout: 15_000,
-    });
-    await expect(presetSelect(page)).toHaveCount(0);
-  });
 });

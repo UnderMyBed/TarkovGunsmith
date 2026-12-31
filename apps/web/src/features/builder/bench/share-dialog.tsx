@@ -9,7 +9,8 @@ import {
   cn,
   focusRing,
 } from "@tarkov/ui";
-import type { UseShareBuildResult } from "../useShareBuild.js";
+import { AttachProfile, MakeLink } from "../share-link.js";
+import type { ShareLink } from "../useShareBuild.js";
 import type { UseSaveMetadataResult } from "../useSaveMetadata.js";
 
 /** Names the build, takes notes for it, and makes its link. Nothing is sent before the button. */
@@ -19,20 +20,17 @@ export function ShareDialog({
   meta,
   share,
   canAttachProfile,
-  onShare,
 }: {
   open: boolean;
   onClose: () => void;
   meta: UseSaveMetadataResult;
-  share: UseShareBuildResult;
+  share: ShareLink;
   /** A build made with every gate open was not made under the profile, so it carries none. */
   canAttachProfile: boolean;
-  onShare: () => void;
 }) {
   const titleId = useId();
   const nameId = useId();
   const notesId = useId();
-  const linkId = useId();
   const label = "text-13 text-[var(--color-muted-foreground)]";
   return (
     <Dialog open={open} onClose={onClose} labelledBy={titleId}>
@@ -75,53 +73,15 @@ export function ShareDialog({
             />
           </div>
           {canAttachProfile && (
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={meta.embedProfileOnSave}
-                onChange={(e) => {
-                  meta.setEmbedProfileOnSave(e.target.checked);
-                  share.reset();
-                }}
-              />
-              <span>
-                Attach my progression
-                <span className="block text-13 text-[var(--color-muted-foreground)]">
-                  Your level, traders and finished quests, so others see what you could buy.
-                </span>
-              </span>
-            </label>
+            <AttachProfile
+              checked={meta.embedProfileOnSave}
+              onChange={(attach) => {
+                meta.setEmbedProfileOnSave(attach);
+                share.reset();
+              }}
+            />
           )}
-          {(share.blocked !== null || share.saveFailed) && (
-            <p role="alert" className="text-sm text-[var(--color-destructive)]">
-              {share.blocked ?? "The link couldn't be made. Try again."}
-            </p>
-          )}
-          {share.shareUrl === null ? (
-            <Button
-              className="h-11"
-              onClick={onShare}
-              disabled={share.isSaving || share.blocked !== null}
-            >
-              {share.isSaving ? "Making the link…" : "Copy link"}
-            </Button>
-          ) : (
-            <div className="flex flex-col gap-1">
-              <label htmlFor={linkId} className={label}>
-                <span role="status">
-                  {share.copied ? "Link copied" : "Copy this link to share the build"}
-                </span>
-              </label>
-              <Input
-                id={linkId}
-                readOnly
-                value={share.shareUrl}
-                onFocus={(e) => e.target.select()}
-                className="font-mono text-13"
-              />
-            </div>
-          )}
+          <MakeLink link={share} of="build" />
           <Button variant="ghost" className="h-11" onClick={onClose}>
             Close
           </Button>

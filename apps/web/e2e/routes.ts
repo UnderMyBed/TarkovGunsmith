@@ -11,5 +11,5 @@ export const ROUTES: ReadonlyArray<{
   { path: "/", contains: "Build the" },
   { path: "/builds", contains: "Start a new one" },
   { path: "/profile", contains: "Your profile" },
-  { path: "/builder/compare", contains: "Add a second build" },
+  { path: "/builder/compare", contains: "A build someone shared" },
 ];

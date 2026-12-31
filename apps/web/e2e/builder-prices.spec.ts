@@ -10,7 +10,6 @@ import { pickGun, startBuild, stat } from "./builder-helpers.js";
  */
 
 const ITEMS = "https://json.tarkov.dev/regular/items";
-const M4A1 = "5447a9cd4bdc2dbd208b4567";
 
 test.describe("Builder prices", () => {
   test("are fetched by the price worker, not the page", async ({ page }) => {
@@ -79,14 +78,5 @@ test.describe("Builder prices", () => {
     // Asked once and retried once, each a `no-cache` request and a fallback to the HTTP cache,
     // which holds no copy and so asks upstream too; the components mounted since do not ask.
     expect(asked).toBe(4);
-  });
-
-  test("price each Compare side", async ({ page }) => {
-    await page.goto("/builder/compare", { waitUntil: "networkidle" });
-    const left = page.locator("#compare-weapon-A");
-    await expect(left.locator(`option[value="${M4A1}"]`)).toHaveCount(1, { timeout: 15_000 });
-    await left.selectOption(M4A1);
-    // Side A, with no profile, is priced with every gate open; side B is empty.
-    await expect(page.getByTestId("compare-price-row")).toHaveText("₽26,666—", { timeout: 15_000 });
   });
 });

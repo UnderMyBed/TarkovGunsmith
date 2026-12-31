@@ -151,7 +151,7 @@ describe("PresetSelect", () => {
     expect(onApply).toHaveBeenCalledWith(SOPMOD.attachments);
   });
 
-  it("says how each preset can be bought, why one is locked, and still applies it", () => {
+  it("says how each preset can be bought, what one is waiting on, and still applies it", () => {
     const onApply = vi.fn();
     const SOPMOD_BY_TRADER: ItemAvailability = {
       available: true,
@@ -171,39 +171,12 @@ describe("PresetSelect", () => {
       />,
     );
     expect(option(/M4A1 Carbine/)).toHaveTextContent(
-      "M4A1 Carbine (default) · Locked · Peacekeeper LL2 barter",
+      "M4A1 Carbine (default), needs Peacekeeper LL2",
     );
-    expect(option(/M4A1 SOPMOD II/)).toHaveTextContent("M4A1 SOPMOD II · LL1");
-    // Locked is said, never enforced: the preset can still be chosen.
+    expect(option(/M4A1 SOPMOD II/)).toHaveTextContent("M4A1 SOPMOD II, Peacekeeper LL1");
+    // One the player cannot buy yet can still be chosen.
     expect(option(/M4A1 Carbine/)).toBeEnabled();
     choose(/M4A1 Carbine/);
     expect(onApply).toHaveBeenCalledWith(CARBINE.attachments);
-  });
-
-  it("in theorycraft, says nothing of a preset nothing sells; progression says it is locked", () => {
-    const noSources: ItemAvailability = { available: false, reason: "no-sources" };
-    const { rerender } = render(
-      <Picker
-        presets={PRESETS}
-        attachments={{}}
-        getAvailability={() => noSources}
-        mode="theorycraft"
-        onApply={vi.fn()}
-      />,
-    );
-    expect(option(/M4A1 Carbine/)).toHaveTextContent(/^M4A1 Carbine \(default\)$/);
-
-    rerender(
-      <Picker
-        presets={PRESETS}
-        attachments={{}}
-        getAvailability={() => noSources}
-        mode="progression"
-        onApply={vi.fn()}
-      />,
-    );
-    expect(option(/M4A1 Carbine/)).toHaveTextContent(
-      "M4A1 Carbine (default) · Locked · No sources",
-    );
   });
 });

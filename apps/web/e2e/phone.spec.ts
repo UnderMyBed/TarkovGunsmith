@@ -161,6 +161,21 @@ test.describe("phone width", () => {
     expect(errors, `Console errors on the Builder:\n${errors.join("\n")}`).toEqual([]);
   });
 
+  test("two builds fit side by side, and so does picking one", async ({ page }) => {
+    await openM4A1With24Parts(page);
+    await page.getByRole("button", { name: "Compare", exact: true }).tap();
+    const presets = page.getByRole("list", { name: "Presets" });
+    await expect(presets).toBeVisible();
+    await expectFits(page, "picking a build to compare");
+    await presets.getByRole("button", { name: /^SOPMOD II/ }).tap();
+    await expect(page.getByRole("region", { name: "Stats" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Parts that differ" })).toBeVisible();
+    await expectFits(page, "the comparison");
+    for (const control of await page.locator("main button, main a.h-11").all()) {
+      expect(Math.round((await box(control)).height)).toBeGreaterThanOrEqual(44);
+    }
+  });
+
   test("the switch between the parts and the panel keeps the selected part", async ({ page }) => {
     await openM4A1With24Parts(page);
     await cardButton(page, "mod_magazine").tap();

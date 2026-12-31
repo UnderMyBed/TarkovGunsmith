@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   adaptMod,
   adaptWeapon,
+  buildPriceUnder,
   resolveBuild,
   BUILDER_SNAPSHOT_SCHEMA,
   buildBuilderSnapshot,
@@ -17,7 +18,6 @@ import {
   type SnapshotDocuments,
 } from "@tarkov/data";
 import { capturedBuilderData } from "../../src/test/captured-data.js";
-import { priceBuild } from "../../src/features/builder/build-price.js";
 import { hydrateBuildCard } from "@tarkov/og";
 import { weaponSpec } from "@tarkov/ballistics";
 import {
@@ -314,7 +314,7 @@ describe("fetchOgRowsForBuild over the captured documents", () => {
 
   const captured = (): Promise<OgData> => capturedBuilderData();
 
-  /** What the Builder shows for the same build (`priceBuild`), as a card total. */
+  /** The price of the parts on the weapon, worked out here, as a card total. */
   function builderTotal(
     data: OgData,
     weaponId: string,
@@ -323,15 +323,14 @@ describe("fetchOgRowsForBuild over the captured documents", () => {
   ) {
     const { snapshot } = data;
     const table = data.prices.prices;
-    const price = priceBuild(
-      gate,
-      snapshotWeaponList(snapshot, table).find((w) => w.id === weaponId),
-      snapshotWeaponTree(snapshot, weaponId),
-      attachments,
-      partsById(snapshotPartCatalog(snapshot, table)),
-      snapshotWeaponPresets(snapshot, table)[weaponId] ?? [],
-    );
-    return price?.status === "priced" ? price.totalRUB : null;
+    const byId = partsById(snapshotPartCatalog(snapshot, table));
+    const { placed } = resolveBuild(snapshotWeaponTree(snapshot, weaponId), attachments, byId);
+    const price = buildPriceUnder(gate, {
+      weapon: snapshotWeaponList(snapshot, table).find((w) => w.id === weaponId)!,
+      parts: placed.map((e) => e.part),
+      presets: snapshotWeaponPresets(snapshot, table)[weaponId] ?? [],
+    });
+    return price.status === "priced" ? price.totalRUB : null;
   }
 
   it("prices a stock-preset build as the Builder does: the preset, its parts not paid again", async () => {
@@ -375,7 +374,7 @@ describe("the card against the Builder, for stored builds of every version", () 
     return { ...all.find((p) => p.id === presetId)!.attachments };
   }
 
-  /** What the Builder shows for a loaded build: `useBuilderState`'s spec and `priceBuild`. */
+  /** What the Builder shows for a loaded build: its stats, and the price of its parts. */
   function builder(data: OgData, build: BuildV6, gate: PriceGate) {
     const { snapshot } = data;
     const table = data.prices.prices;
@@ -387,14 +386,11 @@ describe("the card against the Builder, for stored builds of every version", () 
       adaptWeapon(weapon),
       placed.map((e) => adaptMod(e.part)),
     );
-    const price = priceBuild(
-      gate,
+    const price = buildPriceUnder(gate, {
       weapon,
-      tree,
-      build.attachments,
-      byId,
-      snapshotWeaponPresets(snapshot, table)[build.weaponId] ?? [],
-    );
+      parts: placed.map((e) => e.part),
+      presets: snapshotWeaponPresets(snapshot, table)[build.weaponId] ?? [],
+    });
     return {
       modCount: placed.length,
       stats: {
@@ -404,7 +400,7 @@ describe("the card against the Builder, for stored builds of every version", () 
         weight: spec.weight,
         accuracy: spec.accuracy,
       },
-      priceRub: price?.status === "priced" ? price.totalRUB : null,
+      priceRub: price.status === "priced" ? price.totalRUB : null,
     };
   }
 

@@ -39,7 +39,8 @@ export interface AutoPanelProps {
   auto: AutoPanelState;
   nameOf: (itemId: string) => string;
   onUse: (point: AutoPoint) => void;
-  onCompare: (point: AutoPoint) => void;
+  /** `name` is what Compare calls the build. */
+  onCompare: (point: AutoPoint, name: string) => void;
   onEscape: () => void;
   /** A button here did its work and went: the focus needs somewhere to go. */
   onActed: () => void;
@@ -51,6 +52,12 @@ const OTHER_GOALS: readonly { readonly goal: AutoGoal; readonly label: string }[
   { goal: "min-weight", label: "Lightest" },
   { goal: "max-accuracy", label: "Most accurate" },
 ];
+
+/** The card of a point picked on the chart, which has no name of its own. */
+const PICKED = "The one you picked";
+
+const compareName = (label: string) =>
+  label === PICKED ? "Auto build" : `Auto build, ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
 
 /** The best builds for this gun around the parts you locked, and what each would change. */
 export function AutoPanel({
@@ -94,7 +101,7 @@ export function AutoPanel({
   const shown: AutoPick[] =
     chosen === undefined || picks.some((p) => p.point.key === selected)
       ? picks
-      : [{ label: "The one you picked", point: chosen }, ...picks];
+      : [{ label: PICKED, point: chosen }, ...picks];
   const stripped = strippedKinds(yours.attachments, done ? curve : []);
   const one = stripped.names.length === 1 && stripped.names[0] === "magazine";
 
@@ -129,7 +136,7 @@ export function AutoPanel({
         open={selected === key}
         onToggle={() => setSelected(selected === key ? null : key)}
         onUse={() => onUse(point)}
-        onCompare={() => onCompare(point)}
+        onCompare={() => onCompare(point, compareName(label))}
       />
     );
   };

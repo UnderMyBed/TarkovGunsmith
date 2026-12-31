@@ -36,7 +36,6 @@ import { specOf, type BenchParts } from "./bench/swap-options.js";
 import { pricesStatus, type PricesStatus } from "./build-price.js";
 import type { Bought } from "./buy/buy-plan.js";
 
-const EMPTY_PARTS: AttachablePart[] = [];
 const NO_PRESETS: PricedPreset[] = [];
 
 /** A build as the page opens it. */
@@ -60,9 +59,6 @@ export interface UseBuilderStateArgs {
 }
 
 export interface UseBuilderStateResult {
-  isLoading: boolean;
-  error: Error | null;
-
   weaponId: string;
   /**
    * Whose gates apply. What every part needs, the presets, the price and the optimizer all read
@@ -74,8 +70,6 @@ export interface UseBuilderStateResult {
   weaponPresets: readonly PricedPreset[];
 
   tree: ReturnType<typeof useWeaponTree>;
-  /** Every slot-attachable part: mods, barrels, scopes, magazines, cylinder ammo. */
-  parts: AttachablePart[];
 
   attachments: Record<string, string>;
   /** The build resolved against its slot tree; `null` until the tree and parts load. */
@@ -245,16 +239,12 @@ export function useBuilderState({
   const undoLast = canUndo(history) ? () => setHistory(undo(history)) : null;
 
   return {
-    isLoading: snapshot.isLoading || weapons.isLoading || catalog.isLoading || presets.isLoading,
-    error: snapshot.error ?? weapons.error ?? catalog.error ?? presets.error,
-
     weaponId,
     gate,
     selectedWeapon,
     weaponPresets,
 
     tree,
-    parts: catalog.data ?? EMPTY_PARTS,
 
     attachments,
     resolved,

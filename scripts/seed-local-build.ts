@@ -68,7 +68,6 @@ async function main(): Promise<void> {
   // 3. Print the useful URLs.
   console.log(`✓ seeded build: ${body.id}`);
   console.log(`  share URL:    ${WEB}/builder/${body.id}`);
-  console.log(`  compare URL:  ${WEB}/builder/compare`);
   console.log(`\nOpen the share URL in the browser that's running \`pnpm dev\` (Vite on :5173).`);
 }
 

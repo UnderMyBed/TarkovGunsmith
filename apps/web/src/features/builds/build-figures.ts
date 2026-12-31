@@ -16,9 +16,10 @@ import {
   type PricedPreset,
   type WeaponListItem,
 } from "@tarkov/data";
+import type { WeaponSpec } from "@tarkov/ballistics";
 import { priceBench, type BenchPrice } from "../builder/bench/bench-price.js";
 import { closestPicture, type BuildPicture } from "../builder/bench/picture.js";
-import { specOf } from "../builder/bench/swap-options.js";
+import { specOf, type BenchParts } from "../builder/bench/swap-options.js";
 import { benchWarnings } from "../builder/bench/warnings.js";
 import { needsLine } from "../builder/bench/where-to-buy.js";
 import { formatRub, pricesStatus, type PricesStatus } from "../builder/build-price.js";
@@ -72,19 +73,21 @@ export interface CardFigures {
   readonly price: string | null;
 }
 
-interface Figured extends CardFigures {
-  readonly bench: Parameters<typeof specOf>[0];
+/** Everything known about a build of `bench.weapon`. */
+export interface BuildFigures extends CardFigures {
+  readonly bench: BenchParts;
+  readonly spec: WeaponSpec;
   readonly resolved: ReturnType<typeof resolveBuild<AttachablePart>>;
   /** `null` until prices are in. */
   readonly cost: BenchPrice | null;
 }
 
-function figure(
+export function buildFigures(
   game: GameData,
   gate: PriceGate,
   weapon: WeaponListItem,
   attachments: Readonly<Record<string, string>>,
-): Figured {
+): BuildFigures {
   const presets = game.presets[weapon.id] ?? [];
   const bench = { weapon, parts: game.parts, tree: snapshotWeaponTree(game.snapshot, weapon.id) };
   const resolved = resolveBuild(bench.tree, attachments, game.parts);
@@ -100,6 +103,7 @@ function figure(
       : null;
   return {
     bench,
+    spec,
     resolved,
     cost,
     picture: closestPicture(weapon, presets, resolved.attachments),
@@ -132,7 +136,13 @@ export function savedCard(
   },
   questName: QuestName,
 ): CardFigures & { readonly status: BuildStatus } {
-  const { bench, resolved, cost, ...card } = figure(game, gate, weapon, build.attachments);
+  const {
+    bench,
+    resolved,
+    cost,
+    spec: _,
+    ...card
+  } = buildFigures(game, gate, weapon, build.attachments);
   const presets = game.presets[weapon.id] ?? [];
   const nameOf = (id: string) =>
     id === weapon.id ? weapon.shortName : (game.parts.get(id)?.shortName ?? "a part");
@@ -180,7 +190,12 @@ export function gunCard(
   questName: QuestName,
 ): CardFigures & { readonly needs: string | null } {
   const stock = game.presets[weapon.id]?.find((p) => p.isDefault);
-  const { cost, picture, stats, price } = figure(game, gate, weapon, stock?.attachments ?? {});
+  const { cost, picture, stats, price } = buildFigures(
+    game,
+    gate,
+    weapon,
+    stock?.attachments ?? {},
+  );
   let needs: string | null = null;
   if (cost !== null && (price === null || cost.leftOut.length > 0)) {
     const a = stock ? presetAvailability(stock, gate) : itemAvailability(weapon, gate);

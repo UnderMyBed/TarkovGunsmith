@@ -1,5 +1,5 @@
 import { slotAtPath, visibleSlots } from "../queries/slot-graph.js";
-import { applyBuildAction, need, settle, type BuildContext, type BuildState } from "./reducer.js";
+import { need, settle, type BuildContext, type BuildState } from "./reducer.js";
 import { lostParts, planSwap, type AsidePart, type SwapPlan, type SwapPlanned } from "./swap.js";
 
 /**
@@ -25,11 +25,6 @@ export type WorkbenchAction =
   | { readonly type: "setLocks"; readonly paths: readonly string[]; readonly locked: boolean }
   /** Every part at once: an Auto build or a preset. The tray stays as it is. */
   | { readonly type: "replaceAll"; readonly attachments: Readonly<Record<string, string>> }
-  | {
-      readonly type: "changeWeapon";
-      readonly weaponId: string;
-      readonly seed: Readonly<Record<string, string>>;
-    }
   | { readonly type: "dismissOrphaned" };
 
 /** What putting a tray entry back does, or why it cannot go back. */
@@ -91,7 +86,8 @@ export function planRefit(
  * The one way a build on the bench changes. Parts follow {@link planSwap}; whatever comes off
  * goes to the front of the tray, except in a straight swap, where only the replaced part comes
  * off and undo covers it. An action that changes nothing returns the state it was given, so it
- * adds no step to undo. Like `applyBuildAction`, it throws on a change it refuses.
+ * adds no step to undo. It throws on a change it refuses, and on
+ * one that reads slots without the weapon's `ctx`.
  */
 export function applyWorkbenchAction(
   state: Workbench,
@@ -99,12 +95,8 @@ export function applyWorkbenchAction(
   ctx: BuildContext | null,
 ): Workbench {
   switch (action.type) {
-    case "changeWeapon":
-      return toWorkbench(applyBuildAction(state, action, ctx));
     case "dismissOrphaned":
-      return state.orphaned.length === 0
-        ? state
-        : { ...state, ...applyBuildAction(state, action, ctx) };
+      return state.orphaned.length === 0 ? state : { ...state, orphaned: [] };
     case "clearAside":
       return state.aside.length === 0 ? state : { ...state, aside: [] };
     case "toggleLock":
