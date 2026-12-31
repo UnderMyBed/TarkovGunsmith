@@ -122,8 +122,7 @@ export interface UseBuilderStateResult {
    */
   commit: () => void;
   /**
-   * What is ticked off the Buy list. Not a step of undo, which is for the build; ticks made on
-   * another gun are held, not shown, so undoing a change of gun brings them back.
+   * What is ticked off the Buy list for this gun. Not a step of undo, which is for the build.
    */
   bought: Bought | null;
   setBought: (bought: Bought | null) => void;

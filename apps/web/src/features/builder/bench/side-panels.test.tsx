@@ -81,6 +81,29 @@ describe("the Buy list", () => {
     expect(roubles(headline().textContent)).toBe(before - price);
   });
 
+  it("says what level a dogtag has to be", async () => {
+    const { snapshot, prices } = await capturedBuilderData();
+    const part = M4A1_24["mod_pistol_grip"]!;
+    const trader = { normalizedName: "skier" };
+    const vendor = {
+      __typename: "TraderBarter" as const,
+      ...trader,
+      trader,
+      minTraderLevel: 1,
+      taskUnlock: null,
+      barterId: "tags",
+      offeredCount: 1,
+      requiredItems: [{ itemId: "dogtag", count: 4, attributes: { minLevel: 15 } }],
+    };
+    const changed = {
+      ...snapshot,
+      offers: { ...snapshot.offers, [part]: [{ kind: "barter" as const, vendor }] },
+      ingredientNames: { ...snapshot.ingredientNames, dogtag: "Dogtag BEAR" },
+    };
+    await open("Buy list", staticBuilderDataSource(changed, prices));
+    expect(buy().getByText("Trade 4 × Dogtag BEAR (level 15 or higher)")).toBeInTheDocument();
+  });
+
   it("is done when everything is ticked", async () => {
     const { user } = await open("Buy list");
     for (const box of buy().getAllByRole("checkbox")) await user.click(box);
@@ -95,6 +118,52 @@ describe("the Buy list", () => {
     await waitFor(() => expect(headline()).toHaveTextContent("Prices didn’t load"));
     expect(buy().getAllByRole("checkbox").length).toBeGreaterThan(10);
     expect(buy().queryByText(/₽/)).not.toBeInTheDocument();
+  });
+});
+
+describe("the Buy list as the build and the traders change", () => {
+  /** Opens the Buy list on one of the M4A1's presets. */
+  async function openPreset(name: string, profile: object, bought?: object) {
+    const { snapshot } = await capturedBuilderData();
+    const preset = snapshot.presets[M4A1]!.find((p) => p.name.endsWith(name))!;
+    const createdAt = "2026-12-30T00:00:00.000Z";
+    const { attachments } = preset;
+    const build = { version: 6, weaponId: M4A1, attachments, orphaned: [], createdAt };
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ draft: 1, writtenAt: 1, build, bought }));
+    localStorage.setItem("tg:player-profile", JSON.stringify({ ...LL2_PROFILE, ...profile }));
+    await renderRoute("/builder", { builderData });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", { name: "Buy list" }));
+    return user;
+  }
+  const presetId = async (name: string) =>
+    (await capturedBuilderData()).snapshot.presets[M4A1]!.find((p) => p.name.endsWith(name))!.id;
+
+  it("offers the gun that brings parts the player can't buy, and says what it costs", async () => {
+    const parts = { "a-part-no-longer-on-the-build": 1 };
+    const carbine = await presetId("Carbine");
+    const user = await openPreset(
+      "2k17 NY",
+      { flea: false },
+      { weaponId: M4A1, presetId: carbine, gun: false, parts },
+    );
+    const offer = await buy().findByText(/^Buying the SOPMOD II gun instead gets you the /);
+    expect(offer).toHaveTextContent(/, which you can’t buy alone yet, for ₽[\d,]+ more\.$/);
+    await user.click(buy().getByRole("button", { name: "Switch to it" }));
+    expect(buy().getByRole("heading", { name: /^Start with the SOPMOD II gun/ })).toBeVisible();
+    expect(buy().queryByRole("button", { name: "Switch to it" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Buy list" })).toHaveFocus();
+  });
+
+  it("says a gun can't be bought yet, and lists it as the preset it comes as", async () => {
+    const traders = Object.fromEntries(Object.keys(LL2_PROFILE.traders).map((t) => [t, 1]));
+    await openPreset("Carbine", { level: 1, flea: false, traders });
+    expect(headline()).toHaveTextContent("You can’t buy this gun yet");
+    const gun = within(buy().getByRole("region", { name: "Start with the Carbine gun" }));
+    expect(gun.getByRole("checkbox", { name: /Peacekeeper LL2/ })).toBeInTheDocument();
+    expect(gun.getAllByText("Included").length).toBeGreaterThan(5);
+    // Every part comes with it: nothing is listed to buy apart.
+    expect(buy().getAllByRole("checkbox")).toHaveLength(1);
   });
 });
 

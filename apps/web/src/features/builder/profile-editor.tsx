@@ -72,7 +72,7 @@ export function ProfileEditor({ profile, onChange, sync }: ProfileEditorProps): 
 
   const completedSet = useCompletedQuestSet(profile.completedQuests);
 
-  // The snapshot's tasks are the quests that gate an offer, so this is the whole list.
+  // The snapshot's tasks are the quests the Builder reads, so this is the whole list.
   const allTasks = useTaskList(tasks.data);
   const visibleTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -83,7 +83,7 @@ export function ProfileEditor({ profile, onChange, sync }: ProfileEditorProps): 
     });
   }, [allTasks, filter, search, completedSet]);
 
-  // Only quests that gate gear count; a stored quest that gates nothing stays stored.
+  // Only quests the snapshot holds count; any other stays stored.
   const doneCount = useMemo(
     () => allTasks.filter((t) => completedSet.has(t.normalizedName)).length,
     [allTasks, completedSet],

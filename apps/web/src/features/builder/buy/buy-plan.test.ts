@@ -44,12 +44,12 @@ const row = (plan: BuyPlan, id: string) => plan.rows.find((r) => r.itemId === id
 
 describe("buyPlan", () => {
   it("buys the gun the way that costs least, and lists the rest once each", () => {
-    const { plan, cheaper } = buyPlan(input([A, B, B], [WITH_A]), null);
+    const { plan, better } = buyPlan(input([A, B, B], [WITH_A]), null);
     expect(plan.gun).toMatchObject({ presetId: "with-a", bought: false });
     expect(plan.included).toEqual([{ itemId: "a", count: 1 }]);
     expect(plan.rows).toMatchObject([{ itemId: "b", count: 2, have: 0 }]);
     expect(plan.leftRUB).toBe(130_000);
-    expect(cheaper).toBeNull();
+    expect(better).toBeNull();
   });
 
   it("takes what is ticked off the total, and gives it back", () => {
@@ -95,22 +95,44 @@ describe("buyPlan", () => {
   it("keeps to the way of buying the gun it started with, and offers a cheaper one", () => {
     const ticked: Bought = { weaponId: "gun", presetId: null, gun: false, parts: { b: 1 } };
     const at = input([A, B], [WITH_A]);
-    const { plan, cheaper } = buyPlan(at, ticked);
+    const { plan, better } = buyPlan(at, ticked);
     expect(plan.gun.presetId).toBeNull();
     expect(plan.leftRUB).toBe(150_000);
-    expect(cheaper).toEqual({ presetId: "with-a", savesRUB: 60_000 });
+    expect(better).toEqual({ presetId: "with-a", gets: [], savesRUB: 60_000 });
     // Not once the gun is bought, nor for less than prices move in a day.
-    expect(buyPlan(at, { ...ticked, gun: true }).cheaper).toBeNull();
+    expect(buyPlan(at, { ...ticked, gun: true }).better).toBeNull();
     const near = input([A, B], [preset("near", 149_500, "a")]);
-    expect(buyPlan(near, ticked).cheaper).toBeNull();
+    expect(buyPlan(near, ticked).better).toBeNull();
   });
 
   it("does not offer a cheaper way while a price is missing", () => {
     const ticked: Bought = { weaponId: "gun", presetId: null, gun: false, parts: { b: 1 } };
     const unpriced = { ...RARE, buyFor: offer(0)!.map((o) => ({ ...o, priceRUB: null })) };
-    const { plan, cheaper } = buyPlan(input([A, B, unpriced], [WITH_A]), ticked);
+    const { plan, better } = buyPlan(input([A, B, unpriced], [WITH_A]), ticked);
     expect(plan.unpriced).toEqual(["rare"]);
-    expect(cheaper).toBeNull();
+    expect(better).toBeNull();
+  });
+
+  it("offers a way that brings a part the player can't buy, whatever it costs", () => {
+    const ticked: Bought = { weaponId: "gun", presetId: null, gun: false, parts: { b: 1 } };
+    const rich = preset("rich", 300_000, "rare");
+    expect(buyPlan(input([B, RARE], [rich]), ticked).better).toEqual({
+      presetId: "rich",
+      gets: ["rare"],
+      savesRUB: -250_000,
+    });
+    // Two copies wanted, one brought: still one more than now.
+    expect(buyPlan(input([B, RARE, RARE], [rich]), ticked).better?.gets).toEqual(["rare"]);
+  });
+
+  it("never offers a way that loses a part the current one brings", () => {
+    const ticked: Bought = { weaponId: "gun", presetId: "rich", gun: false, parts: { b: 1 } };
+    const other = item("other", null);
+    const presets = [preset("rich", 300_000, "rare"), preset("cheap", 10_000, "other")];
+    // As many missing either way, but not the same one.
+    expect(buyPlan(input([B, RARE, other], presets), ticked).better).toBeNull();
+    const twice = [preset("rich", 300_000, "rare", "rare"), preset("cheap", 10_000, "rare")];
+    expect(buyPlan(input([B, RARE, RARE], twice), ticked).better).toBeNull();
   });
 
   it("names what nobody sells, and still counts the rest", () => {
@@ -130,6 +152,24 @@ describe("buyPlan", () => {
     // Bought is bought, whatever is on sale now.
     const { plan } = buyPlan(input([B]), { ...gone, gun: true });
     expect(plan).toMatchObject({ gun: { presetId: "gone", bought: true }, leftRUB: 0 });
+  });
+});
+
+describe("a gun the player can't buy yet", () => {
+  it("is listed as the preset its nearest offer sells, with what that brings", async () => {
+    const { bench, presets } = await capturedBench(M4A1);
+    const level1 = { ...LL2_PROFILE, level: 1, flea: false };
+    const traders = Object.fromEntries(Object.keys(level1.traders).map((t) => [t, 1]));
+    const gate = { ...level1, traders: traders as typeof level1.traders };
+    const stock = presets.find((p) => p.isDefault)!;
+    const parts = Object.values(stock.attachments).map((id) => bench.parts.get(id)!);
+    const { plan } = buyPlan({ gate, weapon: bench.weapon, parts, presets }, null);
+    const { availability, presetId } = plan.gun;
+    expect(availability.available).toBe(false);
+    expect("preset" in availability && availability.preset?.id).toBe(presetId);
+    const brings = Object.values(presets.find((p) => p.id === presetId)!.attachments);
+    expect(brings.length).toBeGreaterThan(0);
+    for (const { itemId } of plan.rows) expect(brings).not.toContain(itemId);
   });
 });
 

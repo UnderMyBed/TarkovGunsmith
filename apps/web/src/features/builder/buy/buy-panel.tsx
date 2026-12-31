@@ -10,7 +10,14 @@ import { formatRub } from "../build-price.js";
 import { useQuestName, type QuestName } from "../quest-names.js";
 import type { UseBuilderStateResult } from "../useBuilderState.js";
 import { traderLabel } from "../where-to-get.js";
-import { buyPlan, tickGun, tickRow, type BuyPlan, type BuyRow } from "./buy-plan.js";
+import {
+  buyPlan,
+  tickGun,
+  tickRow,
+  type BetterWay,
+  type BuyPlan,
+  type BuyRow,
+} from "./buy-plan.js";
 
 export interface BuyPanelProps {
   ref?: Ref<HTMLElement>;
@@ -27,7 +34,7 @@ export function BuyPanel({ ref, builder, bench, onEscape }: BuyPanelProps) {
   const { gate, resolved, weaponPresets: presets, bought, setBought, prices } = builder;
   const questName = useQuestName();
   const names = useItemNames(bench);
-  const { plan, cheaper } = useMemo(
+  const { plan, better } = useMemo(
     () =>
       buyPlan(
         { gate, weapon, parts: (resolved?.placed ?? []).map((p) => p.part), presets },
@@ -40,6 +47,11 @@ export function BuyPanel({ ref, builder, bench, onEscape }: BuyPanelProps) {
   const asPreset = (id: string | null) => {
     const preset = presets.find((p) => p.id === id);
     return preset === undefined ? null : presetName(preset, weapon.shortName);
+  };
+  /** "the bare gun", "the 2k17 NY gun", or "the gun" as a preset the data can't name. */
+  const gunAs = (id: string | null) => {
+    const name = asPreset(id);
+    return name === null ? (id === null ? "the bare gun" : "the gun") : `the ${name} gun`;
   };
   const version = asPreset(plan.gun.presetId);
   const tick = (row: BuyRow, on: boolean) => setBought(tickRow(bought, weapon.id, plan, row, on));
@@ -92,20 +104,21 @@ export function BuyPanel({ ref, builder, bench, onEscape }: BuyPanelProps) {
       )}
     >
       <div className="px-[18px] pb-3.5 pt-4">
-        <h2 role="status" className="text-lg font-semibold leading-snug">
-          {headline(plan, bought !== null, prices.state)}
+        <h2 className="text-lg font-semibold leading-snug">
+          <span role="status">{headline(plan, bought !== null, prices.state)}</span>
         </h2>
         <p className="mt-1 text-13 text-[var(--color-muted-foreground)]">{countLine(plan)}</p>
-        {cheaper !== null && bought !== null && (
+        {better !== null && bought !== null && (
           <div className="mt-3 rounded-[var(--radius)] border border-[var(--color-border-strong)] bg-[var(--color-muted)] px-3 py-2.5 text-sm">
-            <p>
-              Buying the {asPreset(cheaper.presetId) ?? "bare"} gun instead now saves{" "}
-              {formatRub(cheaper.savesRUB)}.
-            </p>
+            <p>{offerLine(better, gunAs(better.presetId), names)}</p>
             <Button
               variant="secondary"
               className="mt-2 h-11"
-              onClick={() => setBought({ ...bought, presetId: cheaper.presetId })}
+              onClick={(e) => {
+                // The offer goes away with its button, and the focus with it.
+                e.currentTarget.closest<HTMLElement>("section[tabindex]")?.focus();
+                setBought({ ...bought, presetId: better.presetId });
+              }}
             >
               Switch to it
             </Button>
@@ -121,7 +134,7 @@ export function BuyPanel({ ref, builder, bench, onEscape }: BuyPanelProps) {
         </Group>
       )}
       <Group
-        heading={`Start with the ${version ?? "bare"} gun${gunOpen === null ? "" : `: ${sellerLine(gunOpen)}`}`}
+        heading={`Start with ${gunAs(plan.gun.presetId)}${gunOpen === null ? "" : `: ${sellerLine(gunOpen)}`}`}
       >
         <Row
           itemId={plan.gun.presetId ?? weapon.id}
@@ -175,6 +188,7 @@ function headline(plan: BuyPlan, started: boolean, prices: "loading" | "ready" |
   const { blocked, unpriced } = plan;
   const gone = plan.gun.bought && plan.rows.every((r) => r.have === r.count);
   if (gone) return "You have everything for this build";
+  if (!plan.gun.bought && !plan.gun.availability.available) return "You can’t buy this gun yet";
   if (prices === "loading") return "Waiting for prices";
   if (prices === "error") return "Prices didn’t load";
   const cost = `${formatRub(plan.leftRUB)}${started ? " left to spend" : ""}`;
@@ -187,6 +201,26 @@ function headline(plan: BuyPlan, started: boolean, prices: "loading" | "ready" |
 
 const countOf = (n: number) => (n === 1 ? "one part" : `${n} parts`);
 
+/** Why another way of buying the gun is worth switching to, and what it does to the cost. */
+function offerLine(
+  { gets, savesRUB }: BetterWay,
+  gun: string,
+  names: (itemId: string) => string,
+): string {
+  if (gets.length === 0) return `Buying ${gun} instead now saves ${formatRub(savesRUB ?? 0)}.`;
+  const cost =
+    savesRUB === null || savesRUB === 0
+      ? ""
+      : savesRUB > 0
+        ? `, and saves ${formatRub(savesRUB)}`
+        : `, for ${formatRub(-savesRUB)} more`;
+  const what =
+    gets.length > 2
+      ? `${gets.length} parts you can’t buy alone yet`
+      : `the ${listNames(gets.map(names))}, which you can’t buy alone yet`;
+  return `Buying ${gun} instead gets you ${what}${cost}.`;
+}
+
 function countLine(plan: BuyPlan): string {
   const sum = (list: readonly { count: number }[]) => list.reduce((n, r) => n + r.count, 0);
   const all = sum(plan.rows);
@@ -195,10 +229,14 @@ function countLine(plan: BuyPlan): string {
   const comes = sum(plan.included);
   const parts = (n: number) => `${n} ${n === 1 ? "part" : "parts"}`;
   return [
-    have > 0
-      ? `${have} of ${parts(all)} bought.`
+    have > 0 || (all === 0 && plan.gun.bought)
+      ? all === 0
+        ? "Every part came with the gun."
+        : `${have} of ${parts(all)} bought.`
       : toBuy === 0
-        ? "Nothing to buy but the gun."
+        ? all === 0
+          ? "Nothing to buy but the gun."
+          : "Nothing else you can buy yet."
         : `${parts(toBuy)} to buy.`,
     ...(comes === 0 ? [] : [`${comes} ${comes === 1 ? "comes" : "come"} with the gun.`]),
     ...(have > 0 || plan.gun.bought ? [] : ["Tick them off as you go."]),
@@ -224,7 +262,12 @@ function howLine(
       ?.map((o) => o.vendor)
       .find((v) => v.__typename === "TraderBarter" && v.barterId === a.barterId);
     if (vendor?.__typename === "TraderBarter") {
-      const items = vendor.requiredItems.map((r) => `${r.count} × ${names(r.itemId)}`);
+      const items = vendor.requiredItems.map((r) => {
+        // Dogtags count only from a player of at least this level.
+        const level = r.attributes["minLevel"];
+        const least = typeof level === "number" ? ` (level ${level} or higher)` : "";
+        return `${r.count} × ${names(r.itemId)}${least}`;
+      });
       const each = copies > 1 && vendor.offeredCount === 1 ? " for each" : "";
       const gives = vendor.offeredCount > 1 ? ` for ${vendor.offeredCount}` : "";
       lines.push(`Trade ${listNames(items)}${each}${gives}`);

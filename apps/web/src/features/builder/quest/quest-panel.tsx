@@ -70,7 +70,9 @@ export function QuestPanel({
     <section
       ref={ref}
       aria-label="Quest"
-      tabIndex={-1}
+      // In the tab order: it scrolls, and often holds nothing else to focus.
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      tabIndex={0}
       onKeyDown={(e) => {
         if (e.key === "Escape") onEscape();
       }}

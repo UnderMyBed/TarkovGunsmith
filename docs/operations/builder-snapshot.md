@@ -83,7 +83,7 @@ Built from upstream, the snapshot must also meet `UPSTREAM_FLOORS` in
 `packages/tarkov-data/src/snapshot/limits.ts`, because a renamed type or link makes rows
 vanish rather than fail to parse:
 
-| Count                                            | Floor | Live, 2026-10-16 |
+| Count                                            | Floor | Live, 2026-12-30 |
 | ------------------------------------------------ | ----- | ---------------- |
 | Weapons                                          | 50    | 164              |
 | Parts                                            | 2000  | 2335             |
@@ -122,10 +122,10 @@ it:
 Every Builder visit downloads the snapshot. `SNAPSHOT_BUDGET` in
 `packages/tarkov-data/src/snapshot/limits.ts` is the one copy of the budget:
 
-| Measure                                   | Budget | Live, 2026-10-16 | Headroom | Why this number                                            |
+| Measure                                   | Budget | Live, 2026-12-30 | Headroom | Why this number                                            |
 | ----------------------------------------- | ------ | ---------------- | -------- | ---------------------------------------------------------- |
 | Brotli at quality 4 (close to the edge's) | 300 KB | 267 KB           | 33 KB    | Room for upstream growth                                   |
-| Raw                                       | 6 MB   | 3991 KB          | 2153 KB  | Bounds the main-thread parse (about 10 ms at today's size) |
+| Raw                                       | 6 MB   | 4207 KB          | 1937 KB  | Bounds the main-thread parse (about 10 ms at today's size) |
 
 The snapshot script fails the build when either is exceeded, so the release deploy's build step
 is the hard gate. `pnpm verify:upstream` checks the same budget against live data on a schedule

@@ -37,9 +37,9 @@ export type SyncState =
   | {
       state: "synced";
       lastSyncedAt: number;
-      /** Completed quests among the ones that gate gear. */
+      /** Completed quests among the ones the Builder knows. */
       questCount: number;
-      /** How many quests gate gear. */
+      /** How many quests the Builder knows. */
       questTotal: number;
       playerLevel: number;
     }

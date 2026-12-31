@@ -27,12 +27,6 @@ export const DRAFT_ORPHANED_MAX = 256;
 /** The bound on a draft's attachments: well above any weapon's slot count. */
 export const DRAFT_ATTACHMENTS_MAX = 256;
 
-/**
- * The stored envelope. `draft` versions the envelope; the build inside carries its own
- * `version` and goes through `loadSavedBuild` like any saved build, so a draft written by an
- * older release loads the way an old share link does. Its orphans are checked here, without
- * the share cap, and the rest of it by `Build`.
- */
 /** The most of one part a draft can hold as bought: no gun takes more parts than this. */
 const BOUGHT_MAX = DRAFT_ATTACHMENTS_MAX;
 
@@ -45,6 +39,12 @@ const BoughtSchema = z.object({
     .refine((p) => Object.keys(p).length <= BOUGHT_MAX, "too many parts bought"),
 });
 
+/**
+ * The stored envelope. `draft` versions the envelope; the build inside carries its own
+ * `version` and goes through `loadSavedBuild` like any saved build, so a draft written by an
+ * older release loads the way an old share link does. Its orphans are checked here, without
+ * the share cap, and the rest of it by `Build`.
+ */
 const DraftEnvelope = z.object({
   draft: z.literal(1),
   writtenAt: z.number(),
