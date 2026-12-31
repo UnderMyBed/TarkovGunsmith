@@ -37,7 +37,8 @@ export { armorListSchema, fetchArmorList } from "./queries/armorList.js";
 export type { ArmorListItem } from "./queries/armorList.js";
 export { weaponSchema, fetchWeapon } from "./queries/weapon.js";
 export type { Weapon } from "./queries/weapon.js";
-export { weaponListSchema, isBuildableWeapon } from "./queries/weaponList.js";
+export { weaponListSchema, isBuildableWeapon, WEAPON_CLASSES } from "./queries/weaponList.js";
+export type { WeaponClass } from "./queries/weaponList.js";
 export { barterSchema } from "./queries/barters.js";
 export type { Barter, BarterItem } from "./queries/barters.js";
 export type { WeaponListItem } from "./queries/weaponList.js";
@@ -220,8 +221,14 @@ export type {
   QuestPartType,
   QuestStat,
 } from "./queries/gunsmith.js";
-export { FLEA_UNLOCK_LEVEL, loyaltyProfile, useProgression } from "./hooks/useProgression.js";
-export type { LoyaltyLevel, Progression } from "./hooks/useProgression.js";
+export {
+  FLEA_UNLOCK_LEVEL,
+  clearPlayerProfile,
+  loyaltyProfile,
+  setPlayerProfile,
+  usePlayerProfile,
+} from "./hooks/usePlayerProfile.js";
+export type { LoyaltyLevel, PlayerProfileState } from "./hooks/usePlayerProfile.js";
 
 // Presets
 export { presetRecordSchema, selectWeaponPreset, selectWeaponPresets } from "./queries/presets.js";

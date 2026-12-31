@@ -6,14 +6,17 @@
 
 A modern, AI-first rebuild of the defunct [TarkovGunsmith](https://github.com/Xerxes-17/TarkovGunsmith) — a community tool for Escape from Tarkov players to evaluate weapon builds, ammo-vs-armor matchups, and ballistic outcomes.
 
-> **Status: live.** 5 routes on the $0/mo Cloudflare free tier — Pages for the SPA, one Worker
+> **Status: live.** 7 routes on the $0/mo Cloudflare free tier — Pages for the SPA, one Worker
 > (`builds-api`) plus KV behind share URLs, and Pages Functions that render Open Graph cards:
 >
-> `/` `/builder` `/builder/:id` `/builder/compare` `/builder/compare/:pairId`
+> `/` `/builds` `/builds/:id` `/profile` `/builder/:id` `/builder/compare` `/builder/compare/:pairId`
 >
-> The site is the Builder (builder, Auto build, compare). The calculator, simulator, armor, matrix,
+> The site is the Builder: `/builds` lists the player's builds, kept in their browser, and starts new
+> ones; `/builds/:id` edits one, with Auto build, a Buy list and a Gunsmith quest check; `/builder/:id`
+> is a shared build to look at; and `/profile` holds the level and traders every page checks a build
+> against. The calculator, simulator, armor, matrix,
 > data and chart pages are parked: their components live in `apps/web/src/features/`, and their old
-> URLs (`/calc` `/sim` `/adc` `/aec` `/matrix` `/data` `/charts` `/smoke`) redirect to `/builder`.
+> URLs (`/calc` `/sim` `/adc` `/aec` `/matrix` `/data` `/charts` `/smoke`) redirect to `/builds`, as `/builder` does.
 >
 > Ballistics, the build optimizer, and `tarkov.dev` profile import all run client-side. The UI is
 > the Graphite palette — cool greys with a teal accent, blue for better and orange for worse — on the

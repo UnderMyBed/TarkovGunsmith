@@ -7,7 +7,7 @@ import { extendTailwindMerge } from "tailwind-merge";
  * `styles/index.css`, it takes `text-13` for a colour and drops it when a colour follows.
  */
 const twMerge = extendTailwindMerge({
-  extend: { theme: { text: ["11", "12", "13", "20", "22", "56", "88"] } },
+  extend: { theme: { text: ["11", "12", "13", "15", "20", "22", "56", "88"] } },
 });
 
 /**

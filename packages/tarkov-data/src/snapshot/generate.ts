@@ -21,6 +21,7 @@ import {
 import {
   defaultAmmoSchema,
   isBuildableWeapon,
+  weaponClassOf,
   weaponRecordSchema,
   type SnapshotDefaultAmmo,
 } from "../queries/weaponList.js";
@@ -437,7 +438,10 @@ export function buildBuilderSnapshot(
       const { defaultAmmo: ammoId, ...properties } = parsed.data.properties;
       const ammo = resolveDefaultAmmo(items, ammoId);
       if (typeof ammo === "string") fail(`items/${key} (${type}): ${ammo}`);
-      else weapons.push({ ...parsed.data, properties, defaultAmmo: ammo });
+      else {
+        const kind = weaponClassOf((raw as { categories?: unknown }).categories);
+        weapons.push({ ...parsed.data, properties, defaultAmmo: ammo, class: kind });
+      }
     } else if (type !== undefined && PART_TYPES.has(type)) {
       const parsed = snapshotPartSchema.safeParse(partRecord(raw));
       if (parsed.success) allParts.set(parsed.data.id, parsed.data);

@@ -1,0 +1,235 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { staticBuilderDataSource, type BuilderDataSource } from "@tarkov/data";
+import { readBackup, writeBackup } from "../features/builds/backup.js";
+import { readSavedBuilds } from "../features/builds/saved-builds.js";
+import { capturedBuilderData } from "../test/captured-data.js";
+import { LL2_PROFILE, M4A1 } from "../test/m4a1-24.js";
+import { renderRoute } from "../test/render-route.js";
+import { saveTestBuild, setTestProfile } from "../test/saved-build.js";
+
+let builderData: BuilderDataSource;
+beforeAll(async () => {
+  const { snapshot, prices } = await capturedBuilderData();
+  builderData = staticBuilderDataSource(snapshot, prices);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  localStorage.clear();
+});
+
+async function open() {
+  await renderRoute("/profile", { builderData });
+  await screen.findByRole("heading", { level: 1, name: "Your profile" });
+  return userEvent.setup();
+}
+const stored = () => JSON.parse(localStorage.getItem("tg:player-profile") ?? "null") as unknown;
+const group = (name: string) => within(screen.getByRole("radiogroup", { name }));
+const chosen = (name: string) =>
+  group(name)
+    .getAllByRole<HTMLInputElement>("radio")
+    .filter((r) => r.checked)
+    .map((r) => r.closest("label")!.textContent);
+const level = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Level" });
+
+describe("the profile", () => {
+  it("shows nothing chosen until something is, then starts from one trader level", async () => {
+    const user = await open();
+    expect(chosen("Prapor's level")).toEqual([]);
+    expect(chosen("Use the flea market")).toEqual([]);
+    expect(stored()).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Every trader at LL3" }));
+    expect(chosen("Prapor's level")).toEqual(["LL3"]);
+    expect(chosen("Jaeger's level")).toEqual(["LL3"]);
+    expect(stored()).toMatchObject({ traders: { prapor: 3, jaeger: 3 } });
+    expect(screen.queryByRole("region", { name: "Quick start" })).not.toBeInTheDocument();
+  });
+
+  it("saves each choice as it is made", async () => {
+    setTestProfile(LL2_PROFILE);
+    const user = await open();
+    await user.click(group("Mechanic's level").getByRole("radio", { name: "LL4" }));
+    await user.click(group("Use the flea market").getByRole("radio", { name: "No" }));
+    await user.click(screen.getByRole("button", { name: "One level up" }));
+    expect(stored()).toEqual({
+      ...LL2_PROFILE,
+      level: 27,
+      flea: false,
+      traders: { ...LL2_PROFILE.traders, mechanic: 4 },
+    });
+    expect(screen.getByRole("link", { name: "Level 27, traders LL2 to LL4" })).toBeInTheDocument();
+  });
+
+  it("takes a typed level, keeps it in range, and puts it back when left blank", async () => {
+    setTestProfile(LL2_PROFILE);
+    const user = await open();
+    await user.clear(level());
+    expect(stored()).toMatchObject({ level: 26 });
+    await user.tab();
+    expect(level()).toHaveValue("26");
+    await user.clear(level());
+    await user.type(level(), "450");
+    await user.tab();
+    expect(level()).toHaveValue("99");
+    expect(screen.getByRole("button", { name: "One level up" })).toBeDisabled();
+  });
+
+  it("lists the quests to tick once they are checked", async () => {
+    setTestProfile(LL2_PROFILE);
+    const user = await open();
+    expect(screen.queryByRole("region", { name: "Quests you’ve finished" })).toBeNull();
+    await user.click(group("Check quests").getByRole("radio", { name: "Yes" }));
+    const quests = within(screen.getByRole("region", { name: "Quests you’ve finished" }));
+    const box = await quests.findByRole("checkbox", { name: "Gunsmith - M4A1" });
+    await user.click(box);
+    expect(stored()).toMatchObject({ mode: "advanced", completedQuests: ["gunsmith-m4a1-usec"] });
+    expect(quests.getByText(/You’ve finished 1 of \d+\./)).toBeInTheDocument();
+
+    await user.type(quests.getByRole("searchbox"), "gunsmith - m4");
+    expect(quests.getAllByRole("listitem")).toHaveLength(1);
+    await user.click(quests.getByRole("checkbox", { name: "Hide finished" }));
+    expect(quests.getByText("No quest matches “gunsmith - m4”.")).toBeInTheDocument();
+    await user.click(quests.getByRole("checkbox", { name: "Hide finished" }));
+    await user.click(quests.getByRole("checkbox", { name: "Gunsmith - M4A1" }));
+    expect(stored()).toMatchObject({ completedQuests: [] });
+  });
+
+  it("asks before removing it, and keeps the builds", async () => {
+    setTestProfile(LL2_PROFILE);
+    saveTestBuild({ weaponId: M4A1 });
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "Remove my profile" }));
+    await user.click(screen.getByRole("button", { name: "Keep it" }));
+    expect(stored()).toEqual(LL2_PROFILE);
+    await user.click(screen.getByRole("button", { name: "Remove my profile" }));
+    await user.click(screen.getByRole("button", { name: "Remove my profile" }));
+    expect(stored()).toBeNull();
+    expect(readSavedBuilds().builds).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Set your level" })).toBeInTheDocument();
+  });
+});
+
+describe("importing from TarkovTracker", () => {
+  const answer = (status: number, body: object = {}) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status }))),
+    );
+  const importWith = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.type(screen.getByLabelText("TarkovTracker token"), "tt-token");
+    await user.click(screen.getByRole("button", { name: "Import" }));
+  };
+
+  it("sets the level and quests and checks quests from then on", async () => {
+    const { snapshot } = await capturedBuilderData();
+    const quest = snapshot.tasks[0]!;
+    answer(200, {
+      tasksProgress: [{ id: quest.id, complete: true }],
+      taskObjectivesProgress: [],
+      hideoutModulesProgress: [],
+      hideoutPartsProgress: [],
+      displayName: "x",
+      userId: "x",
+      playerLevel: 31,
+      gameEdition: 1,
+      pmcFaction: "USEC",
+    });
+    const user = await open();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Import" })).toBeDisabled());
+    await importWith(user);
+    expect(await screen.findByText(/^Imported: level 31, and 1 of the \d+ quests/)).toBeVisible();
+    expect(stored()).toMatchObject({
+      level: 31,
+      mode: "advanced",
+      completedQuests: [quest.normalizedName],
+    });
+    await user.click(screen.getByRole("button", { name: "Forget the token" }));
+    expect(screen.getByLabelText("TarkovTracker token")).toHaveValue("");
+    expect(stored()).toMatchObject({ level: 31 });
+  });
+
+  it("asks for the token again when it is refused, and to try again when it isn't", async () => {
+    answer(401);
+    const user = await open();
+    await importWith(user);
+    expect(await screen.findByRole("alert")).toHaveTextContent("didn’t accept that token");
+    answer(429);
+    await importWith(user);
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("is busy"));
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(stored()).toBeNull();
+  });
+});
+
+describe("backup files", () => {
+  const upload = (user: ReturnType<typeof userEvent.setup>, text: string) =>
+    user.upload(screen.getByLabelText("Backup file"), new File([text], "backup.json"));
+
+  it("saves the profile and every build to a file", async () => {
+    setTestProfile(LL2_PROFILE);
+    saveTestBuild({ weaponId: M4A1, name: "Night M4" });
+    let saved: Blob | undefined;
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, {
+        createObjectURL: (blob: Blob) => ((saved = blob), "blob:x"),
+        revokeObjectURL: () => undefined,
+      }),
+    );
+    let name = "";
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      name = this.download;
+    });
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "Save a backup file" }));
+    expect(name).toMatch(/^tarkovgunsmith-backup-\d{4}-\d\d-\d\d\.json$/);
+    const reader = new FileReader();
+    const text = await new Promise<string>((resolve) => {
+      reader.onload = () => resolve(reader.result as string);
+      reader.readAsText(saved!);
+    });
+    expect(readBackup(text)).toMatchObject({
+      profile: LL2_PROFILE,
+      builds: [{ id: "mine", build: { name: "Night M4" } }],
+    });
+    expect(screen.getByText("Saved your profile and 1 build.")).toBeInTheDocument();
+  });
+
+  it("adds a file's builds, and asks before it replaces the profile", async () => {
+    saveTestBuild({ weaponId: M4A1, name: "From the file" }, "a");
+    const file = writeBackup({ ...LL2_PROFILE, level: 40 });
+    localStorage.clear();
+    setTestProfile(LL2_PROFILE);
+    const user = await open();
+    await upload(user, file);
+    expect(await screen.findByText("Added 1 build.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "1 build" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/level 40, traders LL2/);
+    expect(stored()).toMatchObject({ level: 26 });
+    await user.click(screen.getByRole("button", { name: "Keep mine" }));
+    expect(stored()).toMatchObject({ level: 26 });
+
+    await upload(user, file);
+    expect(
+      await screen.findByText("No builds were added. 1 build was already here."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Use the file’s profile" }));
+    expect(stored()).toMatchObject({ level: 40 });
+  });
+
+  it("takes the file's profile when there is none here, and refuses another file", async () => {
+    const user = await open();
+    await upload(user, writeBackup(LL2_PROFILE));
+    expect(await screen.findByText("There are no builds in the file.")).toBeInTheDocument();
+    expect(stored()).toEqual(LL2_PROFILE);
+    await upload(user, "{}");
+    expect(await screen.findByText("That isn’t a backup file from this site.")).toBeInTheDocument();
+  });
+});

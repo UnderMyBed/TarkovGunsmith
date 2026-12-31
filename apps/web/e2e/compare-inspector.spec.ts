@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./upstream.js";
-import { card, fitButton, pickWeapon, selectSlot, slotRow } from "./builder-helpers.js";
+import { card, fitButton, selectSlot, startBuild, slotRow } from "./builder-helpers.js";
 
 /**
  * Compare's slot inspectors (#279): each side keeps a slot tree with its diff markers, and beside
@@ -21,8 +21,7 @@ test.describe("Compare with the slot inspector", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await pickWeapon(page);
+    await startBuild(page);
     await expect(card(page, "mod_pistol_grip")).toBeVisible();
     await page.getByRole("button", { name: "Compare", exact: true }).click();
     await page

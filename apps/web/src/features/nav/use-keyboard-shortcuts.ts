@@ -21,8 +21,8 @@ export interface UseKeyboardShortcutsResult {
  *
  * Shortcuts:
  *   ?     Toggle the shortcut overlay
- *   g b   → /builder
- *   /     Focus the first picker: a combobox input, <select> or <input type="search">
+ *   g b   → /builds
+ *   /     Focus the page's search box, or its first picker when it has none
  *   Esc   Close overlay (dialogs handle their own Esc)
  *
  * Input-safety: no shortcut (except Esc for overlay) fires while focus is in
@@ -64,11 +64,11 @@ export function useKeyboardShortcuts(): UseKeyboardShortcutsResult {
         return;
       }
 
-      // `/` focuses the first picker in DOM order: on the Builder, the weapon combobox.
+      // `/` focuses the search box, or the first picker on a page without one.
       if (e.key === "/") {
-        const target = document.querySelector<HTMLElement>(
-          "input[role='combobox'], select, input[type='search']",
-        );
+        const target =
+          document.querySelector<HTMLElement>("input[type='search']") ??
+          document.querySelector<HTMLElement>("input[role='combobox'], select");
         if (target) {
           e.preventDefault();
           target.focus();
@@ -81,7 +81,7 @@ export function useKeyboardShortcuts(): UseKeyboardShortcutsResult {
       if (chordPrefix === "g") {
         if (e.key === "b") {
           e.preventDefault();
-          void router.navigate({ to: "/builder" });
+          void router.navigate({ to: "/builds" });
         }
         clearChord();
         return;

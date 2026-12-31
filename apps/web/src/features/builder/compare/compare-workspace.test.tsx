@@ -387,6 +387,7 @@ describe("CompareWorkspace seeding before live prices arrive", () => {
             sightingRange: 100,
           },
           defaultAmmo: null,
+          class: "assault-rifle",
           buyFor: [],
         },
       ],

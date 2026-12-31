@@ -8,8 +8,7 @@ export const Route = createFileRoute("/builder/compare")({
 });
 
 /**
- * Layout wrapper for the `/builder/compare` route tree — same rule as
- * `BuilderRouteLayout` in `builder.tsx`.
+ * Layout wrapper for the `/builder/compare` route tree.
  *
  * The child route `/builder/compare/$pairId` is nested under this file in TanStack's
  * file-based routing tree, so this parent must render an `<Outlet />` for it to mount.
@@ -28,5 +27,9 @@ function ComparePage() {
   // `fuzzy: false` → only true when the current location is exactly `/builder/compare`
   // with no child segments. Any deeper URL falls through to the `<Outlet />`.
   const isExactCompare = matchRoute({ to: "/builder/compare" });
-  return isExactCompare ? <CompareWorkspace /> : <Outlet />;
+  return (
+    <div className="mx-auto max-w-6xl px-6 py-10">
+      {isExactCompare ? <CompareWorkspace /> : <Outlet />}
+    </div>
+  );
 }

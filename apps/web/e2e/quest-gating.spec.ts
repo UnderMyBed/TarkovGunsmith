@@ -1,21 +1,15 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./upstream.js";
-import {
-  openProgression,
-  openSlot,
-  pickWeapon,
-  progressionPanel,
-  swapOption,
-} from "./builder-helpers.js";
+import { EDITOR, openSlot, startBuild, swapOption } from "./builder-helpers.js";
 
 /**
  * Quest gating (#224), on the captures. Peacekeeper sells the Magpul PRS GEN3 stock at LL3
  * once "I Need More Power" is done; nothing else sells it. The M4A1's default preset fits a
  * Colt carbine buffer tube, whose stock slot takes it.
  *
- * Basic mode assumes the quests gating an offer at the profile's loyalty level are done and
- * says so; advanced mode asks for the quest, which the profile editor lists among the
- * captures' quests: the four that gate gear, and Gunsmith ones.
+ * With "Check quests" off, the quests gating an offer at the profile's loyalty level count as
+ * done, and the part says so. With it on, the quest has to be ticked on the profile, which lists
+ * the captures' quests: the four that gate gear, and Gunsmith ones.
  */
 
 const PROFILE_KEY = "tg:player-profile";
@@ -39,50 +33,43 @@ async function seedProfile(page: Page, mode: "basic" | "advanced"): Promise<void
   ] as const);
 }
 
-async function openBufferTubeStockSlot(page: Page) {
-  await pickWeapon(page);
-  // The buffer tube's own stock slot, nested under the stock slot.
+/** The PRS GEN3 among what fits the buffer tube's own stock slot, on a new M4A1. */
+async function prsOption(page: Page) {
+  await startBuild(page);
   await openSlot(page, "mod_stock/mod_stock_000");
   return swapOption(page, PRS);
 }
 
 test.describe("quest gating", () => {
-  test("basic mode assumes the quest at the offer's loyalty level and says so", async ({
+  test("without quest checks, assumes the quest at the offer's level and says so", async ({
     page,
   }) => {
     await seedProfile(page, "basic");
-    await page.goto("/builder");
-
-    const option = await openBufferTubeStockSlot(page);
-    await expect(option).toContainText("Peacekeeper LL3 after I Need More Power, ₽");
-
-    await openProgression(page);
-    await progressionPanel(page).getByText("Edit profile").click();
+    await expect(await prsOption(page)).toContainText("Peacekeeper LL3 after I Need More Power, ₽");
+    await page.goto("/profile");
     await expect(
-      page.getByText(
-        "Basic checks trader loyalty only. A quest-locked trader offer counts as unlocked once you reach its loyalty level.",
-      ),
-    ).toBeVisible();
+      page.getByRole("radiogroup", { name: "Check quests" }).getByRole("radio", { name: "No" }),
+    ).toBeChecked();
+    await expect(page.getByRole("list", { name: "Quests" })).toHaveCount(0);
   });
 
-  test("advanced mode locks it on the quest, and ticking the quest unlocks it", async ({
-    page,
-  }) => {
+  test("with them, locks it on the quest, and ticking the quest unlocks it", async ({ page }) => {
     await seedProfile(page, "advanced");
-    await page.goto("/builder");
+    await expect(await prsOption(page)).toContainText("Needs the quest I Need More Power");
 
-    const option = await openBufferTubeStockSlot(page);
-    await expect(option).toContainText("Needs the quest I Need More Power");
-
-    await openProgression(page);
-    await progressionPanel(page).getByText("Edit profile").click();
+    await page
+      .getByRole("banner")
+      .getByRole("link", { name: /^Level 40/ })
+      .click();
     // The captures' quests: four that gate gear, the Gunsmith ones, and those before them.
-    await expect(page.getByText("— 0 of 13 complete")).toBeVisible();
-    const quests = page.locator("ul").filter({ has: page.getByLabel("I Need More Power") });
-    await expect(quests.getByRole("checkbox")).toHaveCount(13);
-
+    await expect(page.getByText("You’ve finished 0 of 13.")).toBeVisible();
+    await expect(page.getByRole("list", { name: "Quests" }).getByRole("checkbox")).toHaveCount(13);
     await page.getByLabel("I Need More Power").check();
-    await expect(page.getByText("— 1 of 13 complete")).toBeVisible();
-    await expect(option).toContainText("Peacekeeper LL3, ₽");
+    await expect(page.getByText("You’ve finished 1 of 13.")).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(EDITOR);
+    await openSlot(page, "mod_stock/mod_stock_000");
+    await expect(swapOption(page, PRS)).toContainText("Peacekeeper LL3, ₽");
   });
 });

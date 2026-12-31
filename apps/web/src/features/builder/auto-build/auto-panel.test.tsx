@@ -9,10 +9,10 @@ import { fittedParts, statOf } from "../../../test/build-page.js";
 import { capturedBuilderData } from "../../../test/captured-data.js";
 import { LL2_PROFILE, M4A1, M4A1_24 } from "../../../test/m4a1-24.js";
 import { renderRoute } from "../../../test/render-route.js";
-import { DRAFT_KEY } from "../build-draft.js";
+import { saveTestBuild, setTestProfile } from "../../../test/saved-build.js";
 import type { AutoBuildReply, AutoBuildRequest } from "./auto-build-protocol.js";
 
-/* Auto build on the 24-part M4A1, through the real `/builder` route and the real solver. jsdom has
+/* Auto build on the 24-part M4A1, through the real `/builds/:id` route and the real solver. jsdom has
  * no workers, so the solver runs here, a tick after it is asked. */
 
 interface Asked {
@@ -62,17 +62,8 @@ beforeEach(() => {
   asked.breaks = false;
   asked.failure = null;
   pricesFail = false;
-  localStorage.setItem("tg:builder-mode", "progression");
-  localStorage.setItem("tg:player-profile", JSON.stringify(LL2_PROFILE));
-  const createdAt = "2026-12-30T00:00:00.000Z";
-  localStorage.setItem(
-    DRAFT_KEY,
-    JSON.stringify({
-      draft: 1,
-      writtenAt: 1,
-      build: { version: 6, weaponId: M4A1, attachments: M4A1_24, orphaned: [], createdAt },
-    }),
-  );
+  setTestProfile(LL2_PROFILE);
+  saveTestBuild({ weaponId: M4A1, attachments: M4A1_24 });
 });
 afterEach(() => {
   cleanup();
@@ -84,7 +75,7 @@ async function open(...locks: string[]) {
   const source = pricesFail
     ? { ...builderData, prices: () => Promise.reject(new Error("no prices")) }
     : builderData;
-  const view = await renderRoute("/builder", { builderData: source });
+  const view = await renderRoute("/builds/mine", { builderData: source });
   await waitFor(() => expect(fittedParts()).toHaveLength(24));
   const user = userEvent.setup();
   for (const name of locks) await user.click(screen.getByRole("button", { name: `Lock ${name}` }));
@@ -278,22 +269,6 @@ describe("Auto build", () => {
     asked.breaks = false;
     await user.click(panel().getByRole("button", { name: "Try again" }));
     await picks();
-  });
-
-  it("opens by link for the first gun only", async () => {
-    await renderRoute("/builder?view=optimize", { builderData });
-    await screen.findByRole("region", { name: "Auto build" });
-    const user = userEvent.setup();
-    const guns = screen.getByRole("combobox", { name: "Weapon" });
-    await user.clear(guns);
-    await user.type(guns, "Makarov");
-    await user.click(screen.getAllByRole("option")[0]!);
-    await waitFor(() =>
-      expect(screen.getByRole("tab", { name: "Swap part" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      ),
-    );
   });
 
   it("moves between tabs by arrow key, and a card goes back to swapping", async () => {

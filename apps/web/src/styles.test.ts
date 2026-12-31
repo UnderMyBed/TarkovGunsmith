@@ -83,7 +83,7 @@ const UI_ONLY_CLASSES: ReadonlyArray<readonly [component: string, classes: reado
       "focus-visible:ring-[var(--color-primary)]",
     ],
   ],
-  ["stamp.tsx", ["border-[1.5px]", "border-[var(--color-destructive)]"]],
+  ["stamp.tsx", ["border-[1.5px]"]],
   ["skeleton.tsx", ["animate-pulse", "space-y-2"]],
   [
     "dialog.tsx",
@@ -121,9 +121,9 @@ const UI_ONLY_CLASSES: ReadonlyArray<readonly [component: string, classes: reado
 const UNGUARDABLE: ReadonlyMap<string, string> = new Map([
   [
     "tarkov-icon.tsx",
-    "Its only class is `inline-block`, which apps/web uses directly in two places " +
-      "(charts-page.tsx and profile-editor.tsx). The app's own scan emits it either " +
-      "way, so it cannot detect whether packages/ui is scanned.",
+    "Its only class is `inline-block`, which apps/web uses directly in " +
+      "charts-page.tsx. The app's own scan emits it either way, so it cannot detect " +
+      "whether packages/ui is scanned.",
   ],
 ]);
 

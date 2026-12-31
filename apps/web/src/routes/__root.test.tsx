@@ -3,70 +3,60 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { LL2_PROFILE } from "../test/m4a1-24.js";
 import { renderRoute } from "../test/render-route.js";
+import { setTestProfile } from "../test/saved-build.js";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
-describe("__root shell (header nav, footer)", () => {
-  it("renders the brand and exactly the Builder and Compare nav links", async () => {
+describe("__root shell (header, footer)", () => {
+  it("has the wordmark, Builds, and where the player stands", async () => {
     await renderRoute("/");
 
-    expect(screen.getByText("TarkovGunsmith")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "TarkovGunsmith" })).toHaveAttribute("href", "/");
     const nav = within(screen.getByRole("navigation"));
-    expect(nav.getAllByRole("link").map((el) => el.textContent)).toEqual(["Builder", "Compare"]);
-    expect(nav.getByRole("link", { name: "Builder" })).toHaveAttribute("href", "/builder");
-    expect(nav.getByRole("link", { name: "Compare" })).toHaveAttribute("href", "/builder/compare");
-    expect(nav.queryAllByRole("button")).toEqual([]);
-  });
-
-  it("gives /builder the workbench bar in place of the masthead, with no centred frame on <main>", async () => {
-    await renderRoute("/builder");
-
-    const bar = await screen.findByRole("region", { name: "Workbench" });
-    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
-    // The wordmark moves into the workbench bar and still leads home.
-    expect(within(bar).getByRole("link", { name: "TarkovGunsmith" })).toHaveAttribute("href", "/");
-    expect(await screen.findByRole("link", { name: "Compare two shared builds" })).toHaveAttribute(
+    expect(nav.getAllByRole("link").map((el) => el.textContent)).toEqual(["Builds"]);
+    expect(nav.getByRole("link", { name: "Builds" })).toHaveAttribute("href", "/builds");
+    expect(screen.getByRole("link", { name: "Set your level" })).toHaveAttribute(
       "href",
-      "/builder/compare",
-    );
-    expect(document.querySelector("main")).not.toHaveClass("max-w-6xl");
-    // The skip link still lands on <main>.
-    expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute(
-      "href",
-      "#main-content",
+      "/profile",
     );
   });
 
-  it("keeps the masthead, Builder marked active, while a shared build /builder/abc12345 loads", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => new Promise<Response>(() => {})),
-    );
-    await renderRoute("/builder/abc12345");
+  it("says the player's level and traders once they are set", async () => {
+    setTestProfile(LL2_PROFILE);
+    await renderRoute("/");
+    expect(screen.getByRole("link", { name: "Level 26, traders LL2" })).toBeInTheDocument();
+    cleanup();
 
-    const nav = within(screen.getByRole("navigation"));
-    expect(nav.getByRole("link", { name: "Builder" })).toHaveAttribute("aria-current", "page");
-    expect(nav.getByRole("link", { name: "Compare" })).not.toHaveAttribute("aria-current");
+    setTestProfile({ ...LL2_PROFILE, traders: { ...LL2_PROFILE.traders, prapor: 4 } });
+    await renderRoute("/");
+    expect(screen.getByRole("link", { name: "Level 26, traders LL2 to LL4" })).toBeInTheDocument();
   });
 
-  it("marks Compare active on a saved pair /builder/compare/abc12345", async () => {
-    await renderRoute("/builder/compare/abc12345");
+  it.each(["/builds", "/builds/mine", "/builder/abcdefgh", "/builder/compare"])(
+    "marks Builds as the current page on %s",
+    async (path) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(() => new Promise<Response>(() => {})),
+      );
+      await renderRoute(path);
+      expect(
+        within(screen.getByRole("navigation")).getByRole("link", { name: "Builds" }),
+      ).toHaveAttribute("aria-current", "page");
+    },
+  );
 
-    const nav = within(screen.getByRole("navigation"));
-    expect(nav.getByRole("link", { name: "Compare" })).toHaveAttribute("aria-current", "page");
-    expect(nav.getByRole("link", { name: "Builder" })).not.toHaveAttribute("aria-current");
-  });
-
-  it("marks only Compare active on /builder/compare", async () => {
-    await renderRoute("/builder/compare");
-
-    const nav = within(screen.getByRole("navigation"));
-    expect(nav.getByRole("link", { name: "Compare" })).toHaveAttribute("aria-current", "page");
-    expect(nav.getByRole("link", { name: "Builder" })).not.toHaveAttribute("aria-current");
+  it.each(["/", "/profile"])("marks nothing as current on %s", async (path) => {
+    await renderRoute(path);
+    expect(
+      within(screen.getByRole("navigation")).getByRole("link", { name: "Builds" }),
+    ).not.toHaveAttribute("aria-current");
   });
 
   /**

@@ -29,21 +29,20 @@ dev, `wrangler pages dev`, preview deploys and every e2e run send nothing.
 | Web vitals    | LCP, INP, CLS, FCP, TTFB, without attribution |
 | Sessions      | Faro's own session id; no user id is ever set |
 | Page views    | Route changes (`faro.navigation`)             |
-| Custom events | The six below, sent through `track()`         |
+| Custom events | The five below, sent through `track()`        |
 
 Not collected: tracing, session replay, console output, resource timings, user-action clicks.
 Every URL is sent without its query string or fragment, and with build and pair ids replaced by
-their route template: `/builder/:id`, `/builder/compare/:pairId` (`scrub.ts`). A share id grants
-access to a build. Geolocation is resolved at country level by Grafana. Repeated identical events
-are all sent (`skipDedupe`).
+their route template: `/builds/:id`, `/builder/:id`, `/builder/compare/:pairId` (`scrub.ts`). A
+share id grants access to a build. Geolocation is resolved at country level by Grafana. Repeated
+identical events are all sent (`skipDedupe`).
 
 | Event             | Attributes                                                                                             | Sent when                                                                                                                                                             |
 | ----------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `weapon_selected` | `weaponId`                                                                                             | A weapon is picked in the Builder                                                                                                                                     |
-| `mode_changed`    | `mode`: `theorycraft` or `progression`                                                                 | The mode switch or setting a profile changes the mode, in that tab only                                                                                               |
+| `weapon_selected` | `weaponId`                                                                                             | A build is started from a gun                                                                                                                                         |
 | `optimizer_run`   | `outcome` (`ok`, `infeasible-<reason>`, `timeout`, `abandoned`, `error`), `ms`, `answered`, `timeouts` | An Auto build ends; `abandoned` is one the panel or a change of limits left before it finished; `answered` counts the goals answered and `timeouts` those out of time |
 | `build_shared`    | none                                                                                                   | A build is saved to a share URL                                                                                                                                       |
-| `build_loaded`    | `source`: `link` or `draft`                                                                            | A shared build or a stored draft opens                                                                                                                                |
+| `build_loaded`    | `source`: `link` or `saved`                                                                            | A shared build or one of yours opens                                                                                                                                  |
 | `compare_opened`  | none                                                                                                   | `/builder/compare` opens                                                                                                                                              |
 
 No event carries a build name or note, a TarkovTracker token or profile, or a user id.

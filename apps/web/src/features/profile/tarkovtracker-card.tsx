@@ -1,0 +1,124 @@
+import { useId, useState, type ReactNode } from "react";
+import { setPlayerProfile, usePlayerProfile, useTasks } from "@tarkov/data";
+import { Button, Input } from "@tarkov/ui";
+import {
+  useTarkovTrackerSync,
+  type SyncErrorKind,
+  type UseTarkovTrackerSyncResult,
+} from "./useTarkovTrackerSync.js";
+import { Panel } from "./panel.js";
+
+const ERRORS: Record<SyncErrorKind, string> = {
+  "token-invalid":
+    "TarkovTracker didn’t accept that token. Check that you copied all of it, and that it has the “Get Progression” permission.",
+  "rate-limited": "TarkovTracker is busy. Try again in a minute.",
+  network: "TarkovTracker didn’t answer. Your profile hasn’t changed.",
+  "shape-mismatch":
+    "TarkovTracker’s data has changed and we can’t read it yet. Your profile hasn’t changed.",
+  "quest-list": "Our quest list didn’t load, so nothing was imported. Reload the page.",
+};
+
+/**
+ * Brings the player's level and finished quests over from TarkovTracker. The first import is also
+ * what sets the profile, checked against the quests it brings. A later one refreshes those and
+ * leaves the rest as the player has it.
+ */
+export function TarkovTrackerCard() {
+  const { profile, hasProfile } = usePlayerProfile();
+  const tasks = useTasks();
+  const sync = useTarkovTrackerSync({
+    profile,
+    onChange: (next, cause) =>
+      setPlayerProfile(cause === "connect" || !hasProfile ? { ...next, mode: "advanced" } : next),
+    tasks: tasks.data,
+    tasksError: tasks.error,
+  });
+  const { detail } = sync;
+  return (
+    <Panel title="Import from TarkovTracker">
+      <p className="text-sm text-[var(--color-foreground-2)]">
+        Paste a read-only token to bring in your level and finished quests. Trader levels
+        aren&apos;t in it, so set those yourself.
+      </p>
+      {detail.state === "disconnected" || detail.state === "syncing" ? (
+        <TokenForm busy={detail.state === "syncing"} onImport={(t) => void sync.connect(t)} />
+      ) : detail.state === "error" ? (
+        <>
+          <p role="alert" className="text-sm text-[var(--color-destructive)]">
+            {ERRORS[detail.kind]}
+          </p>
+          {detail.kind === "token-invalid" ? (
+            <TokenForm busy={false} onImport={(t) => void sync.connect(t)} />
+          ) : (
+            <Again sync={sync}>Try again</Again>
+          )}
+        </>
+      ) : (
+        <>
+          <p role="status" className="text-sm">
+            {detail.state === "synced"
+              ? `Imported: level ${detail.playerLevel}, and ${detail.questCount} of the ${detail.questTotal} quests that matter to a build.`
+              : "Your token is saved in this browser. Import again to catch up with your progress."}
+          </p>
+          <Again sync={sync}>Import again</Again>
+        </>
+      )}
+    </Panel>
+  );
+}
+
+function Again({ sync, children }: { sync: UseTarkovTrackerSyncResult; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button className="h-11" onClick={() => void sync.reSync()}>
+        {children}
+      </Button>
+      <Button variant="secondary" className="h-11" onClick={() => sync.disconnect()}>
+        Forget the token
+      </Button>
+    </div>
+  );
+}
+
+function TokenForm({ busy, onImport }: { busy: boolean; onImport: (token: string) => void }) {
+  const [token, setToken] = useState("");
+  const noteId = useId();
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (token.trim() !== "") onImport(token.trim());
+      }}
+    >
+      <div className="flex gap-2">
+        <Input
+          type="password"
+          autoComplete="off"
+          aria-label="TarkovTracker token"
+          aria-describedby={noteId}
+          placeholder="Token"
+          value={token}
+          onChange={(e) => setToken(e.target.value)}
+          className="h-11 min-w-0 flex-1"
+        />
+        <Button type="submit" className="h-11" disabled={busy || token.trim() === ""}>
+          {busy ? "Importing…" : "Import"}
+        </Button>
+      </div>
+      <p id={noteId} className="text-13 text-[var(--color-muted-foreground)]">
+        Make one in{" "}
+        <a
+          href="https://tarkovtracker.io/settings"
+          target="_blank"
+          rel="noreferrer noopener"
+          className="text-[var(--color-primary-text)] underline underline-offset-2"
+        >
+          TarkovTracker&apos;s settings
+        </a>{" "}
+        with the “Get Progression” permission. It stays in this browser and goes only to
+        TarkovTracker.
+      </p>
+    </form>
+  );
+}

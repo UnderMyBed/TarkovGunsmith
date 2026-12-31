@@ -4,6 +4,8 @@ const ROUTE_TEMPLATES: readonly [RegExp, string][] = [
   [/^\/builder\/compare\/[\w-]+/, "/builder/compare/:pairId"],
   // Likewise a build id; `/builder/compare` itself is a route, not an id.
   [/^\/builder\/(?!compare(?:\/|$))[\w-]+/, "/builder/:id"],
+  // A build of the player's own, by its id in their browser.
+  [/^\/builds\/[\w-]+/, "/builds/:id"],
 ];
 
 /**

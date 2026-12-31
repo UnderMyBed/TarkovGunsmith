@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isBuildableWeapon } from "./weaponList.js";
+import { isBuildableWeapon, weaponClassOf } from "./weaponList.js";
 import { fixtureWeaponList } from "../__test-utils__/fixture-snapshot.js";
 
 describe("the Builder weapon list", () => {
@@ -39,5 +39,23 @@ describe("the Builder weapon list", () => {
   it("decides buildability by the specialSlot type flag", () => {
     expect(isBuildableWeapon({ types: ["gun", "noFlea", "specialSlot"] })).toBe(false);
     expect(isBuildableWeapon({ types: ["gun", "wearable"] })).toBe(true);
+  });
+});
+
+describe("weaponClassOf", () => {
+  it("reads the class from the categories, the item's own first", async () => {
+    const list = await fixtureWeaponList();
+    expect(list.find((w) => w.id === "5447a9cd4bdc2dbd208b4567")!.class).toBe("assault-rifle");
+    expect(list.find((w) => w.id === "5448bd6b4bdc2dfc2f8b4569")!.class).toBe("pistol");
+    // An LMG's own category is under "machinegun"; a revolver shotgun's is under "revolver".
+    expect(weaponClassOf(["6ae86460b0675a875c08632d", "5447bed64bdc2d97278b4568"])).toBe(
+      "machine-gun",
+    );
+    expect(weaponClassOf(["6ae8645fe91febd4b008632a", "617f1ef5e8b54b0998387733"])).toBe("shotgun");
+  });
+
+  it("calls anything it does not know other", () => {
+    expect(weaponClassOf(["5422acb9af1c889c16000029"])).toBe("other");
+    expect(weaponClassOf(undefined)).toBe("other");
   });
 });

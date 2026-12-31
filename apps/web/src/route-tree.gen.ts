@@ -12,15 +12,18 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdcRouteImport } from './routes/adc'
 import { Route as AecRouteImport } from './routes/aec'
-import { Route as BuilderRouteImport } from './routes/builder'
 import { Route as CalcRouteImport } from './routes/calc'
 import { Route as ChartsRouteImport } from './routes/charts'
 import { Route as DataRouteImport } from './routes/data'
 import { Route as MatrixRouteImport } from './routes/matrix'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SimRouteImport } from './routes/sim'
 import { Route as SmokeRouteImport } from './routes/smoke'
+import { Route as BuilderIndexRouteImport } from './routes/builder.index'
 import { Route as BuilderIdRouteImport } from './routes/builder.$id'
 import { Route as BuilderCompareRouteImport } from './routes/builder.compare'
+import { Route as BuildsIndexRouteImport } from './routes/builds.index'
+import { Route as BuildsIdRouteImport } from './routes/builds.$id'
 import { Route as BuilderComparePairIdRouteImport } from './routes/builder.compare.$pairId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -36,11 +39,6 @@ const AdcRoute = AdcRouteImport.update({
 const AecRoute = AecRouteImport.update({
   id: '/aec',
   path: '/aec',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BuilderRoute = BuilderRouteImport.update({
-  id: '/builder',
-  path: '/builder',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CalcRoute = CalcRouteImport.update({
@@ -63,6 +61,11 @@ const MatrixRoute = MatrixRouteImport.update({
   path: '/matrix',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SimRoute = SimRouteImport.update({
   id: '/sim',
   path: '/sim',
@@ -73,15 +76,30 @@ const SmokeRoute = SmokeRouteImport.update({
   path: '/smoke',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BuilderIndexRoute = BuilderIndexRouteImport.update({
+  id: '/builder/',
+  path: '/builder/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BuilderIdRoute = BuilderIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => BuilderRoute,
+  id: '/builder/$id',
+  path: '/builder/$id',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const BuilderCompareRoute = BuilderCompareRouteImport.update({
-  id: '/compare',
-  path: '/compare',
-  getParentRoute: () => BuilderRoute,
+  id: '/builder/compare',
+  path: '/builder/compare',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BuildsIndexRoute = BuildsIndexRouteImport.update({
+  id: '/builds/',
+  path: '/builds/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BuildsIdRoute = BuildsIdRouteImport.update({
+  id: '/builds/$id',
+  path: '/builds/$id',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const BuilderComparePairIdRoute = BuilderComparePairIdRouteImport.update({
   id: '/$pairId',
@@ -93,30 +111,36 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/adc': typeof AdcRoute
   '/aec': typeof AecRoute
-  '/builder': typeof BuilderRouteWithChildren
   '/calc': typeof CalcRoute
   '/charts': typeof ChartsRoute
   '/data': typeof DataRoute
   '/matrix': typeof MatrixRoute
+  '/profile': typeof ProfileRoute
   '/sim': typeof SimRoute
   '/smoke': typeof SmokeRoute
   '/builder/$id': typeof BuilderIdRoute
   '/builder/compare': typeof BuilderCompareRouteWithChildren
+  '/builds/$id': typeof BuildsIdRoute
+  '/builder/': typeof BuilderIndexRoute
+  '/builds/': typeof BuildsIndexRoute
   '/builder/compare/$pairId': typeof BuilderComparePairIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/adc': typeof AdcRoute
   '/aec': typeof AecRoute
-  '/builder': typeof BuilderRouteWithChildren
   '/calc': typeof CalcRoute
   '/charts': typeof ChartsRoute
   '/data': typeof DataRoute
   '/matrix': typeof MatrixRoute
+  '/profile': typeof ProfileRoute
   '/sim': typeof SimRoute
   '/smoke': typeof SmokeRoute
   '/builder/$id': typeof BuilderIdRoute
   '/builder/compare': typeof BuilderCompareRouteWithChildren
+  '/builds/$id': typeof BuildsIdRoute
+  '/builder': typeof BuilderIndexRoute
+  '/builds': typeof BuildsIndexRoute
   '/builder/compare/$pairId': typeof BuilderComparePairIdRoute
 }
 export interface FileRoutesById {
@@ -124,15 +148,18 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/adc': typeof AdcRoute
   '/aec': typeof AecRoute
-  '/builder': typeof BuilderRouteWithChildren
   '/calc': typeof CalcRoute
   '/charts': typeof ChartsRoute
   '/data': typeof DataRoute
   '/matrix': typeof MatrixRoute
+  '/profile': typeof ProfileRoute
   '/sim': typeof SimRoute
   '/smoke': typeof SmokeRoute
   '/builder/$id': typeof BuilderIdRoute
   '/builder/compare': typeof BuilderCompareRouteWithChildren
+  '/builds/$id': typeof BuildsIdRoute
+  '/builder/': typeof BuilderIndexRoute
+  '/builds/': typeof BuildsIndexRoute
   '/builder/compare/$pairId': typeof BuilderComparePairIdRoute
 }
 export interface FileRouteTypes {
@@ -141,45 +168,54 @@ export interface FileRouteTypes {
     | '/'
     | '/adc'
     | '/aec'
-    | '/builder'
     | '/calc'
     | '/charts'
     | '/data'
     | '/matrix'
+    | '/profile'
     | '/sim'
     | '/smoke'
     | '/builder/$id'
     | '/builder/compare'
+    | '/builds/$id'
+    | '/builder/'
+    | '/builds/'
     | '/builder/compare/$pairId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/adc'
     | '/aec'
-    | '/builder'
     | '/calc'
     | '/charts'
     | '/data'
     | '/matrix'
+    | '/profile'
     | '/sim'
     | '/smoke'
     | '/builder/$id'
     | '/builder/compare'
+    | '/builds/$id'
+    | '/builder'
+    | '/builds'
     | '/builder/compare/$pairId'
   id:
     | '__root__'
     | '/'
     | '/adc'
     | '/aec'
-    | '/builder'
     | '/calc'
     | '/charts'
     | '/data'
     | '/matrix'
+    | '/profile'
     | '/sim'
     | '/smoke'
     | '/builder/$id'
     | '/builder/compare'
+    | '/builds/$id'
+    | '/builder/'
+    | '/builds/'
     | '/builder/compare/$pairId'
   fileRoutesById: FileRoutesById
 }
@@ -187,13 +223,18 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdcRoute: typeof AdcRoute
   AecRoute: typeof AecRoute
-  BuilderRoute: typeof BuilderRouteWithChildren
   CalcRoute: typeof CalcRoute
   ChartsRoute: typeof ChartsRoute
   DataRoute: typeof DataRoute
   MatrixRoute: typeof MatrixRoute
+  ProfileRoute: typeof ProfileRoute
   SimRoute: typeof SimRoute
   SmokeRoute: typeof SmokeRoute
+  BuilderIdRoute: typeof BuilderIdRoute
+  BuilderCompareRoute: typeof BuilderCompareRouteWithChildren
+  BuildsIdRoute: typeof BuildsIdRoute
+  BuilderIndexRoute: typeof BuilderIndexRoute
+  BuildsIndexRoute: typeof BuildsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -217,13 +258,6 @@ declare module '@tanstack/react-router' {
       path: '/aec'
       fullPath: '/aec'
       preLoaderRoute: typeof AecRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/builder': {
-      id: '/builder'
-      path: '/builder'
-      fullPath: '/builder'
-      preLoaderRoute: typeof BuilderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/calc': {
@@ -254,6 +288,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MatrixRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sim': {
       id: '/sim'
       path: '/sim'
@@ -268,19 +309,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SmokeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/builder/': {
+      id: '/builder/'
+      path: '/builder'
+      fullPath: '/builder/'
+      preLoaderRoute: typeof BuilderIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/builder/$id': {
       id: '/builder/$id'
-      path: '/$id'
+      path: '/builder/$id'
       fullPath: '/builder/$id'
       preLoaderRoute: typeof BuilderIdRouteImport
-      parentRoute: typeof BuilderRoute
+      parentRoute: typeof rootRouteImport
     }
     '/builder/compare': {
       id: '/builder/compare'
-      path: '/compare'
+      path: '/builder/compare'
       fullPath: '/builder/compare'
       preLoaderRoute: typeof BuilderCompareRouteImport
-      parentRoute: typeof BuilderRoute
+      parentRoute: typeof rootRouteImport
+    }
+    '/builds/': {
+      id: '/builds/'
+      path: '/builds'
+      fullPath: '/builds/'
+      preLoaderRoute: typeof BuildsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/builds/$id': {
+      id: '/builds/$id'
+      path: '/builds/$id'
+      fullPath: '/builds/$id'
+      preLoaderRoute: typeof BuildsIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/builder/compare/$pairId': {
       id: '/builder/compare/$pairId'
@@ -304,30 +366,22 @@ const BuilderCompareRouteWithChildren = BuilderCompareRoute._addFileChildren(
   BuilderCompareRouteChildren,
 )
 
-interface BuilderRouteChildren {
-  BuilderIdRoute: typeof BuilderIdRoute
-  BuilderCompareRoute: typeof BuilderCompareRouteWithChildren
-}
-
-const BuilderRouteChildren: BuilderRouteChildren = {
-  BuilderIdRoute: BuilderIdRoute,
-  BuilderCompareRoute: BuilderCompareRouteWithChildren,
-}
-
-const BuilderRouteWithChildren =
-  BuilderRoute._addFileChildren(BuilderRouteChildren)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdcRoute: AdcRoute,
   AecRoute: AecRoute,
-  BuilderRoute: BuilderRouteWithChildren,
   CalcRoute: CalcRoute,
   ChartsRoute: ChartsRoute,
   DataRoute: DataRoute,
   MatrixRoute: MatrixRoute,
+  ProfileRoute: ProfileRoute,
   SimRoute: SimRoute,
   SmokeRoute: SmokeRoute,
+  BuilderIdRoute: BuilderIdRoute,
+  BuilderCompareRoute: BuilderCompareRouteWithChildren,
+  BuildsIdRoute: BuildsIdRoute,
+  BuilderIndexRoute: BuilderIndexRoute,
+  BuildsIndexRoute: BuildsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

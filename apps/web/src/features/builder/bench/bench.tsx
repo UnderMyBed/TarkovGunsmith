@@ -6,10 +6,10 @@ import {
   resolveBuild,
   useGunsmith,
   visibleSlots,
-  type BuilderMode,
 } from "@tarkov/data";
 import type { WeaponSpec } from "@tarkov/ballistics";
 import { Button, cn, focusRing } from "@tarkov/ui";
+import { dataDate } from "../../nav/data-date.js";
 import { AutoPanel } from "../auto-build/auto-panel.js";
 import type { AutoPoint } from "../auto-build/curve.js";
 import { useAutoPanel } from "../auto-build/use-auto-panel.js";
@@ -46,19 +46,9 @@ export interface BenchProps {
   builder: UseBuilderStateResult;
   bench: BenchParts;
   spec: WeaponSpec;
-  mode: BuilderMode;
-  /** Open on Auto build rather than on swapping a part. */
-  startOnAuto?: boolean;
   /** Compare the build with another one for the same gun. */
   onCompare: (attachments: Readonly<Record<string, string>>) => void;
 }
-
-const DATA_DATE = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
 
 /** Where the focus goes once a change has rendered. */
 type FocusTarget = { readonly to: "panel" } | { readonly to: "card"; readonly path: string };
@@ -74,10 +64,8 @@ interface AskedSwap {
  * The build on the bench: its picture, stats, problems and parts, with the panel that swaps the
  * selected part. With room for one column only, the parts and the panel take turns: selecting a
  * part opens the panel, and leaving it comes back to that part.
- *
- * Keyed by weapon where it is mounted, so nothing selected on one gun carries to another.
  */
-export function Bench({ builder, bench, spec, mode, startOnAuto = false, onCompare }: BenchProps) {
+export function Bench({ builder, bench, spec, onCompare }: BenchProps) {
   const questName = useQuestName();
   const narrow = useNarrowLayout();
   const boardId = useId();
@@ -93,8 +81,8 @@ export function Bench({ builder, bench, spec, mode, startOnAuto = false, onCompa
       : null;
 
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
-  const [view, setView] = useState<"parts" | "panel">(startOnAuto ? "panel" : "parts");
-  const [tab, setTab] = useState<PanelTab>(startOnAuto ? "auto" : "swap");
+  const [view, setView] = useState<"parts" | "panel">("parts");
+  const [tab, setTab] = useState<PanelTab>("swap");
   const auto = useAutoPanel(builder, bench, tab === "auto" && (!narrow || view === "panel"));
   const [filter, setFilter] = useState<SwapFilter>({ search: "", sort: "recoil", buyable: false });
   const [said, setSaid] = useState("");
@@ -397,7 +385,7 @@ export function Bench({ builder, bench, spec, mode, startOnAuto = false, onCompa
                   const preset = builder.weaponPresets.find((p) => p.id === id);
                   return preset ? presetAvailability(preset, gate) : null;
                 }}
-                mode={mode}
+                mode={gate === null ? "theorycraft" : "progression"}
                 onApply={(next) => {
                   setAsked(null);
                   builder.applyPreset(next);
@@ -440,8 +428,7 @@ export function Bench({ builder, bench, spec, mode, startOnAuto = false, onCompa
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {builder.dataAsOf !== null && (
           <p className="text-11 text-[var(--color-muted-foreground)]">
-            Data as of{" "}
-            <time dateTime={builder.dataAsOf}>{DATA_DATE.format(new Date(builder.dataAsOf))}</time>
+            Data as of <time dateTime={builder.dataAsOf}>{dataDate(builder.dataAsOf)}</time>
           </p>
         )}
         <PricesLine prices={builder.prices} />

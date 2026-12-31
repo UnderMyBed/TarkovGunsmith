@@ -3,36 +3,63 @@ import { LL2_PROFILE, M4A1, M4A1_24 } from "../src/test/m4a1-24.js";
 import { expect } from "./upstream.js";
 
 /**
- * The Builder workbench's controls, as the specs drive them. One definition per control, so a
- * change to the workbench's markup is one edit here rather than one per spec.
+ * The build pages' controls, as the specs drive them. One definition per control, so a change to
+ * the markup is one edit here rather than one per spec.
  */
 
 export const M4A1_LABEL = "Colt M4A1 5.56x45 assault rifle";
 
-/** The weapon picker in the workbench's top bar: a combobox labelled "Weapon". */
-export function weaponPicker(page: Page) {
-  return page.getByRole("combobox", { name: "Weapon" });
+/** The card of the gun of that full name, in the picker on `/builds`. */
+export function gunCard(page: Page, label: string = M4A1_LABEL) {
+  return page.getByRole("list", { name: "Guns" }).getByTitle(label, { exact: true });
 }
 
-/** Search the weapon picker for `label` and pick the option of exactly that name. */
-export async function pickWeapon(page: Page, label: string = M4A1_LABEL): Promise<void> {
-  const picker = weaponPicker(page);
-  await expect(picker).toBeEnabled({ timeout: 15_000 });
-  await picker.fill(label);
-  await page.getByRole("option", { name: label, exact: true }).click();
-  await expect(picker).toHaveValue(label);
+/** On `/builds`, start a build of a gun and wait for its editor. */
+export async function pickGun(page: Page, label: string = M4A1_LABEL): Promise<void> {
+  await page
+    .getByRole("group", { name: "Kind of gun" })
+    .getByRole("button", { name: "All" })
+    .click();
+  await gunCard(page, label).click();
+  await expect(page).toHaveURL(EDITOR);
+  await expect(allParts(page)).toBeVisible();
 }
 
-/** Open the weapon picker and pick the first weapon it lists; returns that weapon's name. */
-export async function pickFirstWeapon(page: Page): Promise<string> {
-  const picker = weaponPicker(page);
-  await expect(picker).toBeEnabled({ timeout: 15_000 });
-  await picker.click();
-  const first = page.getByRole("option").first();
-  const name = (await first.locator("span").first().textContent()) ?? "";
-  await first.click();
-  await expect(picker).toHaveValue(name);
-  return name;
+/** Open `/builds` and start a build of a gun, as it is sold. */
+export async function startBuild(page: Page, label: string = M4A1_LABEL): Promise<void> {
+  await page.goto("/builds", { waitUntil: "networkidle" });
+  await pickGun(page, label);
+}
+
+/** The address of one of the player's own builds. */
+export const EDITOR = /\/builds\/[\w-]+$/;
+
+/** Every part of the build, on the editor and on a shared build alike. */
+export function allParts(page: Page) {
+  return page.getByRole("region", { name: "All parts" });
+}
+
+/** Answer for a shared build with `body`, and open its link. */
+export async function openShared(page: Page, id: string, body: object): Promise<void> {
+  await page.route(`**/api/builds/${id}`, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) }),
+  );
+  await page.goto(`/builder/${id}`, { waitUntil: "networkidle" });
+  await expect(allParts(page)).toBeVisible();
+}
+
+/** From a shared build, save a copy of it and wait for its editor. */
+export async function saveCopy(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Save a copy to edit" }).click();
+  await expect(page).toHaveURL(EDITOR);
+  await expect(page.getByRole("tab", { name: "Swap part" })).toBeVisible();
+}
+
+/** The full name of every part on a shared build, in the order it lists them. */
+export async function sharedNames(page: Page): Promise<string[]> {
+  return await allParts(page)
+    .getByRole("listitem")
+    .evaluateAll((items) => items.map((el) => el.getAttribute("title") ?? ""));
 }
 
 /** The labelled "Preset" dropdown under the build's stats. */
@@ -55,24 +82,6 @@ export async function choosePreset(page: Page, name: RegExp): Promise<void> {
 /** Assert the preset dropdown shows the preset whose option text starts with `name`. */
 export async function expectPreset(page: Page, name: RegExp, timeout = 15_000): Promise<void> {
   await expect(presetSelect(page).locator("option:checked")).toHaveText(name, { timeout });
-}
-
-/** The "My progression…" half of the top bar's mode switch, which opens the progression panel. */
-export function progressionButton(page: Page) {
-  return page.getByRole("group", { name: "Builder mode" }).getByRole("button", {
-    name: "My progression…",
-  });
-}
-
-/** The progression panel (a dialog), once open. */
-export function progressionPanel(page: Page) {
-  return page.getByRole("dialog", { name: /progression/i });
-}
-
-/** Open the progression panel from the top bar and wait for it. */
-export async function openProgression(page: Page): Promise<void> {
-  await progressionButton(page).click();
-  await expect(progressionPanel(page)).toBeVisible();
 }
 
 /**
@@ -136,7 +145,7 @@ export const MK10 = /Alexander Arms MK10/;
 
 /**
  * Open the 24-part M4A1 the build page is designed against, as a player at LL2 with every trader
- * has it: from the browser's own draft.
+ * has it: one of the builds saved in the browser.
  */
 export async function openM4A1With24Parts(page: Page): Promise<void> {
   const build = {
@@ -147,18 +156,18 @@ export async function openM4A1With24Parts(page: Page): Promise<void> {
     createdAt: "2026-12-30T00:00:00.000Z",
     name: "Night M4",
   };
+  const saved = { saved: 1, updatedAt: 1, build, locked: [], aside: [], bought: null };
   await page.addInitScript(
-    ([profile, draft]) => {
-      window.localStorage.setItem("tg:builder-mode", "progression");
+    ([profile, saved]) => {
       window.localStorage.setItem("tg:player-profile", profile!);
       // Once: a reload keeps what the page itself has saved since.
-      if (window.localStorage.getItem("tg:builder-draft") === null) {
-        window.localStorage.setItem("tg:builder-draft", draft!);
+      if (window.localStorage.getItem("tg:build:night") === null) {
+        window.localStorage.setItem("tg:build:night", saved!);
       }
     },
-    [JSON.stringify(LL2_PROFILE), JSON.stringify({ draft: 1, writtenAt: 1, build })],
+    [JSON.stringify(LL2_PROFILE), JSON.stringify(saved)],
   );
-  await page.goto("/builder", { waitUntil: "networkidle" });
+  await page.goto("/builds/night", { waitUntil: "networkidle" });
   await expectFitted(page, 24);
 }
 

@@ -7,7 +7,7 @@ export const Route = createFileRoute("/")({
 
 function HomePage() {
   return (
-    <div className="flex flex-col gap-8">
+    <div className="mx-auto flex max-w-6xl flex-col gap-8 px-6 py-10">
       {/* ─── hero ─── */}
       <section className="grid gap-10 lg:grid-cols-[3fr_2fr] items-end border-b border-[var(--color-border)] pb-12">
         <div>
@@ -31,7 +31,7 @@ function HomePage() {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
-              to="/builder"
+              to="/builds"
               className="inline-flex items-center gap-2 border border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-primary-foreground)] text-12 font-semibold h-10 px-5 rounded-[var(--radius)] hover:brightness-110 transition-colors"
             >
               Open the Builder ▸
@@ -95,14 +95,13 @@ function HomePage() {
         </div>
         <div className="flex gap-2">
           <Link
-            to="/builder"
-            search={{ view: "optimize" }}
+            to="/builds"
             className="inline-flex items-center gap-2 border border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-primary-foreground)] text-11 font-semibold h-8 px-3 rounded-[var(--radius)] hover:brightness-110 transition-colors"
           >
             Try Optimizer
           </Link>
           <Link
-            to="/builder"
+            to="/builds"
             className="inline-flex items-center gap-2 border border-transparent text-[var(--color-muted-foreground)] text-11 h-8 px-3 hover:text-[var(--color-primary-text)] transition-colors"
           >
             Learn more

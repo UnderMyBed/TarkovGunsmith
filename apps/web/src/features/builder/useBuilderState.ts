@@ -10,22 +10,18 @@ import {
   canUndo,
   itemAvailability,
   partsById,
-  priceGate,
   record,
   resolveBuild,
-  seedAttachments,
   startHistory,
   toBuildPayload,
   toWorkbench,
   undo,
   type AttachablePart,
   type BuildContext,
-  type BuilderMode,
   type AsidePart,
   type History,
   type BuildV6,
   type ResolvedBuild,
-  type PlayerProfile,
   type PriceGate,
   type PricedPreset,
   type WeaponListItem,
@@ -39,36 +35,24 @@ import { priceBench, type BenchPrice } from "./bench/bench-price.js";
 import { specOf, type BenchParts } from "./bench/swap-options.js";
 import { pricesStatus, type PricesStatus } from "./build-price.js";
 import type { Bought } from "./buy/buy-plan.js";
-import { usePendingSeed } from "./usePendingSeed.js";
-import { track } from "../../observability/track.js";
-
-/**
- * A weapon the picker lists. `lockedBy` is set only on the current weapon when the profile
- * cannot obtain it in progression mode: it stays listed so the picker still names what is on
- * screen.
- */
-export type WeaponOption = WeaponListItem & {
-  readonly lockedBy: Extract<ReturnType<typeof itemAvailability>, { available: false }> | null;
-};
 
 const EMPTY_PARTS: AttachablePart[] = [];
 const NO_PRESETS: PricedPreset[] = [];
 
+/** A build as the page opens it. */
+export interface OpenedBuild {
+  /** Already through `loadSavedBuild`: current version, whatever has no slot in `orphaned`. */
+  readonly build: BuildV6;
+  readonly locked: readonly string[];
+  readonly aside: readonly AsidePart[];
+  /** What is ticked off its Buy list. */
+  readonly bought: Bought | null;
+}
+
 export interface UseBuilderStateArgs {
-  /**
-   * A saved build to start from, already through `loadSavedBuild`: current version, every
-   * attachment on the weapon, the rest in `orphaned`. `undefined` for a new build.
-   */
-  initialBuild: BuildV6 | undefined;
-  /** What was ticked off that build's Buy list. */
-  initialBought?: Bought | null;
-  /** The player's profile: what gates everything in progression mode. */
-  profile: PlayerProfile;
-  /**
-   * Theorycraft opens every gate; progression gates weapons, parts, presets and prices by
-   * {@link profile}. Every one of them reads the one gate this makes.
-   */
-  mode: BuilderMode;
+  initial: OpenedBuild;
+  /** Whose gates apply: a profile, or `null` to count everything as unlocked. */
+  gate: PriceGate;
   /** Save metadata — folded into `currentBuild` alongside the weapon/mod state below. */
   buildName: string;
   buildDescription: string;
@@ -79,12 +63,10 @@ export interface UseBuilderStateResult {
   isLoading: boolean;
   error: Error | null;
 
-  weaponOptions: WeaponOption[];
   weaponId: string;
-  handleWeaponChange: (weaponId: string) => void;
   /**
-   * Whose gates apply: the profile in progression, `null` in theorycraft. The weapon list,
-   * the part pills, the preset picker, the price and the optimizer all read this one value.
+   * Whose gates apply. What every part needs, the presets, the price and the optimizer all read
+   * this one value.
    */
   gate: PriceGate;
   selectedWeapon: WeaponListItem | undefined;
@@ -115,15 +97,7 @@ export interface UseBuilderStateResult {
   /** How many changes undo can still take back. */
   undoSteps: number;
   applyPreset: (next: Readonly<Record<string, string>>) => void;
-  /**
-   * The build as it stands is committed, by a share or a Compare handoff: a seed waiting for
-   * live prices is dropped, as an edit drops it, so the build on screen stays the one handed
-   * on.
-   */
-  commit: () => void;
-  /**
-   * What is ticked off the Buy list for this gun. Not a step of undo, which is for the build.
-   */
+  /** What is ticked off the Buy list. Not a step of undo, which is for the build. */
   bought: Bought | null;
   setBought: (bought: Bought | null) => void;
   /** Every part's availability under {@link gate}. */
@@ -141,24 +115,20 @@ export interface UseBuilderStateResult {
   benchPrice: BenchPrice | null;
   prices: PricesStatus;
 
-  /** Set when a loaded build's weapon is no longer in the game data. */
-  upstreamDriftInfo: { missingWeapon: true } | null;
+  /** The build's gun is no longer in the game data. */
+  weaponGone: boolean;
   /** When the game data was last updated upstream (ISO 8601), once the snapshot has loaded. */
   dataAsOf: string | null;
 }
 
 /**
- * The core "what is this build" domain state: weapon selection, attachments, orphan
- * tracking, and everything derived from them (availability, specs, price, drift detection).
- * Takes the viewer's profile and save metadata as inputs rather than owning them, since both
- * are genuinely shared with sibling hooks (`useShareBuild`, `useCompareHandoff`) that build
- * their own independent payloads from the same pieces.
+ * The core "what is this build" state: its parts, locks, tray and undo, and everything derived
+ * from them (availability, stats, price, what no longer exists). The gate and the save metadata
+ * come in as inputs, since the page's other hooks read them too.
  */
 export function useBuilderState({
-  initialBuild,
-  initialBought = null,
-  profile,
-  mode,
+  initial,
+  gate,
   buildName,
   buildDescription,
   embedProfileOnSave,
@@ -170,36 +140,20 @@ export function useBuilderState({
   const livePrices = useLivePrices();
 
   const [history, setHistory] = useState<History<Workbench>>(() =>
-    startHistory(
-      toWorkbench({
-        weaponId: initialBuild?.weaponId ?? "",
-        attachments: { ...initialBuild?.attachments },
-        orphaned: [...(initialBuild?.orphaned ?? [])],
+    startHistory({
+      ...toWorkbench({
+        weaponId: initial.build.weaponId,
+        attachments: { ...initial.build.attachments },
+        orphaned: [...initial.build.orphaned],
       }),
-    ),
+      locked: initial.locked,
+      aside: initial.aside,
+    }),
   );
   const build = history.present;
-  const [ticks, setBought] = useState(initialBought);
+  const [ticks, setBought] = useState(initial.bought);
   const { weaponId, attachments, orphaned } = build;
-  const gate = priceGate(mode, profile);
   const prices = pricesStatus(livePrices);
-  // A progression seed made before live prices arrived is redone once they do, unless the
-  // build is edited or committed first.
-  const pendingSeed = usePendingSeed({
-    mode,
-    prices,
-    weaponId,
-    reseed: (id) => {
-      const seed = seedAttachments(presets.data?.[id] ?? [], mode, profile);
-      const present = applyWorkbenchAction(
-        build,
-        { type: "changeWeapon", weaponId: id, seed },
-        null,
-      );
-      // The same step, redone: undo still goes back to the weapon before it.
-      setHistory({ ...history, present });
-    },
-  });
 
   const tree = useWeaponTree(weaponId);
   const byId = useMemo(() => partsById(catalog.data ?? []), [catalog.data]);
@@ -209,37 +163,11 @@ export function useBuilderState({
     [treeData, catalog.data, byId],
   );
   // The reducer throws on an action it refuses (no tree yet, a slot that does not take the
-  // part). Applying it here, in the caller's event handler as each Compare side does, keeps
-  // that throw out of a state updater, where React would raise it during render.
+  // part). Applying it here, in the caller's event handler, keeps that throw out of a state
+  // updater, where React would raise it during render.
   const dispatch = (action: WorkbenchAction) => {
-    const next = applyWorkbenchAction(build, action, ctx);
-    // Picking the first weapon is where undo starts: before it there is no build to go back to.
-    setHistory(build.weaponId === "" ? startHistory(next) : record(history, next));
-    pendingSeed.clear();
+    setHistory(record(history, applyWorkbenchAction(build, action, ctx)));
   };
-
-  const weaponAvailabilityById = useMemo(() => {
-    const map = new Map<string, ReturnType<typeof itemAvailability>>();
-    for (const w of weapons.data ?? []) {
-      map.set(w.id, itemAvailability(w, gate));
-    }
-    return map;
-  }, [weapons.data, gate]);
-
-  const weaponOptions = useMemo((): WeaponOption[] => {
-    if (!weapons.data) return [];
-    const sorted = [...weapons.data].sort((a, b) => a.name.localeCompare(b.name));
-    if (gate === null) return sorted.map((w) => ({ ...w, lockedBy: null }));
-    const out: WeaponOption[] = [];
-    for (const w of sorted) {
-      const availability = weaponAvailabilityById.get(w.id);
-      if (availability?.available === true) out.push({ ...w, lockedBy: null });
-      else if (w.id === weaponId && availability !== undefined) {
-        out.push({ ...w, lockedBy: availability });
-      }
-    }
-    return out;
-  }, [weapons.data, weaponAvailabilityById, gate, weaponId]);
 
   const selectedWeapon = useMemo(
     () => weapons.data?.find((w) => w.id === weaponId),
@@ -272,23 +200,16 @@ export function useBuilderState({
 
   const magazine = useMemo(() => mountedMagazine(placed ?? []), [placed]);
 
-  // Only meaningful for loaded builds; a fresh build is made from the data on hand. Parts that
-  // have gone are not counted here: `loadSavedBuild` moved them to `orphaned`, and the orphan
-  // banner names them.
-  const initialWeaponId = initialBuild?.weaponId;
-  const upstreamDriftInfo = useMemo(() => {
-    if (!initialWeaponId || !weapons.data) return null;
-    return weapons.data.some((w) => w.id === initialWeaponId)
-      ? null
-      : ({ missingWeapon: true } as const);
-  }, [initialWeaponId, weapons.data]);
+  // Parts that have gone are not counted here: `loadSavedBuild` moved them to `orphaned`, and the
+  // warning bar names them.
+  const weaponGone = weapons.data !== undefined && selectedWeapon === undefined;
 
   const currentBuild = useMemo<BuildV6>(
     () =>
       toBuildPayload(build, {
         name: buildName,
         description: buildDescription,
-        // A theorycraft build was not made under the profile, so it never carries one.
+        // A build made with everything unlocked was not made under a profile, so it carries none.
         ...(embedProfileOnSave && gate !== null ? { profile: gate } : {}),
       }),
     [build, buildName, buildDescription, embedProfileOnSave, gate],
@@ -319,33 +240,15 @@ export function useBuilderState({
     [gate, selectedWeapon, placed, weaponPresets],
   );
 
-  // A new build starts from the weapon's preset; loading a saved build or restoring a draft
-  // never comes through here, so neither is ever seeded. In progression the seed reads live
-  // prices: chosen before they arrive, it is redone once they do, unless edited since.
-  function handleWeaponChange(newWeaponId: string) {
-    const seed = seedAttachments(presets.data?.[newWeaponId] ?? [], mode, profile);
-    dispatch({ type: "changeWeapon", weaponId: newWeaponId, seed });
-    pendingSeed.seeded(newWeaponId);
-    track("weapon_selected", { weaponId: newWeaponId });
-  }
-
   const replaceAll = (next: Readonly<Record<string, string>>) =>
     dispatch({ type: "replaceAll", attachments: next });
-  const undoLast = canUndo(history)
-    ? () => {
-        setHistory(undo(history));
-        pendingSeed.clear();
-      }
-    : null;
-  const commit = pendingSeed.clear;
+  const undoLast = canUndo(history) ? () => setHistory(undo(history)) : null;
 
   return {
     isLoading: snapshot.isLoading || weapons.isLoading || catalog.isLoading || presets.isLoading,
     error: snapshot.error ?? weapons.error ?? catalog.error ?? presets.error,
 
-    weaponOptions,
     weaponId,
-    handleWeaponChange,
     gate,
     selectedWeapon,
     weaponPresets,
@@ -363,7 +266,6 @@ export function useBuilderState({
     undo: undoLast,
     undoSteps: history.past.length,
     applyPreset: replaceAll,
-    commit,
     bought: ticks?.weaponId === weaponId ? ticks : null,
     setBought,
     availabilityById,
@@ -376,7 +278,7 @@ export function useBuilderState({
     benchPrice,
     prices,
 
-    upstreamDriftInfo,
+    weaponGone,
     dataAsOf: snapshot.data?.dataAsOf ?? null,
   };
 }

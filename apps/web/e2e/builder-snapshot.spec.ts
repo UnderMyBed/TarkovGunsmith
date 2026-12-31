@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test, expect } from "./upstream.js";
-import { expectFitted, pickWeapon, problems } from "./builder-helpers.js";
+import { openShared, problems, sharedNames, startBuild } from "./builder-helpers.js";
 
 /**
  * The Builder runs on the build-time snapshot (#211): its weapons, parts and slots come from
@@ -27,8 +27,7 @@ test.describe("Builder snapshot", () => {
       if (url.hostname === "json.tarkov.dev") upstream.push(url.pathname);
     });
 
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await pickWeapon(page);
+    await startBuild(page);
 
     const label = new Intl.DateTimeFormat("en-GB", {
       day: "numeric",
@@ -48,25 +47,18 @@ test.describe("Builder snapshot", () => {
   test("a shared build's part the game data no longer holds is orphaned, not lost", async ({
     page,
   }) => {
-    await page.route("**/api/builds/abcd2346", (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          version: 6,
-          weaponId: "5447a9cd4bdc2dbd208b4567",
-          attachments: {
-            mod_reciever: "55d355e64bdc2d962f8b4569",
-            mod_stock: BOGUS_PART,
-          },
-          orphaned: [],
-          createdAt: "2026-10-16T00:00:00.000Z",
-        }),
-      }),
-    );
-    await page.goto("/builder/abcd2346", { waitUntil: "networkidle" });
+    await openShared(page, "abcd2346", {
+      version: 6,
+      weaponId: "5447a9cd4bdc2dbd208b4567",
+      attachments: {
+        mod_reciever: "55d355e64bdc2d962f8b4569",
+        mod_stock: BOGUS_PART,
+      },
+      orphaned: [],
+      createdAt: "2026-10-16T00:00:00.000Z",
+    });
 
-    await expectFitted(page, 1);
+    expect(await sharedNames(page)).toHaveLength(1);
     await expect(problems(page)).toContainText("A part of this build is no longer in the game.");
   });
 
@@ -76,7 +68,7 @@ test.describe("Builder snapshot", () => {
       const body = (await response.json()) as Record<string, unknown>;
       await route.fulfill({ response, json: { ...body, schema: 999 } });
     });
-    await page.goto("/builder", { waitUntil: "networkidle" });
+    await page.goto("/builds", { waitUntil: "networkidle" });
     await expect(page.getByText("Game data was updated. Reload the page.")).toBeVisible({
       timeout: 15_000,
     });

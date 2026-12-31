@@ -25,12 +25,12 @@ describe("track", () => {
   });
 
   it("keeps events sent before Faro loads and delivers them in order when it connects", () => {
-    track("build_loaded", { source: "draft" });
+    track("build_loaded", { source: "saved" });
     track("compare_opened");
     const sink = vi.fn();
     connectTracking(sink);
     expect(sink.mock.calls).toEqual([
-      ["build_loaded", { source: "draft" }],
+      ["build_loaded", { source: "saved" }],
       ["compare_opened", {}],
     ]);
   });
@@ -43,9 +43,9 @@ describe("track", () => {
   });
 
   it("keeps nothing once Faro is ruled out on this page", () => {
-    track("mode_changed", { mode: "progression" });
+    track("build_shared");
     connectTracking(null);
-    track("mode_changed", { mode: "theorycraft" });
+    track("compare_opened");
     // A sink connected later (it never is, in the app) sees nothing that was dropped.
     const sink = vi.fn();
     connectTracking(sink);

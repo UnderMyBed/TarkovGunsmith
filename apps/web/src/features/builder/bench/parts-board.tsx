@@ -29,7 +29,7 @@ export interface PartsBoardProps {
 }
 
 /** The board's columns when there is room for four. */
-const COLUMNS: readonly (readonly Area[])[] = [
+export const COLUMNS: readonly (readonly Area[])[] = [
   ["Barrel", "Lights"],
   ["Handguard"],
   ["Sights"],

@@ -10,7 +10,7 @@ import {
   MK10,
   openM4A1With24Parts,
   openSlot,
-  pickWeapon,
+  startBuild,
   stat,
   swapOption,
   swapPanel,
@@ -107,8 +107,7 @@ test.describe("Build page", () => {
   test("fitting a barrel opens its own slots, the gas block it needs included", async ({
     page,
   }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await pickWeapon(page);
+    await startBuild(page);
     const gasBlock = "mod_reciever/mod_barrel/mod_gas_block";
     await openSlot(page, "mod_reciever/mod_barrel");
     await page.getByRole("button", { name: "Take off" }).click();

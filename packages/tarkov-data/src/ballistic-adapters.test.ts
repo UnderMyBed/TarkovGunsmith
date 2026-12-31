@@ -19,6 +19,7 @@ function weaponListItem(overrides: Partial<WeaponListItem> = {}): WeaponListItem
     id: "5447a9cd4bdc2dbd208b4567",
     name: "Colt M4A1 5.56x45 assault rifle",
     shortName: "M4A1",
+    class: "assault-rifle",
     iconLink: "https://assets.tarkov.dev/5447a9cd4bdc2dbd208b4567-icon.webp",
     weight: 0.75,
     types: ["gun", "wearable"],

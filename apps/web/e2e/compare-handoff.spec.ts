@@ -1,27 +1,16 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./upstream.js";
-import {
-  openProgression,
-  openSlot,
-  partRow,
-  pickWeapon,
-  progressionPanel,
-  selectSlot,
-  stat,
-  swapOption,
-  weaponPicker,
-} from "./builder-helpers.js";
+import { openSlot, partRow, selectSlot, startBuild, stat, swapOption } from "./builder-helpers.js";
 
 /**
- * Handing a build from the Builder to Compare (#258): in progression the Builder's profile
- * goes with it, so Compare prices and gates both sides as the Builder showed the build. A
- * theorycraft handoff stays ungated.
+ * Handing a build to Compare (#258): the player's profile goes with it, so Compare prices and
+ * gates both sides as the build page showed the build. With no profile, nothing is gated.
  */
 
-// The profile is set in the test, through the one-click LL2 the Builder offers.
+// The profile is set in the test, through the one-press LL2 the profile page offers.
 test.use({ playerProfile: "fresh" });
 
-/** Peacekeeper LL3 only in the captures: open in theorycraft, locked on LL2 (see builder-mode). */
+/** Peacekeeper LL3 only in the captures: open with no profile, locked on LL2. */
 const ELCAN = /^ELCAN SpecterDR 1x\/4x scope(?! \()/;
 
 /** The ELCAN's inspector row under `root`, with the receiver scope slot selected. */
@@ -30,10 +19,9 @@ async function elcanOption(root: Locator) {
   return partRow(root, ELCAN);
 }
 
-/** Pick the M4A1 in the Builder and return its price once prices are in. */
+/** Start an M4A1 and return its price once prices are in. */
 async function builderCost(page: Page): Promise<string> {
-  await expect(weaponPicker(page)).toBeEnabled({ timeout: 15_000 });
-  await pickWeapon(page);
+  await startBuild(page);
   const cost = stat(page, "Price").locator("dd").first();
   await expect(cost).toHaveText(/^₽/, { timeout: 15_000 });
   return (await cost.textContent()) ?? "";
@@ -54,11 +42,11 @@ function sideA(page: Page): Locator {
 }
 
 test.describe("Compare handoff", () => {
-  test("in progression, both sides show the Builder's price and lock state", async ({ page }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await expect(weaponPicker(page)).toBeEnabled({ timeout: 15_000 });
-    await openProgression(page);
-    await progressionPanel(page).getByRole("button", { name: "LL2", exact: true }).click();
+  test("with a profile, both sides show the build page's price and lock state", async ({
+    page,
+  }) => {
+    await page.goto("/profile", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Every trader at LL2" }).click();
 
     const cost = await builderCost(page);
     expect(cost).toMatch(/^₽/);
@@ -72,8 +60,7 @@ test.describe("Compare handoff", () => {
     await expect((await elcanOption(sideA(page))).getByText("Locked")).toBeVisible();
   });
 
-  test("in theorycraft, the handed-off sides stay ungated", async ({ page }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
+  test("with no profile, the handed-off sides stay ungated", async ({ page }) => {
     const cost = await builderCost(page);
 
     await handOffBothSides(page);
@@ -86,9 +73,7 @@ test.describe("Compare handoff", () => {
   });
 
   test("Escape closes the compare dialog and returns focus to Compare", async ({ page }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await expect(weaponPicker(page)).toBeEnabled({ timeout: 15_000 });
-    await pickWeapon(page);
+    await startBuild(page);
 
     const trigger = page.getByRole("button", { name: "Compare", exact: true });
     await trigger.click();

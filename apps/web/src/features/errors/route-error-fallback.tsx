@@ -2,6 +2,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@tarkov/ui";
+import { PAGE } from "../nav/page.js";
 
 /**
  * Wired as `defaultErrorComponent` in `../../router-options.ts`, consumed by both
@@ -33,23 +34,25 @@ import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } fro
  */
 export function RouteErrorFallback({ reset }: ErrorComponentProps) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>This page failed to render</CardTitle>
-        <CardDescription>Something in this view threw an unexpected error.</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col items-start gap-3">
-        <p className="text-sm text-[var(--color-muted-foreground)]">
-          Try again, or head back to home. If it keeps happening, the upstream data feed may have
-          changed shape.
-        </p>
-        <div className="flex gap-2">
-          <Button onClick={reset}>Try again</Button>
-          <Link to="/">
-            <Button variant="secondary">Back to home</Button>
-          </Link>
-        </div>
-      </CardContent>
-    </Card>
+    <div className={PAGE}>
+      <Card>
+        <CardHeader>
+          <CardTitle>This page failed to render</CardTitle>
+          <CardDescription>Something in this view threw an unexpected error.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col items-start gap-3">
+          <p className="text-sm text-[var(--color-muted-foreground)]">
+            Try again, or head back to home. If it keeps happening, the upstream data feed may have
+            changed shape.
+          </p>
+          <div className="flex gap-2">
+            <Button onClick={reset}>Try again</Button>
+            <Link to="/">
+              <Button variant="secondary">Back to home</Button>
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

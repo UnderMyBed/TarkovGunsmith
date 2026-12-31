@@ -5,8 +5,10 @@ import {
   choosePreset,
   expectFitted,
   expectPreset,
-  pickWeapon,
+  startBuild,
+  openShared,
   presetSelect,
+  saveCopy,
 } from "./builder-helpers.js";
 
 /**
@@ -27,9 +29,8 @@ test.beforeAll(async () => {
 });
 
 test.describe("Builder presets", () => {
-  test("selecting a weapon starts from its default preset", async ({ page }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await pickWeapon(page);
+  test("picking a gun starts from its default preset", async ({ page }) => {
+    await startBuild(page);
 
     await expectFitted(page, CARBINE_PARTS);
     await expectPreset(page, /^M4A1 Carbine/);
@@ -40,8 +41,7 @@ test.describe("Builder presets", () => {
   });
 
   test("Empty clears the weapon, and a preset applies in one click", async ({ page }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await pickWeapon(page);
+    await startBuild(page);
     await expectFitted(page, CARBINE_PARTS);
 
     await choosePreset(page, /^Empty/);
@@ -55,23 +55,17 @@ test.describe("Builder presets", () => {
   });
 
   test("a loaded build keeps exactly the parts it was saved with", async ({ page }) => {
-    await page.route("**/api/builds/abcd2347", (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          version: 6,
-          weaponId: M4A1,
-          attachments: {
-            mod_reciever: "55d355e64bdc2d962f8b4569",
-            mod_pistol_grip: "55d4b9964bdc2d1d4e8b456e",
-          },
-          orphaned: [],
-          createdAt: "2026-10-16T00:00:00.000Z",
-        }),
-      }),
-    );
-    await page.goto("/builder/abcd2347", { waitUntil: "networkidle" });
+    await openShared(page, "abcd2347", {
+      version: 6,
+      weaponId: M4A1,
+      attachments: {
+        mod_reciever: "55d355e64bdc2d962f8b4569",
+        mod_pistol_grip: "55d4b9964bdc2d1d4e8b456e",
+      },
+      orphaned: [],
+      createdAt: "2026-10-16T00:00:00.000Z",
+    });
+    await saveCopy(page);
 
     // Wait for the presets, so a seeding regression has had its chance to run.
     await expect(presetSelect(page)).toBeVisible({ timeout: 15_000 });

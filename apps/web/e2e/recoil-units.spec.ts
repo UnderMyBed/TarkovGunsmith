@@ -6,7 +6,7 @@ import {
   choosePreset,
   expectFitted,
   openAutoBuild,
-  pickFirstWeapon as pickFirst,
+  startBuild,
   stat,
 } from "./builder-helpers.js";
 
@@ -27,12 +27,6 @@ import {
  * the skips are gone: on this data the solver always has work to do.
  */
 
-async function pickFirstWeapon(page: Page): Promise<string | null> {
-  const name = await pickFirst(page);
-  await startEmpty(page);
-  return name || null;
-}
-
 /** New builds start from the weapon's default preset; these tests build from an empty weapon. */
 async function startEmpty(page: Page): Promise<void> {
   await choosePreset(page, /^Empty/);
@@ -41,9 +35,8 @@ async function startEmpty(page: Page): Promise<void> {
 
 test.describe("recoil is expressed as a percentage", () => {
   test("the Builder's recoil falls by whole points once mods are attached", async ({ page }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    const picked = await pickFirstWeapon(page);
-    expect(picked, "the captured document must offer a weapon on the seeded profile").toBeTruthy();
+    await startBuild(page);
+    await startEmpty(page);
 
     // Drive Auto build rather than hand-picking parts: its lowest recoil is a genuine reduction.
     await openAutoBuild(page);

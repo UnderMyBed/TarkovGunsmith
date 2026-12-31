@@ -1,6 +1,14 @@
 import type { Page, Route } from "@playwright/test";
 import { test, expect } from "./upstream.js";
-import { card, expectFitted, problems, shareBuild } from "./builder-helpers.js";
+import {
+  card,
+  expectFitted,
+  openShared,
+  problems,
+  saveCopy,
+  shareBuild,
+  sharedNames,
+} from "./builder-helpers.js";
 
 /**
  * Build integrity (#219): what a saved build holds is either on the weapon or listed as
@@ -32,7 +40,7 @@ test.describe("Builder build integrity", () => {
   test("a handguard saved with no upper is orphaned, and a re-share carries it", async ({
     page,
   }) => {
-    await serve(page, "**/api/builds/abcd2362", {
+    await openShared(page, "abcd2362", {
       version: 6,
       weaponId: M4A1,
       attachments: {
@@ -42,6 +50,7 @@ test.describe("Builder build integrity", () => {
       orphaned: [],
       createdAt: CREATED,
     });
+    await saveCopy(page);
     let shared: unknown = null;
     await page.route("**/api/builds", (route) => {
       if (route.request().method() !== "POST") return route.fallback();
@@ -52,7 +61,6 @@ test.describe("Builder build integrity", () => {
         body: JSON.stringify({ id: "abcd2399", url: "/api/builds/abcd2399" }),
       });
     });
-    await page.goto("/builder/abcd2362", { waitUntil: "networkidle" });
 
     await expectFitted(page, 1);
     await expect(problems(page)).toContainText(HANDGUARD_ORPHANED);
@@ -72,28 +80,30 @@ test.describe("Builder build integrity", () => {
   test("a v1 link whose handguard the legacy tree puts under an empty upper is orphaned", async ({
     page,
   }) => {
-    await serve(page, "**/api/builds/abcd2352", {
+    await openShared(page, "abcd2352", {
       version: 1,
       weaponId: M4A1,
       modIds: [M4_CARBINE_HANDGUARD],
       createdAt: CREATED,
     });
-    await page.goto("/builder/abcd2352", { waitUntil: "networkidle" });
 
-    await expectFitted(page, 0);
+    expect(await sharedNames(page)).toEqual([]);
     await expect(problems(page)).toContainText(HANDGUARD_ORPHANED);
   });
 
   test("a build with an empty required slot is flagged incomplete", async ({ page }) => {
-    await serve(page, "**/api/builds/abcd2353", {
+    await openShared(page, "abcd2353", {
       version: 6,
       weaponId: M4A1,
       attachments: { mod_pistol_grip: COLT_A2_GRIP },
       orphaned: [],
       createdAt: CREATED,
     });
-    await page.goto("/builder/abcd2353", { waitUntil: "networkidle" });
+    await expect(problems(page)).toContainText("This gun has no upper receiver");
+    // There is nothing to change on a shared build.
+    await expect(problems(page).getByRole("button")).toHaveCount(0);
 
+    await saveCopy(page);
     await expectFitted(page, 1);
     await expect(problems(page)).toContainText(
       "This gun has no upper receiver, stock or charging handle. It won't work until you add them.",
@@ -106,7 +116,7 @@ test.describe("Builder build integrity", () => {
   test("two fitted parts that clash are flagged, and each card names the other", async ({
     page,
   }) => {
-    await serve(page, "**/api/builds/abcd2354", {
+    await openShared(page, "abcd2354", {
       version: 6,
       weaponId: M4A1,
       attachments: {
@@ -119,8 +129,8 @@ test.describe("Builder build integrity", () => {
       orphaned: [],
       createdAt: CREATED,
     });
-    await page.goto("/builder/abcd2354", { waitUntil: "networkidle" });
 
+    await saveCopy(page);
     // Flagged, not removed: both parts stay on the weapon.
     await expectFitted(page, 5);
     await expect(problems(page)).toContainText("ADAR wood and M4SS can't be fitted together.");
