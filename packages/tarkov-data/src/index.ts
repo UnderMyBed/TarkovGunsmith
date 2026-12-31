@@ -49,6 +49,12 @@ export { resolveBuild } from "./build-core/resolve.js";
 export { applyBuildAction, toBuildPayload } from "./build-core/reducer.js";
 export type { BuildAction, BuildContext, BuildMeta, BuildState } from "./build-core/reducer.js";
 export { loadSavedBuild } from "./build-core/load.js";
+export { planSwap } from "./build-core/swap.js";
+export type { AsidePart, Swap, SwapPlan, SwapPlanned } from "./build-core/swap.js";
+export { applyWorkbenchAction, planRefit, toTray, toWorkbench } from "./build-core/workbench.js";
+export type { RefitPlan, Workbench, WorkbenchAction } from "./build-core/workbench.js";
+export { canUndo, record, startHistory, undo, UNDO_STEPS } from "./build-core/history.js";
+export type { History } from "./build-core/history.js";
 export type {
   BuildConflict,
   OrphanReason,

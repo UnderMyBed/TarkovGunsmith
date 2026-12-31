@@ -1,7 +1,8 @@
 import type { BuildV6, PlayerProfile } from "../build-schema.js";
 import { CURRENT_BUILD_VERSION } from "../build-schema.js";
-import { conflictsWith, type ConflictFields } from "../conflicts.js";
-import { expandSlots, slotAtPath, type WeaponTree } from "../queries/slot-graph.js";
+import type { ConflictFields } from "../conflicts.js";
+import type { WeaponTree } from "../queries/slot-graph.js";
+import { attach } from "./attach.js";
 import { resolveBuild } from "./resolve.js";
 
 /** The part of a build its editor changes: the weapon, what is on it, and what is not. */
@@ -70,7 +71,8 @@ export function applyBuildAction(
   }
 }
 
-function need(ctx: BuildContext | null, weaponId: string): BuildContext {
+/** The weapon's context, or a throw when there is none to check a change against. */
+export function need(ctx: BuildContext | null, weaponId: string): BuildContext {
   if (ctx === null || ctx.tree.weaponId !== weaponId) {
     throw new Error(`No slot tree for weapon ${weaponId} to apply this build change against`);
   }
@@ -78,7 +80,7 @@ function need(ctx: BuildContext | null, weaponId: string): BuildContext {
 }
 
 /** `attachments` resolved: placed parts kept, every other id appended to `orphaned` once. */
-function settle(
+export function settle(
   state: BuildState,
   attachments: Readonly<Record<string, string>>,
   ctx: BuildContext,
@@ -89,63 +91,6 @@ function settle(
     if (!orphaned.includes(itemId)) orphaned.push(itemId);
   }
   return { weaponId: state.weaponId, attachments: { ...resolved.attachments }, orphaned };
-}
-
-/**
- * Fit `itemId` at `path` (or empty it), carrying over what still fits.
- *
- * The old part's subtree comes off with it. Then, parents first, each of its parts goes back
- * where the new part has a slot of the same name that takes it, and only if that clashes with
- * nothing already on the weapon. A part that does not go back is dropped: a same-named slot on
- * another part is another slot, with its own allowed items and conflicts, and keeping a part in
- * it unchecked once hid a clash (#240: a gas block carried under an A2 barrel that a fitted
- * AX-15 4" handguard blocks).
- */
-function attach(
-  attachments: Readonly<Record<string, string>>,
-  path: string,
-  itemId: string | null,
-  ctx: BuildContext,
-): Record<string, string> {
-  const slot = slotAtPath(ctx.tree, attachments, path);
-  if (slot === null) throw new Error(`No slot at ${path} in this build`);
-  if (itemId !== null && !slot.allowedItemIds.has(itemId)) {
-    throw new Error(`${slot.label} does not take ${itemId}`);
-  }
-  const next = withAttachment(attachments, path, itemId);
-  if (itemId === null || attachments[path] === itemId) return next;
-
-  const carry = (ownerId: string, ownerPath: string, ancestors: ReadonlySet<string>): void => {
-    for (const child of expandSlots(ctx.tree.graph, ownerId, ownerPath)) {
-      const oldId = attachments[child.path];
-      if (oldId === undefined || !child.allowedItemIds.has(oldId) || ancestors.has(oldId)) continue;
-      const build = { tree: ctx.tree, attachments: next, parts: ctx.parts };
-      if (conflictsWith(build, { itemId: oldId, path: child.path }).length > 0) continue;
-      next[child.path] = oldId;
-      carry(oldId, child.path, new Set([...ancestors, oldId]));
-    }
-  };
-  carry(itemId, path, new Set([ctx.tree.weaponId, itemId]));
-  return next;
-}
-
-/**
- * Set or clear the item at `path`. When the item there changes, every key beneath it goes too:
- * those slots belonged to the old item. Re-selecting the item already there changes nothing.
- */
-function withAttachment(
-  attachments: Readonly<Record<string, string>>,
-  path: string,
-  itemId: string | null,
-): Record<string, string> {
-  if ((attachments[path] ?? null) === itemId) return { ...attachments };
-  const prefix = `${path}/`;
-  const next: Record<string, string> = {};
-  for (const [key, value] of Object.entries(attachments)) {
-    if (key !== path && !key.startsWith(prefix)) next[key] = value;
-  }
-  if (itemId !== null) next[path] = itemId;
-  return next;
 }
 
 /** What a saved or shared build records besides its parts. */
