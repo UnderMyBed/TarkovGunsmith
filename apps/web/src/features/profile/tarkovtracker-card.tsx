@@ -7,6 +7,7 @@ import {
   type UseTarkovTrackerSyncResult,
 } from "./useTarkovTrackerSync.js";
 import { Panel } from "./panel.js";
+import { useKeptFocus } from "./use-kept-focus.js";
 
 const ERRORS: Record<SyncErrorKind, string> = {
   "token-invalid":
@@ -34,35 +35,38 @@ export function TarkovTrackerCard() {
     tasksError: tasks.error,
   });
   const { detail } = sync;
+  const rest = useKeptFocus<HTMLDivElement>(detail.state);
   return (
     <Panel title="Import from TarkovTracker">
       <p className="text-sm text-[var(--color-foreground-2)]">
         Paste a read-only token to bring in your level and finished quests. Trader levels
         aren&apos;t in it, so set those yourself.
       </p>
-      {detail.state === "disconnected" || detail.state === "syncing" ? (
-        <TokenForm busy={detail.state === "syncing"} onImport={(t) => void sync.connect(t)} />
-      ) : detail.state === "error" ? (
-        <>
-          <p role="alert" className="text-sm text-[var(--color-destructive)]">
-            {ERRORS[detail.kind]}
-          </p>
-          {detail.kind === "token-invalid" ? (
-            <TokenForm busy={false} onImport={(t) => void sync.connect(t)} />
-          ) : (
-            <Again sync={sync}>Try again</Again>
-          )}
-        </>
-      ) : (
-        <>
-          <p role="status" className="text-sm">
-            {detail.state === "synced"
-              ? `Imported: level ${detail.playerLevel}, and ${detail.questCount} of the ${detail.questTotal} quests that matter to a build.`
-              : "Your token is saved in this browser. Import again to catch up with your progress."}
-          </p>
+      <div ref={rest} tabIndex={-1} className="flex flex-col gap-3 outline-none">
+        {/* Always here, so what it comes to say is announced. */}
+        <p role="status" className="text-sm empty:hidden">
+          {detail.state === "synced" &&
+            `Imported: level ${detail.playerLevel}, and ${detail.questCount} of the ${detail.questTotal} quests that matter to a build.`}
+          {detail.state === "connected" &&
+            "Your token is saved in this browser. Import again to catch up with your progress."}
+        </p>
+        {detail.state === "disconnected" || detail.state === "syncing" ? (
+          <TokenForm busy={detail.state === "syncing"} onImport={(t) => void sync.connect(t)} />
+        ) : detail.state === "error" ? (
+          <>
+            <p role="alert" className="text-sm text-[var(--color-destructive)]">
+              {ERRORS[detail.kind]}
+            </p>
+            {detail.kind === "token-invalid" ? (
+              <TokenForm busy={false} onImport={(t) => void sync.connect(t)} />
+            ) : (
+              <Again sync={sync}>Try again</Again>
+            )}
+          </>
+        ) : (
           <Again sync={sync}>Import again</Again>
-        </>
-      )}
+        )}
+      </div>
     </Panel>
   );
 }

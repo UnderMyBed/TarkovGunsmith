@@ -17,6 +17,7 @@ import { QuestList } from "./quest-list.js";
 import { Segmented } from "./segmented.js";
 import { TarkovTrackerCard } from "./tarkovtracker-card.js";
 import { TraderPicture } from "./trader-picture.js";
+import { useKeptFocus } from "./use-kept-focus.js";
 
 type Trader = keyof PlayerProfile["traders"];
 const TRADERS: readonly Trader[] = [
@@ -38,8 +39,9 @@ const YES_NO = [
 
 /** `/profile`: what the player has reached, which every page checks a build against. */
 export function ProfilePage() {
-  const { profile, hasProfile } = usePlayerProfile();
+  const { profile, hasProfile, isStored } = usePlayerProfile();
   const dataAsOf = useBuilderSnapshot().data?.dataAsOf;
+  const settings = useKeptFocus<HTMLDivElement>(String(hasProfile));
   const set = (change: Partial<PlayerProfile>) => setPlayerProfile({ ...profile, ...change });
   return (
     <div className={PAGE}>
@@ -49,6 +51,14 @@ export function ProfilePage() {
           Every page uses this to show what you can buy. It stays on this device.
         </p>
       </div>
+      {!isStored && (
+        <p
+          role="alert"
+          className="rounded-[var(--radius-panel)] border border-[var(--color-destructive)] bg-[var(--color-card)] px-4 py-3 text-sm"
+        >
+          Your changes aren&apos;t being saved: this browser&apos;s storage is full or turned off.
+        </p>
+      )}
       {!hasProfile && (
         <section
           aria-label="Quick start"
@@ -73,7 +83,13 @@ export function ProfilePage() {
           </div>
         </section>
       )}
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+      <div
+        ref={settings}
+        tabIndex={-1}
+        role="group"
+        aria-label="Your settings"
+        className="grid items-start gap-5 outline-none lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
+      >
         <Panel title="Traders">
           {TRADERS.map((trader) => (
             <Setting

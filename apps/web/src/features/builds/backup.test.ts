@@ -64,6 +64,27 @@ describe("a backup file", () => {
     setItem.mockRestore();
   });
 
+  it("adds a build whose tray is too long once, and refuses one with no real date", () => {
+    saveEdit("one", edit("One"));
+    const file = JSON.parse(writeBackup(null)) as { builds: Record<string, unknown>[] };
+    const [one] = file.builds;
+    localStorage.clear();
+    const aside = Array.from({ length: 900 }, () => ({
+      path: "p".repeat(100),
+      itemId: "i",
+      under: {},
+    }));
+    file.builds = [
+      { ...one, aside },
+      { ...one, id: "never", updatedAt: 1e300 },
+    ];
+    const { builds, unreadable } = readBackup(JSON.stringify(file))!;
+    expect(unreadable).toBe(1);
+    expect(addBuilds(builds)).toEqual({ added: 1, same: 0, refused: 0 });
+    expect(addBuilds(builds)).toEqual({ added: 0, same: 1, refused: 0 });
+    expect(readSavedBuilds()).toMatchObject({ builds: [{ id: "one" }], unreadable: 0 });
+  });
+
   it("reads what it can of a file, and refuses one that isn't a backup", () => {
     saveEdit("one", edit("One"));
     const file = JSON.parse(writeBackup(null)) as { builds: object[] };

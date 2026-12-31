@@ -10,6 +10,7 @@ import { Button } from "@tarkov/ui";
 import { addBuilds, readBackup, writeBackup, type AddedBuilds } from "../builds/backup.js";
 import { useSavedBuilds } from "../builds/saved-builds.js";
 import { Panel, Setting } from "./panel.js";
+import { useKeptFocus } from "./use-kept-focus.js";
 import { profileText } from "./profile-text.js";
 
 const builds = (n: number) => `${n} ${n === 1 ? "build" : "builds"}`;
@@ -31,6 +32,22 @@ function report({ added, same, refused }: AddedBuilds, unreadable: number): stri
   return lines.join(" ");
 }
 
+/** What went into a backup file, and what couldn't. */
+function savedText(hasProfile: boolean, count: number, unreadable: number): string {
+  const what = [...(hasProfile ? ["your profile"] : []), ...(count > 0 ? [builds(count)] : [])];
+  const lines = [
+    what.length === 0
+      ? "The file is empty: there’s no profile or build here yet."
+      : `Saved ${what.join(" and ")}.`,
+  ];
+  if (unreadable > 0) {
+    lines.push(
+      `${builds(unreadable)} here can’t be read by this version of the site, so ${unreadable === 1 ? "it isn’t" : "they aren’t"} in the file. Don’t clear this browser’s data if you want to keep ${unreadable === 1 ? "it" : "them"}.`,
+    );
+  }
+  return lines.join(" ");
+}
+
 /** What is kept in this browser, and taking it elsewhere. */
 export function BackupCard() {
   const { profile, hasProfile } = usePlayerProfile();
@@ -40,6 +57,7 @@ export function BackupCard() {
   /** The file's profile, while the player decides between it and theirs. */
   const [offered, setOffered] = useState<PlayerProfile | null>(null);
   const [removing, setRemoving] = useState(false);
+  const rest = useKeptFocus<HTMLDivElement>(`${offered !== null} ${removing}`);
 
   const save = () => {
     const now = new Date();
@@ -51,7 +69,10 @@ export function BackupCard() {
     link.click();
     // The download has the blob by the next task; revoking in this one cancels it in some browsers.
     setTimeout(() => URL.revokeObjectURL(url), 0);
-    setSaid({ text: `Saved your profile and ${builds(saved.builds.length)}.`, failed: false });
+    setSaid({
+      text: savedText(hasProfile, saved.builds.length, saved.unreadable),
+      failed: saved.unreadable > 0,
+    });
   };
 
   const load = async (chosen: File) => {
@@ -104,43 +125,47 @@ export function BackupCard() {
           }}
         />
       </div>
-      <p
-        role="status"
-        className={said?.failed ? "text-sm text-[var(--color-destructive)]" : "text-sm"}
-      >
-        {said?.text}
-      </p>
-      {offered !== null && (
-        <Question
-          text={`The file also has a profile: ${profileText(offered)}. Use it in place of yours?`}
-          yes="Use the file’s profile"
-          no="Keep mine"
-          onYes={() => {
-            setPlayerProfile(offered);
-            setOffered(null);
-          }}
-          onNo={() => setOffered(null)}
-        />
-      )}
-      {hasProfile &&
-        (removing ? (
+      <div ref={rest} tabIndex={-1} className="flex flex-col gap-3 outline-none">
+        <p
+          role="status"
+          className={said?.failed ? "text-sm text-[var(--color-destructive)]" : "text-sm"}
+        >
+          {said?.text}
+        </p>
+        {offered !== null && (
           <Question
-            text="Remove your level, traders and quests from this browser? Your builds stay."
-            yes="Remove my profile"
-            no="Keep it"
+            text={`The file also has a profile: ${profileText(offered)}. Use it in place of yours?`}
+            yes="Use the file’s profile"
+            no="Keep mine"
             onYes={() => {
-              clearPlayerProfile();
-              setRemoving(false);
+              setPlayerProfile(offered);
+              setOffered(null);
+              setSaid({ text: "Your profile is now the file’s.", failed: false });
             }}
-            onNo={() => setRemoving(false)}
+            onNo={() => setOffered(null)}
           />
-        ) : (
-          <div className="border-t border-[var(--color-border)] pt-2">
-            <Button variant="ghost" className="-ml-2 h-11 px-2" onClick={() => setRemoving(true)}>
-              Remove my profile
-            </Button>
-          </div>
-        ))}
+        )}
+        {hasProfile &&
+          (removing ? (
+            <Question
+              text="Remove your level, traders and quests from this browser? Your builds stay."
+              yes="Remove my profile"
+              no="Keep it"
+              onYes={() => {
+                clearPlayerProfile();
+                setRemoving(false);
+                setSaid({ text: "Your profile was removed.", failed: false });
+              }}
+              onNo={() => setRemoving(false)}
+            />
+          ) : (
+            <div className="border-t border-[var(--color-border)] pt-2">
+              <Button variant="ghost" className="-ml-2 h-11 px-2" onClick={() => setRemoving(true)}>
+                Remove my profile
+              </Button>
+            </div>
+          ))}
+      </div>
     </Panel>
   );
 }

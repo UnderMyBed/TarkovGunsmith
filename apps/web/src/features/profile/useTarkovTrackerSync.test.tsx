@@ -150,6 +150,39 @@ describe("useTarkovTrackerSync — the quest list loads after the progression", 
     expect(onChange.mock.calls.map((call) => call[1] as unknown)).toEqual(["connect", "resync"]);
   });
 
+  it("drops a progression that arrives after the page has closed", async () => {
+    let answer: (r: Response) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
+    );
+    const { result, onChange, unmount } = renderWith({ list: tasks });
+    let syncing: Promise<void> = Promise.resolve();
+    act(() => {
+      syncing = result.current.connect("tt-token");
+    });
+    unmount();
+    answer(ok());
+    await syncing;
+    expect(onChange).not.toHaveBeenCalled();
+    // The import can be run again without pasting it.
+    expect(localStorage.getItem(STORAGE_KEY)).toBe("tt-token");
+  });
+
+  it("forgets a token TarkovTracker refuses, and keeps one it was only too busy for", async () => {
+    const answers = [429, 401];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response("{}", { status: answers.shift()! }))),
+    );
+    const { result } = renderWith({ list: tasks });
+    await act(() => result.current.connect("tt-token"));
+    expect(localStorage.getItem(STORAGE_KEY)).toBe("tt-token");
+    await act(() => result.current.reSync());
+    expect(result.current.detail).toMatchObject({ kind: "token-invalid" });
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
   it("drops a progression that arrives after disconnect: no profile write, no synced", async () => {
     let answer: (r: Response) => void = () => undefined;
     vi.stubGlobal(

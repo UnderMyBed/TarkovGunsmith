@@ -116,6 +116,11 @@ export interface PlayerProfileState {
    * everything as unlocked.
    */
   readonly gate: PriceGate;
+  /**
+   * Whether the browser has it as it is here. `false` when it refused the last change, its storage
+   * being full or off: that change lasts only as long as the page is open.
+   */
+  readonly isStored: boolean;
 }
 
 /** A write the browser refused (storage full or off), held for as long as the page is open. */
@@ -136,10 +141,13 @@ function storedRaw(): string | null {
 /** The profile as stored now. The same object until what is stored changes. */
 export function readPlayerProfile(): PlayerProfileState {
   const raw = storedRaw();
-  if (cached !== null && cached.raw === raw) return cached.state;
+  const isStored = unsaved === null;
+  if (cached !== null && cached.raw === raw && cached.state.isStored === isStored) {
+    return cached.state;
+  }
   const profile = parseStoredProfile(raw);
   const hasProfile = isStoredProfile(raw);
-  cached = { raw, state: { profile, hasProfile, gate: hasProfile ? profile : null } };
+  cached = { raw, state: { profile, hasProfile, gate: hasProfile ? profile : null, isStored } };
   return cached.state;
 }
 

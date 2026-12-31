@@ -44,7 +44,16 @@ export function buyLine(a: ItemAvailability | null, questName: QuestName): strin
   return `${sellerLine(a)}${quest}${price}`;
 }
 
-/** Why the player cannot buy `name`, as a sentence that says where they stand. */
+/** Whose profile a build is checked against: the reader's, or that of who shared it. */
+export type Buyer = "you" | "author";
+
+/** "You can't", or what it was for the author when they shared the build. */
+export const cannot = (who: Buyer) => (who === "you" ? "You can't" : "The author couldn't");
+
+/**
+ * Why `name` cannot be bought, as a sentence. It says where the player stands when `gate` is their
+ * profile, and nothing about anyone with `null`.
+ */
 export function cannotBuy(
   name: string,
   a: Unavailable,
@@ -61,11 +70,11 @@ export function cannotBuy(
     case "quest-required":
       return `${name} needs the quest ${questName(a.questNormalizedName) ?? "that opens it"}.`;
     case "untracked-trader":
-      return `Only ${traderLabel(a.traderNormalizedName)} sells ${name}, and your profile doesn't track that trader.`;
+      return `Only ${traderLabel(a.traderNormalizedName)} sells ${name}, and we don't track that trader yet.`;
     case "flea-level-required":
       return `${name} needs level ${a.minPlayerLevel} for the flea market${gate === null ? "" : `, and you are level ${gate.level}`}.`;
     case "flea-locked":
-      return `${name} is only on the flea market, and you haven't opened it.`;
+      return `${name} is only on the flea market${gate === null ? "" : ", and you haven't opened it"}.`;
     case "flea-unlisted":
       return `Nobody is selling ${name} on the flea market right now.`;
     case "no-sources":

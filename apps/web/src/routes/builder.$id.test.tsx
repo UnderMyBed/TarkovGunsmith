@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   SnapshotVersionError,
@@ -108,6 +108,24 @@ describe("a shared build", () => {
     expect(
       screen.getByText(/at level 26, traders LL2, as the author had when sharing\./),
     ).toBeInTheDocument();
+  });
+
+  it("doesn't state a level the author's old link never had, or lock the flea by it", async () => {
+    await open({ ...SHARED, profileSnapshot: { ...LL2_PROFILE, level: 1, flea: true } });
+    const problems = await screen.findByRole("list", { name: "Problems with this build" });
+    expect(problems).toHaveTextContent(/^PMAG D60 needs Mechanic LL4\.$/);
+    expect(
+      screen.getByText(/cheapest at traders LL2, as the author had when sharing\./),
+    ).toBeInTheDocument();
+  });
+
+  it("saves one copy however often it is pressed", async () => {
+    await open(SHARED);
+    const save = await screen.findByRole("button", { name: "Save a copy to edit" });
+    // Both before the editor takes the page's place.
+    fireEvent.click(save);
+    fireEvent.click(save);
+    expect(readSavedBuilds().builds).toHaveLength(1);
   });
 
   it("saves a copy to edit, and leaves the shared one alone", async () => {

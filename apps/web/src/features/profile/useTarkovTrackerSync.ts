@@ -63,7 +63,7 @@ export interface UseTarkovTrackerSyncArgs {
 export interface UseTarkovTrackerSyncResult {
   state: SyncState["state"];
   detail: SyncState;
-  /** Popover calls this with a freshly-pasted token. */
+  /** Import with a freshly pasted token, and keep it unless TarkovTracker refuses it. */
   connect(token: string): Promise<void>;
   /** Re-run fetch against the already-stored token. */
   reSync(): Promise<void>;
@@ -85,6 +85,14 @@ function readStoredToken(): string | null {
     return window.localStorage.getItem(STORAGE_KEY);
   } catch {
     return null;
+  }
+}
+
+function forgetToken(): void {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage that can't be written holds no token.
   }
 }
 
@@ -110,6 +118,16 @@ export function useTarkovTrackerSync(args: UseTarkovTrackerSyncArgs): UseTarkovT
   // Bumped by every sync and by disconnect. A fetch that resolves under an older generation
   // was superseded, and its result is dropped rather than written over newer state.
   const generation = useRef(0);
+
+  // An import still on its way when the page closes is dropped: by the time it arrived, it would
+  // be written over whatever the player had changed since.
+  useEffect(
+    () => () => {
+      generation.current++;
+      pendingRaw.current = null;
+    },
+    [],
+  );
 
   const failQuestList = useCallback((message: string) => {
     pendingRaw.current = null;
@@ -157,6 +175,7 @@ export function useTarkovTrackerSync(args: UseTarkovTrackerSyncArgs): UseTarkovT
         if (mine !== generation.current) return;
         pendingRaw.current = null;
         const classified = classifyError(err);
+        if (classified.kind === "token-invalid") forgetToken();
         setSyncState({ state: "error", ...classified });
       }
     },
@@ -194,11 +213,7 @@ export function useTarkovTrackerSync(args: UseTarkovTrackerSyncArgs): UseTarkovT
   const disconnect = useCallback(() => {
     generation.current++;
     pendingRaw.current = null;
-    try {
-      window.localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // ignore
-    }
+    forgetToken();
     setSyncState({ state: "disconnected" });
   }, []);
 

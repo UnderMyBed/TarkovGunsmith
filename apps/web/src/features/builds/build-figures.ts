@@ -134,6 +134,8 @@ export function savedCard(
 ): CardFigures & { readonly status: BuildStatus } {
   const { bench, resolved, cost, ...card } = figure(game, gate, weapon, build.attachments);
   const presets = game.presets[weapon.id] ?? [];
+  const nameOf = (id: string) =>
+    id === weapon.id ? weapon.shortName : (game.parts.get(id)?.shortName ?? "a part");
   const problem = benchWarnings({
     weapon,
     tree: bench.tree,
@@ -142,21 +144,26 @@ export function savedCard(
     bench: cost,
     gate,
     availabilityOf: (id) => itemAvailability(game.parts.get(id) ?? weapon, gate),
-    nameOf: (id) =>
-      id === weapon.id ? weapon.shortName : (game.parts.get(id)?.shortName ?? "a part"),
+    nameOf,
     partName: (id) => game.parts.get(id)?.shortName,
     questName,
   })[0];
   const parts = resolved.placed.length;
+  const unpriced = cost?.price.status === "unknown" ? [...new Set(cost.price.unpriced)] : [];
   const stock = presets.find((p) => p.isDefault)?.attachments ?? {};
   return {
     ...card,
     status:
       problem !== undefined
         ? { text: problem.text, problem: true }
-        : sameParts(resolved.attachments, stock)
-          ? { text: "Stock gun, not modded yet", problem: false }
-          : { text: `${parts} ${parts === 1 ? "part" : "parts"}`, problem: false },
+        : unpriced.length > 0
+          ? {
+              text: `No price for ${unpriced.length === 1 ? nameOf(unpriced[0]!) : `${unpriced.length} parts`}`,
+              problem: true,
+            }
+          : sameParts(resolved.attachments, stock)
+            ? { text: "Stock gun, not modded yet", problem: false }
+            : { text: `${parts} ${parts === 1 ? "part" : "parts"}`, problem: false },
   };
 }
 

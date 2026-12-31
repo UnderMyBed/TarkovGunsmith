@@ -72,6 +72,24 @@ describe("a saved build", () => {
     });
   });
 
+  it("lets go of the oldest set-aside parts before it is too long to be read back", () => {
+    const under = Object.fromEntries(
+      Array.from({ length: 20 }, (_, i) => [`mod_rail/mod_mount_${i}`, "5a32808386f774764a3226d9"]),
+    );
+    const aside = Array.from({ length: 200 }, (_, i) => ({ path: `p${i}`, itemId: "i", under }));
+    expect(saveEdit("a", { ...EDIT, aside })).toBe(true);
+    const saved = readSavedBuild("a");
+    expect(saved?.build).toMatchObject({ attachments: EDIT.attachments });
+    expect(saved?.aside.length).toBeGreaterThan(20);
+    expect(saved?.aside).toEqual(aside.slice(0, saved?.aside.length));
+  });
+
+  it("isn't stored when it couldn't be read back", () => {
+    const orphaned = Array.from({ length: 300 }, (_, i) => `gone-${i}`);
+    expect(saveEdit("a", { ...EDIT, orphaned })).toBe(false);
+    expect(localStorage).toHaveLength(0);
+  });
+
   it("says so when the browser refuses to store it", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("quota");

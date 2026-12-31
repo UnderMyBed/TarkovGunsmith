@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { usePlayerProfile, type WeaponListItem } from "@tarkov/data";
 import { Skeleton } from "@tarkov/ui";
@@ -20,13 +20,17 @@ export function BuildsPage() {
   const { gate } = usePlayerProfile();
   const navigate = useNavigate();
   const [refused, setRefused] = useState(false);
+  // This page stays up while the editor loads, and a second press there is not a second build.
+  const started = useRef(false);
   const guns = useMemo(() => [...(game?.weapons.values() ?? [])], [game]);
 
   const start = (weapon: WeaponListItem) => {
+    if (started.current) return;
     const stock = game?.presets[weapon.id]?.find((p) => p.isDefault);
     const id = createBuild({ weaponId: weapon.id, attachments: stock?.attachments ?? {} });
     setRefused(id === null);
     if (id === null) return;
+    started.current = true;
     track("weapon_selected", { weaponId: weapon.id });
     void navigate({ to: "/builds/$id", params: { id } });
   };

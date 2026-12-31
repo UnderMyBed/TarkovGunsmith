@@ -51,7 +51,8 @@ export const storedBuildSchema = z
 /** What is lost with an unreadable list is small next to the build, so those are dropped alone. */
 const entrySchema = z.object({
   saved: z.literal(1),
-  updatedAt: z.number(),
+  // As far as a date goes.
+  updatedAt: z.number().int().min(0).max(8.64e15),
   build: storedBuildSchema,
   locked: z.array(id).max(MAX_PARTS).catch([]),
   aside: z
@@ -95,11 +96,16 @@ export function parseSavedBuild(id: string, raw: string): SavedBuild | null {
   } catch {
     return null;
   }
-  return checkSavedBuild(id, json);
+  return checkEntry(id, json);
 }
 
-/** {@link parseSavedBuild} for a value already read from JSON, such as one in a backup file. */
+/** A build from elsewhere, such as a backup file, as it would come back once stored here. */
 export function checkSavedBuild(id: string, json: unknown): SavedBuild | null {
+  const build = checkEntry(id, json);
+  return build === null ? null : parseSavedBuild(id, toStoredText(build));
+}
+
+function checkEntry(id: string, json: unknown): SavedBuild | null {
   const parsed = entrySchema.safeParse(json);
   if (!parsed.success) return null;
   const { updatedAt, build, locked, aside, bought } = parsed.data;
@@ -109,6 +115,16 @@ export function checkSavedBuild(id: string, json: unknown): SavedBuild | null {
 /** The stored form of a build, which is also its form in a backup file. */
 export function toEntry({ updatedAt, build, locked, aside, bought }: StoredBuild) {
   return { saved: 1 as const, updatedAt, build, locked, aside, bought };
+}
+
+/** What is stored for a build. A tray too long to be read back loses its oldest parts. */
+function toStoredText(stored: StoredBuild): string {
+  let { aside } = stored;
+  for (;;) {
+    const text = JSON.stringify(toEntry({ ...stored, aside }));
+    if (text.length <= MAX_CHARS || aside.length === 0) return text;
+    aside = aside.slice(0, Math.floor(aside.length * 0.8));
+  }
 }
 
 const listeners = new Set<() => void>();
@@ -141,10 +157,15 @@ export function isStored(id: string): boolean {
   }
 }
 
-/** Stores a build as it is. `false` when the browser refuses: storage is full, or off. */
+/**
+ * Stores a build. `false` when it wouldn't be there to read again: the browser refuses it, its
+ * storage being full or off, or it is more than {@link parseSavedBuild} reads.
+ */
 export function storeBuild(id: string, stored: StoredBuild): boolean {
+  const text = toStoredText(stored);
+  if (parseSavedBuild(id, text) === null) return false;
   try {
-    window.localStorage.setItem(PREFIX + id, JSON.stringify(toEntry(stored)));
+    window.localStorage.setItem(PREFIX + id, text);
   } catch {
     return false;
   }

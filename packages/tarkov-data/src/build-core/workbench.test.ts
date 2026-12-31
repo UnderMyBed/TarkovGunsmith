@@ -9,6 +9,7 @@ import {
   applyWorkbenchAction,
   planRefit,
   toWorkbench,
+  TRAY_SIZE,
   type Workbench,
   type WorkbenchAction,
 } from "./workbench.js";
@@ -92,6 +93,18 @@ describe("the tray", () => {
       "rail/light": "light",
     });
     expect(run(s, { type: "clearAside" }).aside).toEqual([]);
+  });
+
+  it("lets go of the oldest part once it is full", () => {
+    const old = Array.from({ length: TRAY_SIZE }, (_, i) => ({
+      path: "rail",
+      itemId: `old-${i}`,
+      under: {},
+    }));
+    const s = run(bench(FULL, { aside: old }), { type: "takeOff", path: "sight" });
+    expect(s.aside).toHaveLength(TRAY_SIZE);
+    expect(s.aside[0]).toMatchObject({ itemId: "sight" });
+    expect(s.aside.at(-1)).toMatchObject({ itemId: `old-${TRAY_SIZE - 2}` });
   });
 
   it("puts back a part's own parts ahead of those on what it replaces", () => {

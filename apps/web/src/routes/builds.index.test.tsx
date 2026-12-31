@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   staticBuilderDataSource,
@@ -41,6 +41,22 @@ const guns = () =>
   within(screen.getByRole("list", { name: "Guns" }))
     .getAllByRole("button")
     .map((b) => b.textContent);
+/** The price table with no price for the first of `ids` a trader sells for cash. */
+function withoutPrice(
+  captured: Awaited<ReturnType<typeof capturedBuilderData>>,
+  ids: readonly string[],
+) {
+  const cashKeys = (id: string) =>
+    captured.snapshot.offers[id]!.flatMap((o) => (o.kind === "cash" ? [o.priceKey] : []));
+  const id = ids.find((i) => cashKeys(i).length > 0)!;
+  const { items, trader } = captured.prices.prices;
+  const unknown = Object.fromEntries(cashKeys(id).map((key) => [key, null]));
+  const table = {
+    items: { ...items, [id]: [null, null, null] as const },
+    trader: { ...trader, ...unknown },
+  };
+  return { id, table };
+}
 const kind = (name: string) => screen.getByRole("button", { name });
 
 describe("your builds", () => {
@@ -67,6 +83,15 @@ describe("your builds", () => {
     ).toBeInTheDocument();
     expect(card("Old gun").getAllByRole("button")).toHaveLength(1);
     expect(screen.getByText(/^One more build is stored here/)).toBeInTheDocument();
+  });
+
+  it("names the part nobody has a price for", async () => {
+    const captured = await capturedBuilderData();
+    const { table, id } = withoutPrice(captured, Object.values(M4A1_24));
+    saveTestBuild({ weaponId: M4A1, attachments: M4A1_24 });
+    await open(staticBuilderDataSource(snapshot, { ...captured.prices, prices: table }));
+    const { shortName } = snapshot.parts.find((p) => p.id === id)!;
+    expect(await card("M4A1 build").findByText(`No price for ${shortName}`)).toBeInTheDocument();
   });
 
   it("renames one in place, without moving it", async () => {
@@ -124,6 +149,15 @@ describe("starting a new build", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "M4A1 build" }),
     ).toBeInTheDocument();
+  });
+
+  it("starts one build however often a gun is pressed", async () => {
+    await open();
+    const gun = screen.getByRole("button", { name: /^M4A1/ });
+    // Both before the editor takes the page's place.
+    fireEvent.click(gun);
+    fireEvent.click(gun);
+    expect(readSavedBuilds().builds).toHaveLength(1);
   });
 
   it("filters by kind, and searches every gun by name or caliber", async () => {

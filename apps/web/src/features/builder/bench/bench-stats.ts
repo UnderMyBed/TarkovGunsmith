@@ -5,6 +5,7 @@ import type { Direction } from "../delta.js";
 import { ergonomicsFloorNote, shownErgonomics } from "../ergonomics.js";
 import { oneDecimal } from "../figures.js";
 import type { BenchPrice } from "./bench-price.js";
+import { cannot, type Buyer } from "./where-to-buy.js";
 
 export interface BenchStat {
   readonly label: string;
@@ -99,6 +100,7 @@ export function priceStat(
   prices: PricesStatus,
   parts: number,
   nameOf: (itemId: string) => string,
+  who: Buyer = "you",
 ): BenchStat {
   const label = "Price";
   if (prices.state !== "ready" || bench === null) {
@@ -107,7 +109,12 @@ export function priceStat(
   }
   const { price, leftOut } = bench;
   if (price.status === "unobtainable") {
-    return { label, value: "—", note: "You can't buy this gun yet", direction: "worse" };
+    return {
+      label,
+      value: "—",
+      note: `${cannot(who)} buy this gun${who === "you" ? " yet" : ""}`,
+      direction: "worse",
+    };
   }
   const known = price.status === "priced";
   const value = known ? formatRub(price.totalRUB) : `${formatRub(price.knownRUB)}+`;

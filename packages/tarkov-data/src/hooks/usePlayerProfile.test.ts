@@ -149,7 +149,12 @@ describe("usePlayerProfile", () => {
 
   it("unlocks everything while no profile is set, and stores nothing", () => {
     const { result } = renderHook(() => usePlayerProfile());
-    expect(result.current).toEqual({ profile: DEFAULT_PROFILE, hasProfile: false, gate: null });
+    expect(result.current).toEqual({
+      profile: DEFAULT_PROFILE,
+      hasProfile: false,
+      gate: null,
+      isStored: true,
+    });
     expect(window.localStorage.length).toBe(0);
   });
 
@@ -181,6 +186,7 @@ describe("usePlayerProfile", () => {
       profile: DEFAULT_PROFILE,
       hasProfile: false,
       gate: null,
+      isStored: true,
     });
     expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
@@ -191,13 +197,13 @@ describe("usePlayerProfile", () => {
       throw new Error("quota");
     });
     act(() => setPlayerProfile(LL4));
-    expect(result.current.gate).toEqual(LL4);
+    expect(result.current).toMatchObject({ gate: LL4, isStored: false });
     expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
 
     setItem.mockRestore();
     const ll2 = loyaltyProfile(2, DEFAULT_PROFILE);
     act(() => setPlayerProfile(ll2));
-    expect(result.current.gate).toEqual(ll2);
+    expect(result.current).toMatchObject({ gate: ll2, isStored: true });
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)!)).toEqual(ll2);
   });
 

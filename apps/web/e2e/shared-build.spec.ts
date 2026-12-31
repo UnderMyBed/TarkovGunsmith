@@ -186,11 +186,10 @@ test.describe("share links", () => {
       await expect(page.getByText("Saved long ago")).toHaveCount(version >= 4 ? 1 : 0);
       expect(await sharedNames(page)).toHaveLength(SOPMOD_II_COUNT);
       await expect(problems(page)).toHaveCount(0);
-      // Priced as the author had it, level defaulted, for a reader who has set nothing.
+      // Priced as the author had it, for a reader who has set nothing. The link has no level, so
+      // none is stated.
       await expect(
-        page.getByText(
-          "Prices are the cheapest at level 1, traders LL4, as the author had when sharing.",
-        ),
+        page.getByText("Prices are the cheapest at traders LL4, as the author had when sharing."),
       ).toBeVisible();
 
       // Every part in the slot it was saved in, by name: a migration that moved or swapped

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   LoadBuildError,
@@ -16,7 +16,7 @@ import { createBuild } from "../builds/saved-builds.js";
 import { dataDate } from "../nav/data-date.js";
 import { PAGE } from "../nav/page.js";
 import { ProfileNotice } from "../profile/profile-notice.js";
-import { profileText } from "../profile/profile-text.js";
+import { authorsProfile, profileText } from "../profile/profile-text.js";
 import { AREAS, areaOf } from "./bench/areas.js";
 import { benchStats, priceStat } from "./bench/bench-stats.js";
 import { BuildPicture } from "./bench/build-picture.js";
@@ -27,7 +27,7 @@ import { MoreStats, StatRow } from "./bench/stat-row.js";
 import type { BenchParts } from "./bench/swap-options.js";
 import { WarningBar } from "./bench/warning-bar.js";
 import { benchWarnings, lacksBarrel } from "./bench/warnings.js";
-import { buyLine } from "./bench/where-to-buy.js";
+import { buyLine, type Buyer } from "./bench/where-to-buy.js";
 import { coversOf } from "./build-price.js";
 import { GameDataErrorCard } from "./game-data-error.js";
 import { PricesLine } from "./prices-line.js";
@@ -75,9 +75,13 @@ export function SharedBuildPage({ id }: { id: string }) {
 function SharedBuild({ build }: { build: BuildV6 }) {
   const navigate = useNavigate();
   const { profile, hasProfile } = usePlayerProfile();
-  const author = build.profileSnapshot;
+  const { profileSnapshot } = build;
+  const author = useMemo(
+    () => (profileSnapshot === undefined ? null : authorsProfile(profileSnapshot)),
+    [profileSnapshot],
+  );
   // Checked against the reader's profile, or the author's when the reader has none.
-  const gate = hasProfile ? profile : (author ?? null);
+  const gate = hasProfile ? profile : (author?.gate ?? null);
   const builder = useBuilderState({
     initial: { build, locked: [], aside: [], bought: null },
     gate,
@@ -86,10 +90,13 @@ function SharedBuild({ build }: { build: BuildV6 }) {
     embedProfileOnSave: false,
   });
   const [refused, setRefused] = useState(false);
+  // This page stays up while the editor loads, and a second press there is not a second copy.
+  const copied = useRef(false);
   const { selectedWeapon: weapon, bench, attachedCount } = builder;
   const name = build.name || (weapon ? `${weapon.shortName} build` : "Shared build");
 
   const saveCopy = () => {
+    if (copied.current) return;
     const id = createBuild({
       weaponId: build.weaponId,
       attachments: build.attachments,
@@ -98,7 +105,9 @@ function SharedBuild({ build }: { build: BuildV6 }) {
       description: build.description ?? "",
     });
     setRefused(id === null);
-    if (id !== null) void navigate({ to: "/builds/$id", params: { id } });
+    if (id === null) return;
+    copied.current = true;
+    void navigate({ to: "/builds/$id", params: { id } });
   };
 
   return (
@@ -134,17 +143,21 @@ function SharedBuild({ build }: { build: BuildV6 }) {
           This build&apos;s gun is no longer in the game.
         </p>
       ) : bench ? (
-        <SharedBench builder={builder} bench={bench} isReaders={hasProfile} />
+        <SharedBench
+          builder={builder}
+          bench={bench}
+          who={hasProfile || author === null ? "you" : "author"}
+        />
       ) : (
         <Skeleton rows={6} height="4rem" />
       )}
       <footer className="text-13 text-[var(--color-muted-foreground)]">
         <p>
-          {gate === null
-            ? "Prices are the cheapest with everything unlocked."
-            : hasProfile
-              ? `Prices are the cheapest you can get at ${profileText(gate)}.`
-              : `Prices are the cheapest at ${profileText(gate)}, as the author had when sharing.`}
+          {hasProfile
+            ? `Prices are the cheapest you can get at ${profileText(profile)}.`
+            : author !== null
+              ? `Prices are the cheapest at ${author.text}, as the author had when sharing.`
+              : "Prices are the cheapest with everything unlocked."}
           {builder.dataAsOf !== null && ` Data from tarkov.dev, ${dataDate(builder.dataAsOf)}.`}
         </p>
         <PricesLine prices={builder.prices} />
@@ -157,12 +170,12 @@ function SharedBuild({ build }: { build: BuildV6 }) {
 function SharedBench({
   builder,
   bench,
-  isReaders,
+  who,
 }: {
   builder: UseBuilderStateResult;
   bench: BenchParts;
-  /** The gate is the reader's own profile. */
-  isReaders: boolean;
+  /** Whose profile the build is checked against. */
+  who: Buyer;
 }) {
   const questName = useQuestName();
   const { weapon, tree, parts } = bench;
@@ -173,7 +186,7 @@ function SharedBench({
     id === weapon.id ? weapon.shortName : (parts.get(id)?.shortName ?? id);
   const stats = [
     ...benchStats(spec, builder.defaultSpec, lacksBarrel(tree, attachments, weaponPresets)),
-    priceStat(builder.benchPrice, builder.prices, attachedCount, nameOf),
+    priceStat(builder.benchPrice, builder.prices, attachedCount, nameOf, who),
   ];
   const pricesIn = builder.prices.state === "ready" ? builder.benchPrice : null;
   const warnings = benchWarnings({
@@ -182,8 +195,8 @@ function SharedBench({
     resolved,
     orphaned: builder.orphaned,
     bench: pricesIn,
-    // Under the author's profile "you have LL2" would not be true of the reader.
-    gate: isReaders ? gate : null,
+    who,
+    gate: who === "you" ? gate : null,
     availabilityOf: (id) =>
       availabilityById.get(id) ?? itemAvailability(parts.get(id) ?? weapon, gate),
     nameOf,

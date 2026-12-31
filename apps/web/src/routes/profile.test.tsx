@@ -48,6 +48,22 @@ describe("the profile", () => {
     expect(chosen("Jaeger's level")).toEqual(["LL3"]);
     expect(stored()).toMatchObject({ traders: { prapor: 3, jaeger: 3 } });
     expect(screen.queryByRole("region", { name: "Quick start" })).not.toBeInTheDocument();
+    // The button is gone; Tab goes on from the settings it filled in.
+    expect(screen.getByRole("group", { name: "Your settings" })).toHaveFocus();
+    await user.tab();
+    expect(group("Prapor's level").getByRole("radio", { name: "LL3" })).toHaveFocus();
+  });
+
+  it("says so when the browser won't keep it", async () => {
+    const user = await open();
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    await user.click(screen.getByRole("button", { name: "Every trader at LL2" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Your changes aren't being saved");
+    setItem.mockRestore();
+    await user.click(group("Mechanic's level").getByRole("radio", { name: "LL4" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("saves each choice as it is made", async () => {
@@ -104,12 +120,19 @@ describe("the profile", () => {
     saveTestBuild({ weaponId: M4A1 });
     const user = await open();
     await user.click(screen.getByRole("button", { name: "Remove my profile" }));
-    await user.click(screen.getByRole("button", { name: "Keep it" }));
+    await user.tab();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Keep it" })).toHaveFocus();
+    await user.keyboard("{Enter}");
     expect(stored()).toEqual(LL2_PROFILE);
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Remove my profile" })).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Remove my profile" }));
     await user.click(screen.getByRole("button", { name: "Remove my profile" }));
     expect(stored()).toBeNull();
     expect(readSavedBuilds().builds).toHaveLength(1);
+    expect(screen.getByText("Your profile was removed.")).toBeInTheDocument();
+    expect(document.body).not.toHaveFocus();
     expect(screen.getByRole("link", { name: "Set your level" })).toBeInTheDocument();
   });
 });
@@ -148,8 +171,12 @@ describe("importing from TarkovTracker", () => {
       mode: "advanced",
       completedQuests: [quest.normalizedName],
     });
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Import again" })).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Forget the token" }));
     expect(screen.getByLabelText("TarkovTracker token")).toHaveValue("");
+    await user.tab();
+    expect(screen.getByLabelText("TarkovTracker token")).toHaveFocus();
     expect(stored()).toMatchObject({ level: 31 });
   });
 
@@ -200,6 +227,24 @@ describe("backup files", () => {
       builds: [{ id: "mine", build: { name: "Night M4" } }],
     });
     expect(screen.getByText("Saved your profile and 1 build.")).toBeInTheDocument();
+  });
+
+  it("says what a file leaves out", async () => {
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined }),
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    const user = await open();
+    const save = screen.getByRole("button", { name: "Save a backup file" });
+    await user.click(save);
+    expect(screen.getByText(/^The file is empty/)).toBeInTheDocument();
+    localStorage.setItem("tg:build:later", "{");
+    saveTestBuild({ weaponId: M4A1 });
+    await user.click(save);
+    expect(
+      screen.getByText(/^Saved 1 build\. 1 build here can’t be read .* so it isn’t in the file\./),
+    ).toBeInTheDocument();
   });
 
   it("adds a file's builds, and asks before it replaces the profile", async () => {
