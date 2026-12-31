@@ -2,6 +2,7 @@ import { test, expect } from "./upstream.js";
 import { fixtureBuildableWeaponCount } from "./upstream-fixtures.js";
 import {
   M4A1_LABEL,
+  pickWeapon,
   progressionButton,
   progressionPanel,
   stat,
@@ -56,8 +57,10 @@ test.describe("Workbench weapon picker", () => {
     await expect(picker).toBeFocused();
     await expect(picker).toHaveValue("");
 
+    await pickWeapon(page);
+    await page.getByRole("button", { name: "Rename" }).click();
     const name = page.getByLabel("Build name");
-    await name.click();
+    await expect(name).toBeFocused();
     await page.keyboard.type("a/b");
     await expect(name).toHaveValue("a/b");
     await expect(name).toBeFocused();

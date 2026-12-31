@@ -1,33 +1,22 @@
 // apps/web/src/features/builder/builder-page.tsx
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import type React from "react";
 import { useEffect, useId, useRef, useState } from "react";
-import {
-  presetAvailability,
-  useProgression,
-  useTasks,
-  type BuildPrice,
-  type BuildV6,
-} from "@tarkov/data";
-import { Button } from "@tarkov/ui";
+import { useProgression, useTasks, type BuildPrice, type BuildV6 } from "@tarkov/data";
+import { Button, Skeleton, focusRing } from "@tarkov/ui";
 import { useWorkbenchChrome } from "../../site-chrome.js";
 import { withModeTracking } from "../../observability/track-hooks.js";
 import { adaptWeapon } from "../data-adapters/adapters.js";
-import { BuildPanel } from "./build-panel.js";
+import { Bench } from "./bench/bench.js";
+import { BuildHeading } from "./bench/build-heading.js";
+import { ShareDialog } from "./bench/share-dialog.js";
 import { writeDraft, type DraftBuild } from "./build-draft.js";
 import { CompareFromBuildDialog } from "./compare/compare-from-build-dialog.js";
-import { DetailsPanel } from "./details-panel.js";
 import { ModeSwitch } from "./mode-switch.js";
 import { OptimizeWorkbench } from "./optimize/optimize-workbench.js";
-import { PhoneActionBar } from "./phone-action-bar.js";
-import { PresetSelect } from "./preset-select.js";
 import { ProgressionPanel, ProgressionStatus } from "./progression-panel.js";
 import { QuestNameProvider } from "./quest-names.js";
-import { SlotInspector } from "./slot-inspector.js";
-import { useSlotSelection, type SlotSelection } from "./slot-selection.js";
-import { SlotSheet, useSlotSheetOpen } from "./slot-sheet.js";
 import { SnapshotBanner } from "./snapshot-banner.js";
-import { StatStrip } from "./stat-strip.js";
 import { applySyncedProfile } from "./synced-profile.js";
 import { UpstreamDriftBanner } from "./upstream-drift-banner.js";
 import { useBuilderState } from "./useBuilderState.js";
@@ -35,7 +24,6 @@ import { useCompareHandoff } from "./useCompareHandoff.js";
 import { useSaveMetadata } from "./useSaveMetadata.js";
 import { useShareBuild } from "./useShareBuild.js";
 import { useTarkovTrackerSync } from "./useTarkovTrackerSync.js";
-import { usePhoneLayout } from "./use-phone-layout.js";
 import { WeaponPicker } from "./weapon-picker.js";
 import { WorkbenchBar } from "./workbench-bar.js";
 
@@ -54,29 +42,22 @@ export interface BuilderPageProps {
   draftKey?: string;
   /** Called after an edit has been written to {@link draftKey}. */
   onDraftWritten?: () => void;
-  /** Offered as "New build" in the Details panel: discards this build and starts an empty one. */
+  /** Offered as "New build": discards this build and starts an empty one. */
   onNewBuild?: () => void;
 }
 
+/** The heading's buttons, tall enough to tap. */
+const ACTION = "h-11 px-3 sm:px-4";
+
 /**
- * The `/builder` page. Composition only — the actual "what is this build" state lives in
- * `useBuilderState`, save metadata in `useSaveMetadata`, the share flow in `useShareBuild`,
- * and the compare handoff in `useCompareHandoff` (all in `features/builder/`). This function
- * used to hold all of that directly (12 `useState`, ~45 hook calls in one body); it was split
- * so each concern could be tested directly rather than only through the route.
+ * The `/builder` page, and the editor of a shared build at `/builder/$id`: the top bar, the
+ * build's heading and its {@link Bench}, or the optimizer over them. Composition only: the build
+ * lives in `useBuilderState`, save metadata in `useSaveMetadata`, sharing in `useShareBuild`, and
+ * the handoff to Compare in `useCompareHandoff`.
  *
- * Lives here rather than in `routes/builder.tsx` (its only caller used to be that route's
- * own `component`) because `routes/builder.$id.tsx` also renders it directly, as a plain
- * function import rather than through the router. TanStack Router's `autoCodeSplitting`
- * (see `vite.config.ts`) can only split a route file's `component` into its own lazy chunk
- * when nothing else statically imports that identifier from the same module — with
- * `BuilderPage` previously defined *in* `routes/builder.tsx` and separately re-exported for
- * `builder.$id.tsx` to import, the splitter had to keep the whole implementation (this
- * component, its panels, `orphaned-banner`, `data-adapters`, …) in the eagerly-loaded entry
- * chunk for every route, including ones with nothing to do with the Builder — see Stage 5.3
- * of the plan doc for the measured before/after. Moving it to a plain feature module lets
- * both route files import it as a normal (non-route) dependency, which the splitter treats
- * like any other lazy-chunk-eligible import.
+ * It lives here rather than in a route file because two routes render it. The router's code
+ * splitting can only move a route's component to its own chunk when nothing else imports it from
+ * that file.
  */
 export function BuilderPage({
   initialBuild,
@@ -138,8 +119,6 @@ export function BuilderPage({
     build: builder.selectedWeapon ? builder.currentBuild : null,
   });
 
-  const sharedId = shareBuild.shareUrl?.split("/").pop() ?? null;
-
   const compareHandoff = useCompareHandoff({
     build: builder.currentBuild,
     gate: builder.gate,
@@ -155,30 +134,8 @@ export function BuilderPage({
   const openProgression = () => setProgressionOpen(true);
 
   const weapon = builder.selectedWeapon;
-  const selection = useSlotSelection(builder.tree.data, builder.attachments);
-  const selectedSlot = selection.selected?.slot ?? null;
-
-  // On a phone the inspector is a bottom sheet over the tree. Which slot it shows is still the
-  // selection's; tapping a row (or Enter on it) selects the slot and opens the sheet. The sheet
-  // belongs to the editor of the weapon it was opened on: widening past the phone breakpoint, a
-  // switch to the optimizer or another weapon (history included) closes it for good, so it never
-  // sits over the optimizer or pops open again on another tree.
-  const phone = usePhoneLayout();
-  const [sheetOpen, setSheetOpen] = useSlotSheetOpen(phone && view === "editor", builder.weaponId);
-  const treeSelection: SlotSelection = phone
-    ? {
-        ...selection,
-        select: (path) => {
-          selection.select(path);
-          setSheetOpen(true);
-        },
-        activate: (path) => {
-          selection.select(path);
-          setSheetOpen(true);
-        },
-      }
-    : selection;
-  useFocusRowOnClose(sheetOpen, selection.focusTreeRow);
+  const [sharing, setSharing] = useState(false);
+  const [confirmingNew, setConfirmingNew] = useState(false);
 
   const optimizing =
     view === "optimize" && weapon && builder.tree.data && builder.spec
@@ -212,22 +169,6 @@ export function BuilderPage({
             busyId={busyId}
             className="max-sm:grid max-sm:w-full max-sm:grid-cols-2"
           />
-        }
-        onCompare={weapon ? compareHandoff.open : undefined}
-        compact={phone}
-        share={
-          weapon
-            ? {
-                onShare: () => {
-                  builder.commit();
-                  shareBuild.share();
-                },
-                isSaving: shareBuild.isSaving,
-                saveFailed: shareBuild.saveFailed,
-                blocked: shareBuild.blocked,
-                sharedId,
-              }
-            : undefined
         }
       />
       <ProgressionPanel
@@ -279,18 +220,7 @@ export function BuilderPage({
         />
       ) : (
         <>
-          {weapon && builder.spec && (
-            <StatStrip
-              spec={builder.spec}
-              stockSpec={builder.stockSpec}
-              prices={builder.prices}
-              buildPrice={builder.buildPrice}
-              boughtAs={boughtAsOf(builder.buildPrice)}
-              nameOf={nameOf}
-              onOptimize={phone ? undefined : handleOpenOptimizer}
-            />
-          )}
-          <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-4 pb-8 pt-4 sm:px-6">
+          <div className="mx-auto flex w-full max-w-[1520px] flex-col gap-4 px-4 pb-8 pt-[18px] sm:px-6 xl:px-8">
             {progressionStatus}
             {view === "editor" ? (
               <>
@@ -313,100 +243,100 @@ export function BuilderPage({
                   </p>
                 )}
 
-                <div className="flex flex-wrap items-start gap-4">
-                  <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-4 lg:max-w-[460px]">
-                    {weapon ? (
-                      <BuildPanel
-                        tree={builder.tree}
-                        attachments={builder.attachments}
-                        attachedCount={builder.attachedCount}
-                        selection={treeSelection}
-                        opensSheet={phone}
-                        getAvailability={(id) => builder.availabilityById.get(id) ?? null}
-                        mode={mode}
-                        getFittedConflict={builder.getFittedConflict}
-                        orphaned={builder.orphaned}
-                        modNames={builder.modNamesById}
-                        onDismissOrphaned={builder.clearOrphaned}
-                        missingRequired={builder.missingRequired}
-                        conflicts={builder.conflicts}
-                        presets={
-                          builder.tree.data && (
-                            // Keyed by weapon so a pending "Replace" prompt never outlives its weapon.
-                            <PresetSelect
-                              key={builder.weaponId}
-                              presets={weaponPresets}
-                              tree={builder.tree.data}
-                              known={builder.partsById}
-                              attachments={builder.attachments}
-                              getAvailability={(id) => {
-                                const preset = weaponPresets.find((p) => p.id === id);
-                                return preset ? presetAvailability(preset, builder.gate) : null;
-                              }}
-                              mode={mode}
-                              onApply={builder.applyPreset}
-                            />
-                          )
-                        }
-                      />
-                    ) : (
-                      <section
-                        aria-label="Build"
-                        className="rounded-[var(--radius-panel)] border border-dashed border-[var(--color-border-strong)] px-4 py-10 text-center"
-                      >
-                        <h2 className="text-base font-bold">No weapon selected</h2>
-                        <p className="mt-1 text-sm text-[var(--color-muted-foreground)]">
-                          Pick one in the weapon search above, or press{" "}
-                          <kbd className="rounded-[var(--radius)] border border-[var(--color-border-strong)] px-1.5 font-mono text-12">
-                            /
-                          </kbd>{" "}
-                          to jump to it.
-                        </p>
-                      </section>
-                    )}
-                  </div>
-                  <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
-                    {weapon && selectedSlot && !phone && (
-                      <SlotInspector
-                        weaponId={builder.weaponId}
-                        id={selection.inspectorId}
-                        slot={selectedSlot}
-                        fittedId={builder.attachments[selectedSlot.path] ?? null}
-                        parts={builder.partsById}
-                        onAttach={builder.handleAttach}
-                        getAvailability={(id) => builder.availabilityById.get(id) ?? null}
-                        getConflict={builder.getConflict}
-                        mode={mode}
-                        pricesReady={builder.prices.state === "ready"}
-                        onEscape={selection.focusTreeRow}
-                      />
-                    )}
-                    <DetailsPanel
+                {weapon ? (
+                  <>
+                    <BuildHeading
                       name={saveMeta.buildName}
-                      description={saveMeta.buildDescription}
-                      onNameChange={saveMeta.setBuildName}
-                      onDescriptionChange={saveMeta.setBuildDescription}
-                      spec={weapon ? builder.spec : null}
-                      magazine={builder.magazine}
-                      embedProfile={
-                        weapon && mode === "progression"
-                          ? {
-                              checked: saveMeta.embedProfileOnSave,
-                              onChange: saveMeta.setEmbedProfileOnSave,
-                            }
-                          : undefined
-                      }
-                      onNewBuild={
-                        onNewBuild &&
-                        (builder.weaponId !== "" || saveMeta.buildName || saveMeta.buildDescription)
-                          ? onNewBuild
-                          : undefined
-                      }
-                      dataAsOf={builder.dataAsOf}
-                      prices={builder.prices}
-                    />
-                  </div>
-                </div>
+                      fallback={`${weapon.shortName} build`}
+                      onRename={saveMeta.setBuildName}
+                    >
+                      {onNewBuild && !confirmingNew && (
+                        <Button
+                          variant="ghost"
+                          className={ACTION}
+                          onClick={() => setConfirmingNew(true)}
+                        >
+                          New build
+                        </Button>
+                      )}
+                      <Button
+                        variant="secondary"
+                        className={ACTION}
+                        disabled={builder.undo === null}
+                        onClick={() => builder.undo?.()}
+                      >
+                        Undo
+                      </Button>
+                      <Button variant="secondary" className={ACTION} onClick={handleOpenOptimizer}>
+                        Optimize
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        className={`${ACTION} max-sm:hidden`}
+                        onClick={compareHandoff.open}
+                      >
+                        Compare
+                      </Button>
+                      <Button
+                        className={ACTION}
+                        onClick={() => {
+                          shareBuild.reset();
+                          setSharing(true);
+                        }}
+                      >
+                        Share
+                      </Button>
+                    </BuildHeading>
+                    {onNewBuild && confirmingNew && (
+                      <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+                        <span>Discard this build and start a new one?</span>
+                        <Button size="sm" variant="destructive" onClick={onNewBuild}>
+                          Discard
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setConfirmingNew(false)}>
+                          Keep this build
+                        </Button>
+                      </div>
+                    )}
+                    {builder.bench && builder.spec ? (
+                      <Bench
+                        key={builder.weaponId}
+                        builder={builder}
+                        bench={builder.bench}
+                        spec={builder.spec}
+                        mode={mode}
+                      />
+                    ) : builder.tree.error ? (
+                      <p role="alert" className="text-sm text-[var(--color-destructive)]">
+                        This gun's slots didn't load: {builder.tree.error.message}
+                      </p>
+                    ) : (
+                      <Skeleton rows={8} height="2.5rem" />
+                    )}
+                  </>
+                ) : (
+                  <section
+                    aria-label="Build"
+                    className="rounded-[var(--radius-panel)] border border-dashed border-[var(--color-border-strong)] px-4 py-10 text-center"
+                  >
+                    <h1 className="text-base font-bold">No gun picked</h1>
+                    <p className="mt-1 text-sm text-[var(--color-muted-foreground)]">
+                      Pick one in the search above, or press{" "}
+                      <kbd className="rounded-[var(--radius)] border border-[var(--color-border-strong)] px-1.5 font-mono text-12">
+                        /
+                      </kbd>{" "}
+                      to jump to it.
+                    </p>
+                    <p className="mt-3 text-sm">
+                      <Link
+                        to="/builder/compare"
+                        className={`underline underline-offset-4 hover:opacity-80 ${focusRing}`}
+                      >
+                        Compare two shared builds
+                      </Link>
+                    </p>
+                  </section>
+                )}
               </>
             ) : (
               <div className="rounded-[var(--radius-panel)] border border-[var(--color-border)] bg-[var(--color-card)] p-4">
@@ -419,59 +349,19 @@ export function BuilderPage({
           </div>
         </>
       )}
-      {phone && weapon && selectedSlot && sheetOpen && (
-        <SlotSheet
-          weaponId={builder.weaponId}
-          id={selection.inspectorId}
-          slot={selectedSlot}
-          fittedId={builder.attachments[selectedSlot.path] ?? null}
-          parts={builder.partsById}
-          onAttach={builder.handleAttach}
-          getAvailability={(id) => builder.availabilityById.get(id) ?? null}
-          getConflict={builder.getConflict}
-          mode={mode}
-          pricesReady={builder.prices.state === "ready"}
-          onClose={() => setSheetOpen(false)}
-        />
-      )}
-      {phone && (
-        <PhoneActionBar
-          onCompare={weapon ? compareHandoff.open : undefined}
-          action={
-            view === "optimize"
-              ? { label: "Back to build", onClick: handleExitOptimizer }
-              : weapon && builder.spec
-                ? { label: "Optimize", onClick: handleOpenOptimizer }
-                : undefined
-          }
-        />
-      )}
-      {shareBuild.shareUrl && (
-        <div
-          role="status"
-          className="fixed bottom-6 right-6 z-50 rounded-[var(--radius)] border bg-[var(--color-card)] p-4 shadow-lg max-sm:bottom-[calc(var(--phone-bar-height)+1rem)] max-sm:left-4"
-        >
-          <div className="text-sm font-medium">Build URL copied</div>
-          <code className="mt-1 block max-w-xs truncate text-xs text-[var(--color-muted-foreground)]">
-            {shareBuild.shareUrl}
-          </code>
-        </div>
-      )}
+      <ShareDialog
+        open={sharing}
+        onClose={() => setSharing(false)}
+        meta={saveMeta}
+        share={shareBuild}
+        canAttachProfile={mode === "progression"}
+        onShare={() => {
+          builder.commit();
+          shareBuild.share();
+        }}
+      />
     </QuestNameProvider>
   );
-}
-
-/**
- * Put focus back on the selected tree row when the phone's slot sheet closes. This runs after the
- * sheet's dialog has unmounted and restored focus itself, so the row has the last word even when
- * the tap that opened the sheet never focused it.
- */
-function useFocusRowOnClose(sheetOpen: boolean, focusTreeRow: () => void): void {
-  const wasOpen = useRef(sheetOpen);
-  useEffect(() => {
-    if (wasOpen.current && !sheetOpen) focusTreeRow();
-    wasOpen.current = sheetOpen;
-  });
 }
 
 /**

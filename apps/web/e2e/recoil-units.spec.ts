@@ -5,7 +5,12 @@ import {
   OPTIMIZER_CHANGED_SLOTS,
   STRONGEST_OPTIMIZED_RECOIL_CELL,
 } from "./upstream.js";
-import { choosePreset, pickFirstWeapon as pickFirst, stat } from "./builder-helpers.js";
+import {
+  choosePreset,
+  expectFitted,
+  pickFirstWeapon as pickFirst,
+  stat,
+} from "./builder-helpers.js";
 
 /**
  * Guards the recoil unit contract end-to-end against the captured upstream document.
@@ -14,9 +19,8 @@ import { choosePreset, pickFirstWeapon as pickFirst, stat } from "./builder-help
  * as a percent and divided by 100, so every recoil number was 100x too small —
  * mods appeared to do nothing. See docs/operations/data-api-audit.md §B.
  *
- * The Builder test below fails against the pre-fix code: the delta badge was suppressed
- * entirely because a real -49.5% build computed as -0.495%, under
- * `formatPercent`'s 0.5% floor.
+ * The Builder test below fails against the pre-fix code: a build whose recoil is really 49.5% lower
+ * computed as 0.495% lower.
  *
  * These ran against LIVE upstream until issue #175 — which meant the numbers below were
  * whatever the day's document happened to contain, and the only assertions that could be
@@ -34,11 +38,11 @@ async function pickFirstWeapon(page: Page): Promise<string | null> {
 /** New builds start from the weapon's default preset; these tests build from an empty weapon. */
 async function startEmpty(page: Page): Promise<void> {
   await choosePreset(page, /^Empty/);
-  await expect(page.getByText("0 attached", { exact: true })).toBeVisible();
+  await expectFitted(page, 0);
 }
 
 test.describe("recoil is expressed as a percentage", () => {
-  test("Builder shows a non-blank recoil delta once mods are attached", async ({ page }) => {
+  test("the Builder's recoil falls by whole points once mods are attached", async ({ page }) => {
     await page.goto("/builder", { waitUntil: "networkidle" });
     const picked = await pickFirstWeapon(page);
     expect(picked, "the captured document must offer a weapon on the seeded profile").toBeTruthy();
@@ -67,20 +71,9 @@ test.describe("recoil is expressed as a percentage", () => {
     await page.getByRole("button", { name: "Apply ticked changes" }).click();
     await expect(page).not.toHaveURL(/\?view=optimize/);
 
-    // The stat strip's vertical and horizontal recoil deltas. `formatPercent` blanks
-    // anything under 0.5%, which is exactly what the 100x error produced.
-    await expect
-      .poll(
-        async () => {
-          const texts = await Promise.all(
-            ["Vertical recoil", "Horizontal recoil"].map((label) =>
-              stat(page, label).locator("dd").nth(1).textContent(),
-            ),
-          );
-          return texts.filter((t) => /[−+]\d+%( better| worse)?$/.test((t ?? "").trim())).length;
-        },
-        { timeout: 10_000 },
-      )
-      .toBeGreaterThan(0);
+    // The build's own recoil moved by whole points, not by the hundredths the 100x error left.
+    for (const label of ["Vert. recoil", "Horiz. recoil"]) {
+      await expect(stat(page, label).locator("dd").nth(1)).toHaveText(/^[1-9][\d.]* better$/);
+    }
   });
 });

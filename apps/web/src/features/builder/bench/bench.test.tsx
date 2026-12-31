@@ -1,0 +1,257 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { staticBuilderDataSource, type BuilderDataSource } from "@tarkov/data";
+import { capturedBench } from "../../../test/bench.js";
+import { cardFor, fittedParts, optionFor, statOf } from "../../../test/build-page.js";
+import { capturedBuilderData } from "../../../test/captured-data.js";
+import { LL2_PROFILE, M4A1, M4A1_24 } from "../../../test/m4a1-24.js";
+import { stubMatchMedia } from "../../../test/match-media.js";
+import { renderRoute } from "../../../test/render-route.js";
+import { DRAFT_KEY } from "../build-draft.js";
+
+/* The build page on the 24-part M4A1 it is designed against, through the real `/builder` route:
+ * the player is level 26 with every trader at LL2. */
+
+let builderData: BuilderDataSource;
+beforeAll(async () => {
+  const { snapshot, prices } = await capturedBuilderData();
+  builderData = staticBuilderDataSource(snapshot, prices);
+});
+
+beforeEach(() => {
+  localStorage.setItem("tg:builder-mode", "progression");
+  localStorage.setItem("tg:player-profile", JSON.stringify(LL2_PROFILE));
+});
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+async function open(attachments: Readonly<Record<string, string>> = M4A1_24) {
+  const createdAt = "2026-12-30T00:00:00.000Z";
+  localStorage.setItem(
+    DRAFT_KEY,
+    JSON.stringify({
+      draft: 1,
+      writtenAt: 1,
+      build: { version: 6, weaponId: M4A1, attachments, orphaned: [], createdAt, name: "Night M4" },
+    }),
+  );
+  await renderRoute("/builder", { builderData });
+  await waitFor(() => expect(fittedParts()).toHaveLength(Object.keys(attachments).length));
+  return userEvent.setup();
+}
+
+const fit = (name: RegExp) => within(optionFor(name)).getByRole("button", { name: /^Fit / });
+const undo = () => screen.getByRole("button", { name: "Undo" });
+const tray = () => screen.getByRole("region", { name: "Set aside" });
+const MK10 = /Alexander Arms MK10/;
+
+describe("the board", () => {
+  it("groups every part and open slot by area, and says what each part does", async () => {
+    await open();
+    const area = (name: string) => screen.getByRole("region", { name }).textContent;
+    expect(area("Barrel")).toContain("4 fitted");
+    expect(area("Lights")).toContain("2 fitted, 2 open");
+    expect(cardFor("Barrel:")).toHaveTextContent(/AR-15 10.3"−2 ergo, −6.2 recoil/);
+    // A part on another area's part says where it sits.
+    expect(cardFor("Sight: MPR45")).toHaveTextContent("On LVOA-S, −1 ergo");
+    expect(cardFor("Magazine:")).toHaveTextContent("Needs Mechanic LL4");
+    expect(cardFor("Add latch")).toHaveTextContent("1 fit");
+  });
+
+  it("is one list to the keyboard: arrows move, Enter opens, Escape comes back", async () => {
+    const user = await open();
+    cardFor("Barrel:").focus();
+    await user.keyboard("{ArrowDown}");
+    expect(cardFor("Muzzle: DT Hybrid")).toHaveFocus();
+    await user.keyboard("{ArrowUp}{ArrowUp}");
+    expect(cardFor("Barrel:")).toHaveFocus();
+    await user.keyboard("{End}");
+    expect(cardFor("Stock:")).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(cardFor("Barrel:")).toHaveFocus();
+    // One stop for the whole board, and Tab reaches the card's own lock.
+    await user.tab();
+    expect(screen.getByRole("button", { name: 'Lock AR-15 10.3"' })).toHaveFocus();
+    await user.tab({ shift: true });
+    await user.keyboard("{Enter}");
+    const panel = screen.getByRole("region", { name: "Barrel: parts that fit" });
+    expect(panel).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(cardFor("Barrel:")).toHaveFocus();
+  });
+
+  it("an area's label selects its first part", async () => {
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "Stock 1" }));
+    expect(cardFor("Stock:")).toHaveFocus();
+    expect(screen.getByRole("heading", { level: 2, name: "Stock" })).toBeInTheDocument();
+  });
+
+  it("locks a part, and undo unlocks it", async () => {
+    const user = await open();
+    const lock = () => screen.getByRole("button", { name: "Lock UBR GEN2" });
+    await user.click(lock());
+    expect(lock()).toHaveAttribute("aria-pressed", "true");
+    await user.click(undo());
+    expect(lock()).toHaveAttribute("aria-pressed", "false");
+    expect(undo()).toBeDisabled();
+  });
+});
+
+describe("swapping a part", () => {
+  it("fits at once when nothing else comes off, and says so", async () => {
+    const user = await open();
+    await user.click(cardFor("Pistol grip:"));
+    await user.click(fit(/Magpul MOE pistol grip/));
+    expect(cardFor("Pistol grip:")).toHaveTextContent("MOE");
+    expect(screen.getByText(/^Fitted the .*MOE.*\.$/)).toBeInTheDocument();
+    // Undo covers a straight swap, so the old part is not set aside.
+    expect(screen.queryByRole("region", { name: "Set aside" })).not.toBeInTheDocument();
+    await user.click(undo());
+    expect(cardFor("Pistol grip:")).toHaveTextContent("GRAL-S");
+  });
+
+  it("asks before other parts come off, naming them, and cancelling changes nothing", async () => {
+    const user = await open();
+    await user.click(cardFor("Handguard:"));
+    expect(optionFor(MK10)).toHaveTextContent("Takes off 10 other parts");
+    await user.click(fit(MK10));
+    const ask = screen.getByRole("alertdialog", {
+      name: "10 parts come off if you fit the MK10 RL",
+    });
+    expect(within(ask).getByRole("button", { name: "Fit it, set 11 aside" })).toHaveFocus();
+    expect(ask).toHaveTextContent("Ergonomics69.2 to 59.5 (worse)");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Handguard: parts that fit" })).toHaveFocus();
+    expect(fittedParts()).toHaveLength(24);
+    expect(undo()).toBeDisabled();
+  });
+
+  it("sets them aside, and one refit brings every part back", async () => {
+    const user = await open();
+    await user.click(cardFor("Handguard:"));
+    await user.click(fit(MK10));
+    await user.click(screen.getByRole("button", { name: "Fit it, set 11 aside" }));
+    expect(fittedParts()).toHaveLength(14);
+    expect(tray()).toHaveTextContent("LVOA-SWith 10 parts on itTakes the place of MK10 RL");
+    expect(statOf("Ergonomics")).toHaveTextContent("59.5");
+
+    await user.click(within(tray()).getByRole("button", { name: "Refit LVOA-S" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(fittedParts()).toHaveLength(24);
+    expect(statOf("Ergonomics")).toHaveTextContent("69.2");
+
+    await user.click(undo());
+    await user.click(undo());
+    expect(fittedParts()).toHaveLength(24);
+    expect(screen.queryByRole("region", { name: "Set aside" })).not.toBeInTheDocument();
+  });
+
+  it("warns first about a locked part that would come off", async () => {
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "Lock PK-06" }));
+    await user.click(cardFor("Handguard:"));
+    await user.click(fit(MK10));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "You locked PK-06. It comes off too.",
+    );
+  });
+
+  it("takes a part off with everything on it, and the tray clears", async () => {
+    const user = await open();
+    await user.click(cardFor("Sight: BRAVO4"));
+    await user.click(screen.getByRole("button", { name: "Take off" }));
+    expect(fittedParts()).toHaveLength(21);
+    expect(cardFor("Add sight")).toHaveAttribute("aria-pressed", "true");
+    expect(tray()).toHaveTextContent("BRAVO4With AMM and T-1Fits MUR-1S");
+    await user.click(within(tray()).getByRole("button", { name: "Clear" }));
+    expect(screen.queryByRole("region", { name: "Set aside" })).not.toBeInTheDocument();
+  });
+
+  it("searches, and offers the whole list again when nothing matches", async () => {
+    const user = await open();
+    await user.click(cardFor("Handguard:"));
+    const rows = () => within(screen.getByRole("list", { name: "Handguard options" }));
+    const all = rows().getAllByRole("listitem").length;
+    await user.type(screen.getByRole("searchbox"), "zzz");
+    expect(rows().getAllByRole("listitem")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Show all" }));
+    expect(rows().getAllByRole("listitem")).toHaveLength(all);
+  });
+});
+
+describe("problems", () => {
+  it("leads from the part that can't be bought to ones that can", async () => {
+    const user = await open();
+    const problems = screen.getByRole("list", { name: "Problems with this build" });
+    expect(problems).toHaveTextContent("PMAG D60 needs Mechanic LL4, and you have LL2.");
+    expect(statOf("Price").nextElementSibling).toHaveTextContent("No PMAG D60");
+    await user.click(
+      within(problems).getByRole("button", { name: "See what you can fit instead" }),
+    );
+    expect(screen.getByRole("heading", { level: 2, name: "Magazine" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Can buy now" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("knows a part nobody sells the player can come with the gun", async () => {
+    localStorage.setItem("tg:player-profile", JSON.stringify({ ...LL2_PROFILE, flea: false }));
+    const barrel = "mod_reciever/mod_barrel";
+    const { presets } = await capturedBench(M4A1);
+    const user = await open(presets[0]!.attachments);
+    await user.click(cardFor("Barrel:"));
+    const fitted = document.querySelector(`[data-item-id="${presets[0]!.attachments[barrel]}"]`);
+    expect(fitted).toHaveTextContent("Comes with the gun");
+  });
+
+  it("says a gun with no barrel won't work, and shows no accuracy for it", async () => {
+    const user = await open();
+    await user.click(cardFor("Barrel:"));
+    await user.click(screen.getByRole("button", { name: "Take off" }));
+    expect(screen.getByRole("list", { name: "Problems with this build" })).toHaveTextContent(
+      "This gun has no barrel. It won't work until you add one.",
+    );
+    expect(statOf("Accuracy, MOA")).toHaveTextContent("None");
+  });
+});
+
+describe("with room for one column", () => {
+  let media: ReturnType<typeof stubMatchMedia>;
+  beforeEach(() => {
+    media = stubMatchMedia(true);
+  });
+  afterEach(() => media.restore());
+
+  it("takes turns between the parts and the panel, and comes back to the part", async () => {
+    const user = await open();
+    expect(screen.queryByRole("region", { name: /parts that fit$/ })).not.toBeInTheDocument();
+    await user.click(cardFor("Pistol grip:"));
+    expect(screen.queryByRole("region", { name: "All parts" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Pistol grip: parts that fit" })).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "All parts" }));
+    expect(cardFor("Pistol grip:")).toHaveFocus();
+
+    await user.click(cardFor("Pistol grip:"));
+    await user.click(fit(/Magpul MOE pistol grip/));
+    expect(cardFor("Pistol grip: MOE")).toHaveFocus();
+  });
+
+  it("asks in the panel, for a refit from the tray too", async () => {
+    const user = await open();
+    await user.click(cardFor("Handguard:"));
+    await user.click(fit(MK10));
+    await user.click(screen.getByRole("button", { name: "Fit it, set 11 aside" }));
+    expect(cardFor("Handguard: MK10")).toHaveFocus();
+    await user.click(within(tray()).getByRole("button", { name: "Refit LVOA-S" }));
+    expect(fittedParts()).toHaveLength(24);
+  });
+});

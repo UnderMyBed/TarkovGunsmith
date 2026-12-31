@@ -6,30 +6,38 @@ import {
   useWeaponList,
   useWeaponPresets,
   useWeaponTree,
-  applyBuildAction,
+  applyWorkbenchAction,
+  canUndo,
   itemAvailability,
   partsById,
   priceGate,
+  record,
   resolveBuild,
   seedAttachments,
+  startHistory,
   toBuildPayload,
+  toWorkbench,
+  undo,
   type AttachablePart,
-  type BuildAction,
   type BuildContext,
   type BuilderMode,
+  type AsidePart,
   type BuildPrice,
-  type BuildState,
+  type History,
   type BuildV6,
   type ResolvedBuild,
   type PlayerProfile,
   type PriceGate,
   type PricedPreset,
   type WeaponListItem,
+  type Workbench,
+  type WorkbenchAction,
 } from "@tarkov/data";
 import type { MountedMagazine } from "@tarkov/data";
 import { weaponSpec, type WeaponSpec } from "@tarkov/ballistics";
 import { adaptMod, adaptWeapon, mountedMagazine } from "../data-adapters/adapters.js";
-import { conflictReasonFor, fittedConflictReasonFor } from "./conflict-reason.js";
+import { priceBench, type BenchPrice } from "./bench/bench-price.js";
+import { specOf, type BenchParts } from "./bench/swap-options.js";
 import { priceBuild, pricesStatus, type PricesStatus } from "./build-price.js";
 import { usePendingSeed } from "./usePendingSeed.js";
 import { track } from "../../observability/track.js";
@@ -92,9 +100,18 @@ export interface UseBuilderStateResult {
   /** How many parts are on the weapon: one per filled slot. */
   attachedCount: number;
   orphaned: string[];
-  handleAttach: (path: string, itemId: string | null) => void;
+  /** Paths whose part Auto build leaves alone. */
+  locked: readonly string[];
+  /** Parts that came off and can go back on, newest first. */
+  aside: readonly AsidePart[];
+  /**
+   * Every change to the build goes through here, and each is one step of undo. Throws for a
+   * change the build refuses (`planSwap`, `planRefit`).
+   */
+  dispatch: (action: WorkbenchAction) => void;
+  /** Takes back the last change; `null` when there is none. */
+  undo: (() => void) | null;
   applyPreset: (next: Readonly<Record<string, string>>) => void;
-  clearOrphaned: () => void;
   acceptOptimized: (attachments: Readonly<Record<string, string>>) => void;
   /**
    * The build as it stands is committed, by a share or a Compare handoff: a seed waiting for
@@ -103,24 +120,23 @@ export interface UseBuilderStateResult {
    */
   commit: () => void;
   modNamesById: Record<string, string>;
-  /** Why a part cannot go at a slot path given the current build, or `null`. */
-  getConflict: (path: string, itemId: string) => string | null;
-  /** For a fitted part, which fitted part it clashes with, or `null`. */
-  getFittedConflict: (path: string) => string | null;
-  /** Labels of the required slots the build leaves empty. */
-  missingRequired: readonly string[];
-  /** One line per pair of fitted parts that clash, by short name: "ADAR stock × M4SS". */
-  conflicts: readonly string[];
   /** Every part's availability under {@link gate}. */
   availabilityById: Map<string, ReturnType<typeof itemAvailability>>;
 
   spec: WeaponSpec | null;
   /** The magazine in the weapon's magazine slot, or `null` with none fitted. */
   magazine: MountedMagazine | null;
+  /** The weapon with nothing on it: what the optimizer measures against. */
   stockSpec: WeaponSpec | null;
+  /** The weapon's default preset: what the build page measures against. `null` without one. */
+  defaultSpec: WeaponSpec | null;
+  /** The build as the swap list reads it; `null` until the weapon, tree and parts load. */
+  bench: BenchParts | null;
   currentBuild: BuildV6;
   /** What the build costs under {@link gate}; `null` until the weapon and its parts load. */
   buildPrice: BuildPrice | null;
+  /** What the parts the player can buy cost, and which it leaves out. */
+  benchPrice: BenchPrice | null;
   prices: PricesStatus;
 
   /** Set when a loaded build's weapon is no longer in the game data. */
@@ -150,11 +166,16 @@ export function useBuilderState({
   const presets = useWeaponPresets();
   const livePrices = useLivePrices();
 
-  const [build, setBuild] = useState<BuildState>(() => ({
-    weaponId: initialBuild?.weaponId ?? "",
-    attachments: { ...initialBuild?.attachments },
-    orphaned: [...(initialBuild?.orphaned ?? [])],
-  }));
+  const [history, setHistory] = useState<History<Workbench>>(() =>
+    startHistory(
+      toWorkbench({
+        weaponId: initialBuild?.weaponId ?? "",
+        attachments: { ...initialBuild?.attachments },
+        orphaned: [...(initialBuild?.orphaned ?? [])],
+      }),
+    ),
+  );
+  const build = history.present;
   const { weaponId, attachments, orphaned } = build;
   const gate = priceGate(mode, profile);
   const prices = pricesStatus(livePrices);
@@ -166,7 +187,13 @@ export function useBuilderState({
     weaponId,
     reseed: (id) => {
       const seed = seedAttachments(presets.data?.[id] ?? [], mode, profile);
-      setBuild(applyBuildAction(build, { type: "changeWeapon", weaponId: id, seed }, null));
+      const present = applyWorkbenchAction(
+        build,
+        { type: "changeWeapon", weaponId: id, seed },
+        null,
+      );
+      // The same step, redone: undo still goes back to the weapon before it.
+      setHistory({ ...history, present });
     },
   });
 
@@ -180,8 +207,10 @@ export function useBuilderState({
   // The reducer throws on an action it refuses (no tree yet, a slot that does not take the
   // part). Applying it here, in the caller's event handler as each Compare side does, keeps
   // that throw out of a state updater, where React would raise it during render.
-  const dispatch = (action: BuildAction) => {
-    setBuild(applyBuildAction(build, action, ctx));
+  const dispatch = (action: WorkbenchAction) => {
+    const next = applyWorkbenchAction(build, action, ctx);
+    // Picking the first weapon is where undo starts: before it there is no build to go back to.
+    setHistory(build.weaponId === "" ? startHistory(next) : record(history, next));
     pendingSeed.clear();
   };
 
@@ -271,17 +300,6 @@ export function useBuilderState({
     [build, buildName, buildDescription, embedProfileOnSave, gate],
   );
 
-  const getConflict = useMemo(
-    () => (tree.data ? conflictReasonFor(tree.data, attachments, byId) : () => null),
-    [tree.data, attachments, byId],
-  );
-
-  const shortNameOf = (id: string) => byId.get(id)?.shortName ?? id;
-  const getFittedConflict = useMemo(
-    () => fittedConflictReasonFor(resolved?.conflicts ?? [], (id) => byId.get(id)?.shortName ?? id),
-    [resolved, byId],
-  );
-
   const weaponPresets = presets.data?.[weaponId] ?? NO_PRESETS;
   const buildPrice = useMemo(
     () =>
@@ -289,6 +307,30 @@ export function useBuilderState({
         ? priceBuild(gate, selectedWeapon, treeData, attachments, byId, weaponPresets)
         : null,
     [catalog.data, gate, selectedWeapon, treeData, attachments, byId, weaponPresets],
+  );
+
+  const bench = useMemo<BenchParts | null>(
+    () =>
+      selectedWeapon && treeData && catalog.data
+        ? { weapon: selectedWeapon, tree: treeData, parts: byId }
+        : null,
+    [selectedWeapon, treeData, catalog.data, byId],
+  );
+  const defaultSpec = useMemo(() => {
+    const preset = weaponPresets.find((p) => p.isDefault);
+    return bench && preset ? specOf(bench, preset.attachments) : null;
+  }, [bench, weaponPresets]);
+  const benchPrice = useMemo(
+    () =>
+      selectedWeapon && placed
+        ? priceBench(
+            gate,
+            selectedWeapon,
+            placed.map((p) => p.part),
+            weaponPresets,
+          )
+        : null,
+    [gate, selectedWeapon, placed, weaponPresets],
   );
 
   // A new build starts from the weapon's preset; loading a saved build or restoring a draft
@@ -301,15 +343,14 @@ export function useBuilderState({
     track("weapon_selected", { weaponId: newWeaponId });
   }
 
-  // Replacing a part carries over what still fits on the new one; emptying drops its subtree.
-  const handleAttach = (path: string, itemId: string | null) =>
-    dispatch({ type: "attach", path, itemId });
-  // Orphans are the saved build's own data: only dismissing them clears the list.
-  const applyPreset = (next: Readonly<Record<string, string>>) =>
-    dispatch({ type: "applyPreset", attachments: next });
-  const clearOrphaned = () => dispatch({ type: "dismissOrphaned" });
-  const acceptOptimized = (next: Readonly<Record<string, string>>) =>
-    dispatch({ type: "acceptOptimized", attachments: next });
+  const replaceAll = (next: Readonly<Record<string, string>>) =>
+    dispatch({ type: "replaceAll", attachments: next });
+  const undoLast = canUndo(history)
+    ? () => {
+        setHistory(undo(history));
+        pendingSeed.clear();
+      }
+    : null;
   const commit = pendingSeed.clear;
 
   return {
@@ -331,25 +372,24 @@ export function useBuilderState({
     resolved,
     attachedCount: placed?.length ?? 0,
     orphaned,
-    handleAttach,
-    applyPreset,
-    clearOrphaned,
-    acceptOptimized,
+    locked: build.locked,
+    aside: build.aside,
+    dispatch,
+    undo: undoLast,
+    applyPreset: replaceAll,
+    acceptOptimized: replaceAll,
     commit,
     modNamesById,
-    getConflict,
-    getFittedConflict,
-    missingRequired: resolved?.missingRequired.map((slot) => slot.label) ?? [],
-    conflicts:
-      resolved?.conflicts.map((c) => `${shortNameOf(c.a.itemId)} × ${shortNameOf(c.b.itemId)}`) ??
-      [],
     availabilityById,
 
     spec,
     magazine,
     stockSpec,
+    defaultSpec,
+    bench,
     currentBuild,
     buildPrice,
+    benchPrice,
     prices,
 
     upstreamDriftInfo,

@@ -2,13 +2,13 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./upstream.js";
 import { fixtureBuildableWeaponCount } from "./upstream-fixtures.js";
 import {
+  card,
   openProgression,
+  openSlot,
   pickWeapon,
   progressionPanel,
+  swapOption,
   weaponPicker,
-  selectSlot,
-  partRow,
-  slotRow,
 } from "./builder-helpers.js";
 
 /**
@@ -24,9 +24,8 @@ test.use({ playerProfile: "fresh" });
  * In the captures only Peacekeeper sells the ELCAN SpecterDR, for cash at LL3, and the M4A1's
  * default preset (Carbine) mounts an upper receiver whose scope slot takes it: open in
  * theorycraft, locked on an LL2 profile. The captures' three weapons are all within LL2's
- * reach, so the parts, not the weapon list, show the gate. (The Carbine's charging handle
- * also clashes with it, so it is disabled either way; the pill is what changes. Its FDE twin
- * is named "… scope (FDE)", hence the lookahead.)
+ * reach, so the parts, not the weapon list, show the gate. (Its FDE twin is named
+ * "… scope (FDE)", hence the lookahead.)
  */
 const ELCAN = /^ELCAN SpecterDR 1x\/4x scope(?! \()/;
 
@@ -42,15 +41,15 @@ async function expectWeaponCount(page: Page, text: string, timeout?: number): Pr
   await page.keyboard.press("Escape");
 }
 
-/** The ELCAN's row in the inspector, with the M4A1's receiver scope slot selected. */
+/** The ELCAN's row in the swap list, with the M4A1's receiver scope slot selected. */
 async function elcanOption(page: Page) {
-  await selectSlot(page, "mod_reciever/mod_scope");
-  return partRow(page, ELCAN);
+  await openSlot(page, "mod_reciever/mod_scope");
+  return swapOption(page, ELCAN);
 }
 
 async function pickM4A1(page: Page): Promise<void> {
   await pickWeapon(page);
-  await expect(slotRow(page, "mod_reciever")).toBeVisible();
+  await expect(card(page, "mod_reciever")).toBeVisible();
 }
 
 const modeButton = (page: Page, name: "Theorycraft" | "My progression…") =>
@@ -85,8 +84,7 @@ test.describe("Builder mode", () => {
 
     await pickM4A1(page);
     const elcan = await elcanOption(page);
-    await expect(elcan).toBeVisible();
-    await expect(elcan.getByText("Locked")).toHaveCount(0);
+    await expect(elcan).not.toContainText("Needs");
   });
 
   test("LL2 switches to progression, and a reload stays there", async ({ page }) => {
@@ -102,7 +100,7 @@ test.describe("Builder mode", () => {
     await expect(page.getByText("Set your progression")).toHaveCount(0);
     await expect(modeButton(page, "My progression…")).toHaveAttribute("aria-pressed", "true");
     await pickM4A1(page);
-    await expect((await elcanOption(page)).getByText("Locked")).toBeVisible();
+    await expect(await elcanOption(page)).toContainText("Needs Peacekeeper LL3");
 
     await page.reload({ waitUntil: "networkidle" });
     await expect(weaponPicker(page)).toBeEnabled({ timeout: 15_000 });
@@ -110,7 +108,7 @@ test.describe("Builder mode", () => {
     await expect(modeButton(page, "My progression…")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByText("Set your progression")).toHaveCount(0);
     // The reload restores the build from its draft; the part stays locked under LL2.
-    await expect((await elcanOption(page)).getByText("Locked")).toBeVisible();
+    await expect(await elcanOption(page)).toContainText("Needs Peacekeeper LL3");
   });
 
   test("switching back to theorycraft is kept across a reload, and so is the profile", async ({

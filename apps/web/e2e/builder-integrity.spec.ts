@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import { test, expect } from "./upstream.js";
-import { slotRow } from "./builder-helpers.js";
+import { card, expectFitted, problems, shareBuild } from "./builder-helpers.js";
 
 /**
  * Build integrity (#219): what a saved build holds is either on the weapon or listed as
@@ -25,14 +25,8 @@ function serve(page: Page, url: string, body: unknown) {
   );
 }
 
-function attached(page: Page, count: number) {
-  return page.getByText(`${count} attached`, { exact: true });
-}
-
-const orphanBanner = (page: Page, n: number) =>
-  page.getByText(
-    `${n} mod${n === 1 ? "" : "s"} from the saved build couldn't be placed on this weapon.`,
-  );
+/** Where the build page names the handguard it could not place. */
+const HANDGUARD_ORPHANED = "A part of this build doesn't fit the gun: M4 Carbine.";
 
 test.describe("Builder build integrity", () => {
   test("a handguard saved with no upper is orphaned, and a re-share carries it", async ({
@@ -60,12 +54,10 @@ test.describe("Builder build integrity", () => {
     });
     await page.goto("/builder/abcd2362", { waitUntil: "networkidle" });
 
-    await expect(attached(page, 1)).toBeVisible({ timeout: 15_000 });
-    await expect(orphanBanner(page, 1)).toBeVisible();
-    await expect(page.getByText("AR-15 Colt M4 Carbine Length handguard")).toBeVisible();
+    await expectFitted(page, 1);
+    await expect(problems(page)).toContainText(HANDGUARD_ORPHANED);
 
-    await page.getByRole("button", { name: "Share build" }).click();
-    await expect(page.getByText("Build URL copied")).toBeVisible();
+    await shareBuild(page);
     expect(shared).toMatchObject({
       version: 6,
       weaponId: M4A1,
@@ -88,9 +80,8 @@ test.describe("Builder build integrity", () => {
     });
     await page.goto("/builder/abcd2352", { waitUntil: "networkidle" });
 
-    await expect(attached(page, 0)).toBeVisible({ timeout: 15_000 });
-    await expect(orphanBanner(page, 1)).toBeVisible();
-    await expect(page.getByText("AR-15 Colt M4 Carbine Length handguard")).toBeVisible();
+    await expectFitted(page, 0);
+    await expect(problems(page)).toContainText(HANDGUARD_ORPHANED);
   });
 
   test("a build with an empty required slot is flagged incomplete", async ({ page }) => {
@@ -103,16 +94,16 @@ test.describe("Builder build integrity", () => {
     });
     await page.goto("/builder/abcd2353", { waitUntil: "networkidle" });
 
-    // Receiver, stock and charging handle are required on the M4A1.
-    const flag = page.getByText("Incomplete · 3 required empty");
-    await expect(flag).toBeVisible({ timeout: 15_000 });
-    await expect(flag).toHaveAttribute(
-      "title",
-      "Required slots empty: Receiver, Stock, Ch. Handle",
+    await expectFitted(page, 1);
+    await expect(problems(page)).toContainText(
+      "This gun has no upper receiver, stock or charging handle. It won't work until you add them.",
     );
+    // Its button goes to the first of them.
+    await problems(page).getByRole("button", { name: "Pick one" }).click();
+    await expect(page.getByRole("heading", { level: 2, name: "Upper receiver" })).toBeVisible();
   });
 
-  test("two fitted parts that clash are flagged, and each row names the other", async ({
+  test("two fitted parts that clash are flagged, and each card names the other", async ({
     page,
   }) => {
     await serve(page, "**/api/builds/abcd2354", {
@@ -130,16 +121,11 @@ test.describe("Builder build integrity", () => {
     });
     await page.goto("/builder/abcd2354", { waitUntil: "networkidle" });
 
-    const flag = page.getByText("Conflict · 1");
-    await expect(flag).toBeVisible({ timeout: 15_000 });
-    await expect(flag).toHaveAttribute("title", "ADAR wood × M4SS");
     // Flagged, not removed: both parts stay on the weapon.
-    await expect(attached(page, 5)).toBeVisible();
-    await expect(slotRow(page, "mod_pistol_grip").getByText("Conflicts with M4SS")).toBeVisible();
-    // The M4SS row, nested under the Stock row, names the other side.
-    await expect(
-      slotRow(page, "mod_stock/mod_stock_000").getByText("Conflicts with ADAR wood"),
-    ).toBeVisible();
+    await expectFitted(page, 5);
+    await expect(problems(page)).toContainText("ADAR wood and M4SS can't be fitted together.");
+    await expect(card(page, "mod_pistol_grip")).toContainText("Clashes with M4SS");
+    await expect(card(page, "mod_stock/mod_stock_000")).toContainText("Clashes with ADAR wood");
   });
 
   test("a saved comparison's side with a handguard under no upper lists it as orphaned", async ({
@@ -163,7 +149,9 @@ test.describe("Builder build integrity", () => {
     await page.goto("/builder/compare/abcd2355", { waitUntil: "networkidle" });
 
     await expect(page.getByText("1 attached · incomplete")).toBeVisible({ timeout: 15_000 });
-    await expect(orphanBanner(page, 1)).toBeVisible();
+    await expect(
+      page.getByText("1 mod from the saved build couldn't be placed on this weapon."),
+    ).toBeVisible();
     await expect(page.getByText("AR-15 Colt M4 Carbine Length handguard")).toBeVisible();
   });
 });

@@ -135,8 +135,8 @@ function SharedBuildEditor({
       <Card>
         <CardContent className="pt-6">
           <p className="text-sm text-[var(--color-muted-foreground)]">
-            Loaded build <code>{id}</code>. Changes you make here won&apos;t update the saved copy —
-            use &quot;Share build&quot; to create a new URL.
+            Loaded build <code>{id}</code>. Changes you make here won&apos;t update the shared copy.
+            Share makes a new link.
           </p>
         </CardContent>
       </Card>

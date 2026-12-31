@@ -49,7 +49,7 @@ afterEach(() => {
 async function pickFixtureWeapon(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByText("1 weapons available on your profile");
   await pickWeapon(user);
-  await screen.findByText("2 attached", { exact: true });
+  await screen.findByRole("region", { name: "All parts" });
 }
 
 describe("/builder commits the build it hands on", () => {
@@ -74,13 +74,10 @@ describe("/builder commits the build it hands on", () => {
     await renderRoute("/builder");
     await pickFixtureWeapon(user);
 
-    await user.click(screen.getByRole("button", { name: "Share build" }));
-    // The toast is a status; so is the weapon picker's (silent) result count.
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("status").some((el) => el.textContent?.includes("Build URL copied")),
-      ).toBe(true),
-    );
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    expect(calls).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(await screen.findByText("Link copied")).toBeInTheDocument();
     expect(calls).toEqual(["commit", "POST"]);
   });
 

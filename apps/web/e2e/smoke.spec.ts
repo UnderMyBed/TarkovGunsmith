@@ -58,7 +58,7 @@ test.describe("smoke — parked feature URLs redirect to the Builder", () => {
       const { errors } = captureConsoleErrors(page);
       await page.goto(path, { waitUntil: "networkidle" });
       await expect(page).toHaveURL(/\/builder$/);
-      await expect(page.getByText("No weapon selected", { exact: false }).first()).toBeVisible({
+      await expect(page.getByText("No gun picked", { exact: false }).first()).toBeVisible({
         timeout: 10_000,
       });
       expect(errors, `Console errors after ${path} redirect:\n${errors.join("\n")}`).toEqual([]);
@@ -137,26 +137,22 @@ test.describe("smoke — builder interaction", () => {
   /**
    * Regression guard for the reported Builder runtime error: selecting a
    * weapon should not throw, crash the tree, or surface a console error.
-   * Picks the first weapon the picker lists and waits for the slot tree
+   * Picks the first weapon the picker lists and waits for the board
    * (which only renders once tree.data is loaded).
    */
-  test("selecting a weapon renders the slot tree without errors", async ({ page }) => {
+  test("selecting a weapon shows its parts without errors", async ({ page }) => {
     const { errors } = captureConsoleErrors(page);
     await page.goto("/builder", { waitUntil: "networkidle" });
 
     await pickFirstWeapon(page);
 
-    // After selection the Build panel shows "Loading slot tree…" then the tree. Assert the
-    // tree renders without the page throwing a console error along the way.
-    await expect(page.locator('[role="treeitem"][data-slot-path]').first()).toBeVisible({
+    await expect(page.locator("[data-card-path]").first()).toBeVisible({
       timeout: 20_000,
     });
 
     // Fail loudly on GraphQL / network errors rendered as card text. The recent
     // WeaponTree parse-error bug surfaced here, not in the console.
-    await expect(
-      page.getByText(/couldn.?t load slot tree|failed to load|graphql error/i),
-    ).toHaveCount(0);
+    await expect(page.getByText(/didn.?t load|failed to load|graphql error/i)).toHaveCount(0);
 
     expect(
       errors,
@@ -464,9 +460,9 @@ test.describe("smoke — TarkovTracker import", () => {
     await page.getByPlaceholder("Paste token").fill("fake-token");
     await page.getByRole("button", { name: "Connect" }).last().click();
 
-    // The progression completes "I Need More Power", one of the captures' 3 quests that gate
+    // The progression completes "I Need More Power", one of the captures' 4 quests that gate
     // gear, plus two the snapshot does not hold.
-    const banner = page.getByText("TarkovTracker · 1/3 gear quests · PMC lv 25");
+    const banner = page.getByText("TarkovTracker · 1/4 gear quests · PMC lv 25");
     await expect(banner).toBeVisible({ timeout: 10_000 });
 
     expect(errors, `Console errors on TarkovTracker connect:\n${errors.join("\n")}`).toEqual([]);
@@ -518,40 +514,5 @@ test.describe("smoke — keyboard shortcut overlay", () => {
     await expect(page.getByRole("heading", { name: "Keyboard shortcuts" })).toBeHidden();
 
     expect(errors, `Console errors on shortcut overlay:\n${errors.join("\n")}`).toEqual([]);
-  });
-});
-
-test.describe("smoke — slot-tree keyboard nav", () => {
-  test("ArrowDown moves focus to the next slot summary", async ({ page }) => {
-    const { errors } = captureConsoleErrors(page);
-    await page.goto("/builder", { waitUntil: "networkidle" });
-
-    await pickFirstWeapon(page);
-
-    // Wait for the slot tree to render — at least two slot rows must appear so ArrowDown has
-    // somewhere to go. Every row is rendered (the tree is always expanded), so none is hidden.
-    const summaries = page.locator('[role="treeitem"][data-slot-path]');
-    await expect(summaries.first()).toBeVisible({ timeout: 20_000 });
-    await expect.poll(async () => await summaries.count(), { timeout: 10_000 }).toBeGreaterThan(1);
-
-    await summaries.first().focus();
-
-    // Use locator.press() to fire ArrowDown directly on the first row; the tree moves focus to
-    // the next row in order.
-    await summaries.first().press("ArrowDown");
-
-    // The active element should no longer be the first row.
-    const activeIsFirst = await page.evaluate(() => {
-      const summaryEls = Array.from(
-        document.querySelectorAll<HTMLElement>('[role="treeitem"][data-slot-path]'),
-      );
-      const first = summaryEls[0];
-      return document.activeElement === first;
-    });
-    expect(activeIsFirst, "ArrowDown should move focus away from the first slot summary").toBe(
-      false,
-    );
-
-    expect(errors, `Console errors on slot-tree keyboard nav:\n${errors.join("\n")}`).toEqual([]);
   });
 });

@@ -4,7 +4,7 @@ import type { BuildPrice } from "@tarkov/data";
 import { Button } from "@tarkov/ui";
 import { buildPriceParts, formatRub, totalOf, type PricesStatus } from "./build-price.js";
 import { ergonomicsFloorNote, shownErgonomics } from "./ergonomics.js";
-import { signedPercent } from "./details-panel.js";
+import { signedPercent } from "./percent.js";
 import { Delta, type Direction } from "./delta.js";
 
 export interface StatStripProps {

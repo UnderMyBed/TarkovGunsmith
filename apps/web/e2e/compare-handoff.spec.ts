@@ -2,11 +2,14 @@ import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./upstream.js";
 import {
   openProgression,
+  openSlot,
+  partRow,
   pickWeapon,
   progressionPanel,
-  weaponPicker,
-  partRow,
   selectSlot,
+  stat,
+  swapOption,
+  weaponPicker,
 } from "./builder-helpers.js";
 
 /**
@@ -27,12 +30,12 @@ async function elcanOption(root: Locator) {
   return partRow(root, ELCAN);
 }
 
-/** Pick the M4A1 in the Builder and return its cost line once prices are in. */
+/** Pick the M4A1 in the Builder and return its price once prices are in. */
 async function builderCost(page: Page): Promise<string> {
   await expect(weaponPicker(page)).toBeEnabled({ timeout: 15_000 });
   await pickWeapon(page);
-  const cost = page.getByTestId("build-cost").locator("dd").first();
-  await expect(cost).toBeVisible({ timeout: 15_000 });
+  const cost = stat(page, "Price").locator("dd").first();
+  await expect(cost).toHaveText(/^₽/, { timeout: 15_000 });
   return (await cost.textContent()) ?? "";
 }
 
@@ -59,7 +62,8 @@ test.describe("Compare handoff", () => {
 
     const cost = await builderCost(page);
     expect(cost).toMatch(/^₽/);
-    await expect((await elcanOption(page.locator("body"))).getByText("Locked")).toBeVisible();
+    await openSlot(page, "mod_reciever/mod_scope");
+    await expect(swapOption(page, ELCAN)).toContainText("Needs Peacekeeper LL3");
 
     await handOffBothSides(page);
     const row = page.getByTestId("compare-price-row");

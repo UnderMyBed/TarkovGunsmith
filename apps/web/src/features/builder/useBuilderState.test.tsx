@@ -202,7 +202,7 @@ describe("useBuilderState and presets", () => {
     expect(result.current.attachments).toEqual(DEFAULT.attachments);
     expect(result.current.orphaned).toEqual(["gone"]);
 
-    act(() => result.current.clearOrphaned());
+    act(() => result.current.dispatch({ type: "dismissOrphaned" }));
     expect(result.current.orphaned).toEqual([]);
   });
 
@@ -212,9 +212,9 @@ describe("useBuilderState and presets", () => {
       useBuilderState(args({ initialBuild: saved(WEAPON, kept) })),
     );
     // The tree has not loaded, so there is nothing to check the attachment against.
-    expect(() => result.current.handleAttach("mod_stock", "mod-stock")).toThrow(
-      /No slot tree for weapon/,
-    );
+    expect(() =>
+      result.current.dispatch({ type: "fit", path: "mod_stock", itemId: "mod-stock" }),
+    ).toThrow(/No slot tree for weapon/);
     expect(result.current.attachments).toEqual(kept);
   });
 
@@ -332,7 +332,7 @@ describe("useBuilderState seeding before live prices arrive", () => {
     catalogQuery = { data: [part("mod-muzzle"), part("mod-stock")], isLoading: false, error: null };
     const { result, rerender } = renderHook(() => useBuilderState(args()));
     act(() => result.current.handleWeaponChange(WEAPON));
-    act(() => result.current.handleAttach("mod_muzzle", "mod-muzzle"));
+    act(() => result.current.dispatch({ type: "fit", path: "mod_muzzle", itemId: "mod-muzzle" }));
     const edited = result.current.attachments;
     expect(edited).toEqual({ mod_stock: "mod-stock", mod_muzzle: "mod-muzzle" });
 
@@ -395,6 +395,73 @@ describe("useBuilderState seeding before live prices arrive", () => {
     pricesQuery = PRICES_READY;
     rerender();
     expect(result.current.attachments).toEqual(DEFAULT.attachments);
+  });
+});
+
+describe("useBuilderState undo", () => {
+  const loaded = () => {
+    presetsQuery = { data: PRESETS, isLoading: false, error: null };
+    pricesQuery = PRICES_READY;
+    treeQuery = {
+      data: tinyTree(WEAPON, [
+        { nameId: "mod_muzzle", items: ["mod-muzzle"] },
+        { nameId: "mod_stock", items: ["mod-stock"] },
+      ]),
+      isLoading: false,
+      error: null,
+    };
+    catalogQuery = { data: [part("mod-muzzle"), part("mod-stock")], isLoading: false, error: null };
+  };
+
+  it("takes back one change at a time, down to the build it started from", () => {
+    loaded();
+    const { result } = renderHook(() =>
+      useBuilderState(args({ initialBuild: saved(WEAPON, { mod_muzzle: "mod-muzzle" }) })),
+    );
+    expect(result.current.undo).toBeNull();
+    act(() => result.current.dispatch({ type: "fit", path: "mod_stock", itemId: "mod-stock" }));
+    act(() => result.current.dispatch({ type: "toggleLock", path: "mod_stock" }));
+    act(() => result.current.dispatch({ type: "takeOff", path: "mod_muzzle" }));
+    expect(result.current.aside.map((p) => p.itemId)).toEqual(["mod-muzzle"]);
+
+    act(() => result.current.undo?.());
+    expect(result.current.aside).toEqual([]);
+    expect(result.current.locked).toEqual(["mod_stock"]);
+    act(() => result.current.undo?.());
+    expect(result.current.locked).toEqual([]);
+    act(() => result.current.undo?.());
+    expect(result.current.attachments).toEqual({ mod_muzzle: "mod-muzzle" });
+    expect(result.current.undo).toBeNull();
+  });
+
+  it("goes back to the gun before a weapon change, but not to no gun", () => {
+    loaded();
+    const { result } = renderHook(() => useBuilderState(args()));
+    act(() => result.current.handleWeaponChange(WEAPON));
+    expect(result.current.undo).toBeNull();
+    act(() => result.current.handleWeaponChange("w-other"));
+    expect(result.current.attachments).toEqual({});
+    act(() => result.current.undo?.());
+    expect(result.current.weaponId).toBe(WEAPON);
+    expect(result.current.attachments).toEqual(PRAPOR.attachments);
+  });
+
+  it("redoes a seed once prices arrive as part of the same step", () => {
+    loaded();
+    presetsQuery = { data: UNPRICED, isLoading: false, error: null };
+    pricesQuery = idleQuery;
+    const kept = { mod_stock: "mod-stock" };
+    const { result, rerender } = renderHook(() =>
+      useBuilderState(args({ initialBuild: saved("w-other", kept) })),
+    );
+    act(() => result.current.handleWeaponChange(WEAPON));
+    presetsQuery = { data: PRESETS, isLoading: false, error: null };
+    pricesQuery = PRICES_READY;
+    rerender();
+    expect(result.current.attachments).toEqual(PRAPOR.attachments);
+    act(() => result.current.undo?.());
+    expect(result.current.weaponId).toBe("w-other");
+    expect(result.current.attachments).toEqual(kept);
   });
 });
 

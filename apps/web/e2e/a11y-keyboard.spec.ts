@@ -1,13 +1,12 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./upstream.js";
-import { pickWeapon, fitButton, fitPart, inspector, selectSlot } from "./builder-helpers.js";
 
 /**
  * Browser half of GitHub issue #174 — keyboard and screen-reader correctness.
  *
  * The jsdom suites (`apps/web/src/routes/__root.test.tsx`,
  * `packages/ui/src/components/dialog.test.tsx`) cover the state machines: which element has
- * focus, which ARIA attributes are set, what Escape does. Three things they cannot answer,
+ * focus, which ARIA attributes are set, what Escape does. Two things they cannot answer,
  * and this file exists for those:
  *
  *  1. **Real tab order.** jsdom's tab order is a library's reimplementation of the spec.
@@ -16,9 +15,6 @@ import { pickWeapon, fitButton, fitPart, inspector, selectSlot } from "./builder
  *  2. **Whether the skip link is actually revealed.** It is parked off-screen by a
  *     transform. jsdom runs no stylesheet, so it cannot see the transform, let alone that
  *     `:focus-visible` undoes it.
- *  3. **Whether arrow keys get past a disabled option.** `focus()` on a disabled button is a
- *     no-op only a real engine enforces, so a roving-focus list that includes one strands the
- *     user on the option above it.
  */
 
 /** The element the browser currently has focused, as role + accessible-ish name. */
@@ -77,35 +73,5 @@ test.describe("skip link (issue #174, defect 3)", () => {
     });
     expect(landed.insideHeader, "Tab after skipping went back into the header").toBe(false);
     expect(landed.insideMain).toBe(true);
-  });
-});
-
-test.describe("Builder slot tree arrow keys", () => {
-  test("ArrowDown skips a disabled (conflicting) option instead of stopping above it", async ({
-    page,
-  }) => {
-    await page.goto("/builder", { waitUntil: "networkidle" });
-    await pickWeapon(page);
-
-    await fitPart(page, "mod_reciever", /M4A1 5\.56x45 upper receiver/);
-    await fitPart(page, "mod_reciever/mod_barrel", /10\.3 inch barrel/);
-
-    await selectSlot(page, "mod_reciever/mod_handguard");
-    await expect(fitButton(page, /Aeroknox AX-15 10\.5 inch M-LOK handguard/)).toBeDisabled();
-
-    // An enabled option directly above a run of disabled ones, and the next enabled option.
-    const options = inspector(page).locator("[data-part-action]");
-    const disabled = await options.evaluateAll((buttons) =>
-      buttons.map((b) => (b as HTMLButtonElement).disabled),
-    );
-    const above = disabled.findIndex((d, k) => !d && disabled[k + 1] === true);
-    const below = disabled.findIndex((d, k) => k > above && !d);
-    expect(above, "an enabled option above a disabled one").toBeGreaterThanOrEqual(0);
-    expect(below, "an enabled option below it").toBeGreaterThan(above + 1);
-
-    await options.nth(above).focus();
-    await expect(options.nth(above)).toBeFocused();
-    await page.keyboard.press("ArrowDown");
-    await expect(options.nth(below)).toBeFocused();
   });
 });

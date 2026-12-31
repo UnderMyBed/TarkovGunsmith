@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { cn } from "./cn.js";
 
@@ -24,5 +25,16 @@ describe("cn", () => {
 
   it("preserves non-conflicting Tailwind utilities", () => {
     expect(cn("p-2", "m-4", "text-sm")).toBe("p-2 m-4 text-sm");
+  });
+
+  it("keeps every type-scale token beside a colour, and lets the last size win", () => {
+    const css = readFileSync("src/styles/index.css", "utf8");
+    const sizes = [...css.matchAll(/--text-(\d+):/g)].map((m) => m[1]!);
+    expect(sizes).toContain("13");
+    for (const size of sizes) {
+      const both = `text-${size} text-[var(--color-faint)]`;
+      expect(cn(both)).toBe(both);
+      expect(cn("text-sm", `text-${size}`)).toBe(`text-${size}`);
+    }
   });
 });

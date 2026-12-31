@@ -83,7 +83,7 @@ const UI_ONLY_CLASSES: ReadonlyArray<readonly [component: string, classes: reado
       "focus-visible:ring-[var(--color-primary)]",
     ],
   ],
-  ["stamp.tsx", ["border-[1.5px]", "px-2.5", "border-[var(--color-destructive)]"]],
+  ["stamp.tsx", ["border-[1.5px]", "border-[var(--color-destructive)]"]],
   ["skeleton.tsx", ["animate-pulse", "space-y-2"]],
   [
     "dialog.tsx",
