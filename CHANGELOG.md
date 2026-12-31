@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.3](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.27.2...v1.27.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* **og:** draw Cyrillic build names on share cards ([#322](https://github.com/UnderMyBed/TarkovGunsmith/issues/322)) ([8970e36](https://github.com/UnderMyBed/TarkovGunsmith/commit/8970e368eb54f7933d0e6619e5ffea09ebbfa8c9))
+
 ## [1.27.2](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.27.1...v1.27.2) (2026-12-30)
 
 
