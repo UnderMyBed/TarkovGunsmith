@@ -76,7 +76,8 @@ async function open(...locks: string[]) {
 
 const panel = () => within(screen.getByRole("region", { name: "Auto build" }));
 const picks = () => panel().findByRole("list", { name: "Builds to pick from" });
-const pick = async (name: RegExp) => within(await picks()).findByRole("button", { name });
+const pick = async (name: RegExp | ((name: string) => boolean)) =>
+  within(await picks()).findByRole("button", { name });
 
 describe("Auto build", () => {
   it("keeps the locked parts, says what it leaves out, and undo takes it back", async () => {
@@ -115,7 +116,7 @@ describe("Auto build", () => {
     await user.keyboard("{Enter}");
     expect(points[1]).toHaveAttribute("aria-pressed", "true");
     const figures = points[1]!.getAttribute("aria-label")!;
-    const card = await pick(new RegExp(figures.replace(/\./g, "\\.")));
+    const card = await pick((name) => name.includes(figures));
     expect(card).toHaveAttribute("aria-expanded", "true");
     expect(panel().getByRole("list", { name: "What changes" })).toBeInTheDocument();
   });

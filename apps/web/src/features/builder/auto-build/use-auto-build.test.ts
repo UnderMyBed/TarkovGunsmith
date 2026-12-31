@@ -40,11 +40,11 @@ function setup(...workers: ReturnType<typeof fakeWorker>[]) {
   const queue = [...workers];
   const start = vi.fn(() => queue.shift()! as unknown as AutoBuildWorker);
   const first = inputOf(1);
-  const hook = renderHook(
-    ({ input, open }: { input: AutoBuildInput | null; open: boolean }) =>
-      useAutoBuild(input, open, start),
-    { initialProps: { input: first, open: true } },
-  );
+  const initialProps: { input: AutoBuildInput | null; open: boolean } = {
+    input: first,
+    open: true,
+  };
+  const hook = renderHook(({ input, open }) => useAutoBuild(input, open, start), { initialProps });
   return { ...hook, start, first };
 }
 
