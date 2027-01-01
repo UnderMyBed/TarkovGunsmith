@@ -49,9 +49,9 @@ export function localFetchedAtStore(): FetchedAtStore {
 }
 
 /**
- * The site's game data: the ammo data, and the Builder's from the snapshot, priced from upstream's live items document in a
- * Web Worker (`prices.worker.ts`). Where `Worker` does not exist — Node, the unit tests — the
- * prices are fetched on the calling thread instead.
+ * The site's game data: the ammo data, and the Builder's from the snapshot, priced from
+ * upstream's live items document in a Web Worker (`prices.worker.ts`). Where `Worker` does not
+ * exist — Node, the unit tests — the prices are fetched on the calling thread instead.
  */
 export const builderData: BuilderDataSource = createBuilderDataSource({
   snapshotUrl: BUILDER_SNAPSHOT_URL,

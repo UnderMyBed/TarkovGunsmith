@@ -21,6 +21,7 @@ const SAPI_3 = "655746010177119f4a097ff7";
 const ESAPI_4 = "64afdcb83efdfea28601d041";
 const PM = "5448bd6b4bdc2dfc2f8b4569";
 const M4A1 = "5447a9cd4bdc2dbd208b4567";
+const ROCKET = "67446fdd752be02c220f27b3"; // the RShG-2's, published without properties
 const WORKBENCH = "5d484fda654e7600681d9315";
 
 interface RawItem {
@@ -183,6 +184,31 @@ describe("buildAmmoData over the captured documents", () => {
     expect(craftPrice()).toBeNull();
   });
 
+  it("reads a price of 0 as no price", async () => {
+    const { docs, item } = await captured();
+    const price = (id: string, kind: string) =>
+      build(docs)
+        .rounds.find((r) => r.id === id)!
+        .sources.find((s) => s.kind === kind)!.priceRUB;
+    item(KITE).buyFromTrader = [{ priceRUB: 0 }, { priceRUB: 6000 }];
+    expect(price(M855A1, "craft")).toBe(1372);
+    item(KITE).buyFromTrader = [{ priceRUB: 0 }];
+    item(KITE).avg24hPrice = 0;
+    item(KITE).lastLowPrice = 1500;
+    expect(price(M855A1, "craft")).toBe(1322);
+    item(KITE).lastLowPrice = 0;
+    expect(price(M855A1, "craft")).toBeNull();
+    item(M855).buyFromTrader[0]!.priceRUB = 0;
+    expect(price(M855, "cash")).toBeNull();
+  });
+
+  it("lists an offer that upstream sends twice once", async () => {
+    const { docs, item } = await captured();
+    const before = build(docs);
+    item(M855).buyFromTrader.push({ ...item(M855).buyFromTrader[0] });
+    expect(build(docs)).toEqual(before);
+  });
+
   it("holds the vests that protect the chest, and every plate they take", async () => {
     const data = build((await captured()).docs);
     const vest = (id: string) => data.vests.find((v) => v.id === id)!;
@@ -240,7 +266,7 @@ describe("buildAmmoData over the captured documents", () => {
   });
 
   it("gives each gun the caliber of the rounds it takes", async () => {
-    const { docs, item } = await captured();
+    const { docs, items, item } = await captured();
     const guns = () => build(docs).guns;
     expect(guns().find((g) => g.id === M4A1)).toEqual({
       id: M4A1,
@@ -252,7 +278,8 @@ describe("buildAmmoData over the captured documents", () => {
     item(PM).properties.caliber = "Caliber9x18PMM";
     expect(guns().find((g) => g.id === PM)!.caliber).toBe("Caliber9x18PM");
     // A gun whose ammo upstream publishes no figures for (the RShG-2) has nothing to show.
-    item("573719762459775a626ccbc1").properties = null as never;
+    items[ROCKET] = { id: ROCKET, types: ["ammo", "noFlea"], properties: null } as never;
+    item(PM).properties.defaultAmmo = ROCKET;
     expect(guns().some((g) => g.id === PM)).toBe(false);
   });
 
@@ -381,6 +408,32 @@ describe("buildAmmoData on drift", () => {
     ]);
   });
 
+  it("fails on ammo without properties, unless it is a box of it or the RShG-2's rocket", async () => {
+    const { docs, items, item } = await captured();
+    items[ROCKET] = { id: ROCKET, types: ["ammo", "noFlea"], properties: null } as never;
+    items["zz-box"] = { id: "zz-box", types: ["ammo", "ammoBox"], properties: null } as never;
+    expect(() => build(docs)).not.toThrow();
+    item(M855).properties = null as never;
+    delete (item(PS) as { properties?: unknown }).properties;
+    const problems = driftOf(() => build(docs));
+    expect(problems).toContain(`items/${M855}: is ammo and has no properties`);
+    expect(problems).toContain(`items/${PS}: is ammo and has no properties`);
+  });
+
+  it("fails on a quest without a name, when a round needs it", async () => {
+    const { docs, item, craftOf } = await captured();
+    const tasks = docs.tasks.tasks as Record<string, { name: string; normalizedName: string }>;
+    const gate = item(PS).buyFromTrader[0]!.taskUnlock as string;
+    const craftGate = craftOf(M855A1).taskUnlock as string;
+    tasks[gate]!.name = "";
+    tasks[craftGate]!.normalizedName = "";
+    const unread = Object.keys(tasks).find((id) => tasks[id]!.normalizedName === "setup")!;
+    tasks[unread]!.name = "";
+    expect(driftOf(() => build(docs))).toEqual(
+      [`tasks/${gate}: name is empty`, `tasks/${craftGate}: normalizedName is empty`].sort(),
+    );
+  });
+
   it("fails on names that are still translation keys", async () => {
     const { docs, item } = await captured();
     for (const id of [M855, AVS, SAPI_3, M4A1]) item(id).name = `${id} Name`;
@@ -432,7 +485,8 @@ describe("buildAmmoData on drift", () => {
   });
 
   it("does not read what it leaves out", async () => {
-    const { docs, item } = await captured();
+    const { docs, items, item } = await captured();
+    items["zz-null"] = null as never;
     item(FLARE).properties.damage = "none";
     item(FLARE).buyFromTrader[0]!.trader = "no-trader";
     docs.barters.push({ id: "unrelated", offeredItem: { item: FLARE } });
@@ -450,5 +504,50 @@ describe("buildAmmoData on drift", () => {
         .filter((what) => what !== "plates")
         .sort(),
     );
+  });
+
+  it("counts apart what one renamed field would empty", async () => {
+    const countsAfter = async (change: (c: Awaited<ReturnType<typeof captured>>) => void) => {
+      const c = await captured();
+      change(c);
+      const lines = driftOf(() => buildAmmoData(c.docs, "upstream"));
+      return Object.fromEntries(
+        lines.map((line): [string, number] => {
+          const [, what, count] = /^floors: (\w+) (\d+),/.exec(line)!;
+          return [what!, Number(count)];
+        }),
+      );
+    };
+    const clean = await countsAfter(() => {});
+    for (const what of ["traderQuests", "craftQuests", "pricedCrafts", "rigs", "bodyArmor"]) {
+      expect(clean[what], what).toBeGreaterThan(0);
+    }
+    expect(
+      await countsAfter(({ docs }) => {
+        for (const craft of docs.crafts as RawTrade[]) delete craft.taskUnlock;
+      }),
+    ).toEqual({ ...clean, craftQuests: 0 });
+    expect(
+      await countsAfter(({ items }) => {
+        for (const { buyFromTrader } of Object.values(items))
+          for (const offer of buyFromTrader ?? []) delete offer.taskUnlock;
+      }),
+    ).toEqual({ ...clean, traderQuests: 0 });
+    const withoutRigs = await countsAfter(({ items }) => {
+      for (const { properties } of Object.values(items))
+        if (properties?.propertiesType === "ItemPropertiesChestRig")
+          properties.propertiesType = "X";
+    });
+    expect(withoutRigs).toMatchObject({ rigs: 0, bodyArmor: clean.bodyArmor });
+    const unpriced = await countsAfter(({ docs }) => {
+      for (const craft of docs.crafts as RawTrade[])
+        for (const { item } of craft.requiredItems)
+          Object.assign((docs.items.items as Record<string, RawItem>)[item] ?? {}, {
+            avg24hPrice: null,
+            lastLowPrice: null,
+            buyFromTrader: [],
+          });
+    });
+    expect(unpriced).toMatchObject({ pricedCrafts: 0, craftSources: clean.craftSources });
   });
 });

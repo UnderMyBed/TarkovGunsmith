@@ -249,16 +249,15 @@ function slotShapeProblems(ownerId: string, raw: unknown): string[] {
  * Strict for everything the snapshot holds or derives from: every trader and task, and their
  * names (only the tasks that gate an offer or a round a tracked trader sells, the Gunsmith
  * quests and the quests before those are kept, and no more of them than a profile can record);
- * every Gunsmith quest's guns, limits,
- * parts, part types and requirements; every buildable weapon; every part a weapon's slots reach, its `conflictingSlotIds`
- * and `updated`; the slots of every reached item (`id`, `nameId`, `name`, `required`,
+ * every Gunsmith quest's guns, limits, parts, part types and requirements; every buildable
+ * weapon; every part a weapon's slots reach, its `conflictingSlotIds` and `updated`; the slots of every reached item (`id`, `nameId`, `name`, `required`,
  * `filters.allowedItems`); every preset's `baseItem`, and the `normalizedName` of each preset
  * of a snapshot item; every buildable weapon's presets, which must place into the slot graph
  * with exactly one default per weapon ({@link SELF_CONFLICTING_PRESETS} are left out instead);
- * every offer on those (cash, preset and barter: trader, quest gate,
- * loyalty level, price fields); every offer of a round; every barter rewarding one of them, a
- * preset of one, or a round, and each of its ingredients; and two copies of one seller's trader offer that disagree on
- * price. Names that are still translation keys are drift too: the translation document did
+ * every offer on those (cash, preset and barter: trader, quest gate, loyalty level, price
+ * fields); every offer of a round; every barter rewarding one of them, a preset of one, or a
+ * round, and each of its ingredients; and two copies of one seller's trader offer that disagree
+ * on price. Names that are still translation keys are drift too: the translation document did
  * not apply. Built from `upstream`, the categories behind every kind of part must
  * exist, and the snapshot must also meet {@link UPSTREAM_FLOORS}: a
  * renamed type or link makes rows vanish rather than fail to parse. Every problem is collected

@@ -174,29 +174,33 @@ page." rather than misreading the new file.
   and its flea price (unless it is banned from the flea). That is the day's average, or the lowest
   listing when there is none: a price that stands for a whole release must not follow one cheap
   listing. If an item has neither, as GP coins have not, the price is `null`. A craft's tools are
-  handed back, so they are not counted.
+  handed back, so they are not counted. A price of 0 upstream is no price.
 - Vests with the same short name, soft armor and plates are listed once, under the lowest id.
 - A gun's caliber is that of its default ammo. A gun whose ammo upstream publishes no figures for
   (the RShG-2) is left out.
 
-Strict for: every trader and task; every round held; every offer, barter and craft that gives one,
-with its seller, quest and ingredients; every chest vest, its front slots and their materials;
-every plate those take; every buildable gun's default ammo. Built from upstream it must also meet
-`AMMO_FLOORS` and stay within `AMMO_BUDGET`, both in
-`packages/tarkov-data/src/ammo-data/limits.ts`:
+Strict for: every trader and task; every round held, and any ammo but a box or the RShG-2's rocket
+that has no properties; every offer, barter and craft that gives one, with its seller, quest and
+ingredients; every chest vest, its front slots and their materials; every plate those take; every
+buildable gun's default ammo. Built from upstream it must also meet `AMMO_FLOORS` and stay within
+`AMMO_BUDGET`, both in `packages/tarkov-data/src/ammo-data/limits.ts`:
 
-| Count                   | Floor | Live, 2027-01-01 |
-| ----------------------- | ----- | ---------------- |
-| Rounds                  | 97    | 194              |
-| Trader offers           | 80    | 161              |
-| Barters                 | 13    | 27               |
-| Crafts                  | 14    | 29               |
-| Sources a quest opens   | 14    | 28               |
-| Craft tools             | 14    | 28               |
-| Vests with soft armor   | 30    | 61               |
-| Vests that take a plate | 29    | 58               |
-| Plates                  | 14    | 28               |
-| Guns                    | 83    | 166              |
+| Count                                   | Floor | Live, 2027-01-01 |
+| --------------------------------------- | ----- | ---------------- |
+| Rounds                                  | 97    | 194              |
+| Trader offers, priced                   | 80    | 161              |
+| Barters                                 | 13    | 27               |
+| Crafts                                  | 14    | 29               |
+| Crafts, priced                          | 14    | 29               |
+| Trader offers and barters a quest opens | 8     | 16               |
+| Crafts a quest opens                    | 6     | 12               |
+| Craft tools                             | 14    | 28               |
+| Vests with soft armor                   | 30    | 61               |
+| Vests that take a plate                 | 29    | 58               |
+| Armored rigs                            | 17    | 34               |
+| Body armor                              | 17    | 35               |
+| Plates                                  | 14    | 28               |
+| Guns                                    | 83    | 166              |
 
 | Measure         | Budget | Live, 2027-01-01 |
 | --------------- | ------ | ---------------- |
