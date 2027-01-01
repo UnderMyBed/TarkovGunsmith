@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { parseAmmoData } from "@tarkov/data";
+import { parseAmmoData, parseQuestData } from "@tarkov/data";
 import { test, expect } from "./upstream.js";
-import { fixtureItemCount } from "./upstream-fixtures.js";
+import { fixtureItemCount, fixtureQuestCount } from "./upstream-fixtures.js";
 import { openShared, problems, sharedNames, startBuild } from "./builder-helpers.js";
 
 /**
@@ -29,6 +29,17 @@ test.describe("Builder snapshot", () => {
     expect(ammo).toMatchObject({ source: "fixtures", dataAsOf: SNAPSHOT.dataAsOf });
     // Every captured round but the one signal flare.
     expect(ammo.rounds).toHaveLength(fixtureItemCount("ItemPropertiesAmmo") - 1);
+  });
+
+  test("is served with the quest data, built from the same captures", async ({ request }) => {
+    const response = await request.get("/data/quests.json");
+    expect(response.status()).toBe(200);
+    const data = parseQuestData(await response.json());
+    expect(data).toMatchObject({ source: "fixtures", dataAsOf: SNAPSHOT.dataAsOf });
+    expect(data.quests).toHaveLength(fixtureQuestCount());
+    const named = data.quests.find((quest) => quest.slug === "the-extortionist")!;
+    expect(named.name).toBe("The Extortionist");
+    expect(named.steps[0]!.keys.flat().map((id) => data.items[id]!.name)).toEqual(["Unknown key"]);
   });
 
   test("says when its data was taken and asks upstream for prices only", async ({ page }) => {

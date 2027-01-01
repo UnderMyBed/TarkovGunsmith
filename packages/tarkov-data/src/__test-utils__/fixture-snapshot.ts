@@ -8,6 +8,8 @@ import { createOfferResolver, type OfferResolver } from "../queries/shared/buy-f
 import type { WeaponTree } from "../queries/slot-graph.js";
 import type { WeaponListItem } from "../queries/weaponList.js";
 import { taskListItemSchema } from "../queries/tasks.js";
+import { buildQuestData, fetchQuestDocuments } from "../quest-data/generate.js";
+import type { QuestData } from "../quest-data/types.js";
 import { buildBuilderSnapshot, fetchSnapshotDocuments } from "../snapshot/generate.js";
 import { staticBuilderDataSource, type BuilderDataSource } from "../snapshot/source.js";
 import type { BuilderPrices, BuilderSnapshot } from "../snapshot/types.js";
@@ -31,12 +33,27 @@ export async function fixtureAmmoData(
   return buildAmmoData(await fetchAmmoDocuments(client), "fixtures");
 }
 
-/** A Builder data source over {@link fixtureSnapshot}, priced at the captures' prices, with their ammo data. */
+/** The quest data built from a client's documents through the real generator. */
+export async function fixtureQuestData(
+  client: TarkovJsonClient = fixtureClient(),
+): Promise<QuestData> {
+  return buildQuestData(await fetchQuestDocuments(client), "fixtures");
+}
+
+/**
+ * A Builder data source over {@link fixtureSnapshot}, priced at the captures' prices, with their
+ * ammo and quest data.
+ */
 export async function fixtureBuilderData(
   client: TarkovJsonClient = fixtureClient(),
 ): Promise<BuilderDataSource> {
   const { snapshot, prices } = await fixtureSnapshot(client);
-  return staticBuilderDataSource(snapshot, prices, await fixtureAmmoData(client));
+  return staticBuilderDataSource(
+    snapshot,
+    prices,
+    await fixtureAmmoData(client),
+    await fixtureQuestData(client),
+  );
 }
 
 /** The part catalog the Builder sees, priced at the captures' prices. */

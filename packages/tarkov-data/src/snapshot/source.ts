@@ -7,6 +7,8 @@ import {
 } from "../prices/fetch.js";
 import { parseAmmoData } from "../ammo-data/load.js";
 import type { AmmoData } from "../ammo-data/types.js";
+import { parseQuestData } from "../quest-data/load.js";
+import type { QuestData } from "../quest-data/types.js";
 import { parseBuilderSnapshot } from "./load.js";
 import type { BuilderPrices, BuilderSnapshot } from "./types.js";
 import { snapshotPriceIds } from "./views.js";
@@ -19,6 +21,8 @@ export interface BuilderDataSource {
   prices(): Promise<LivePrices>;
   /** The Ammo page's data. Loaded once per page, when first asked for. */
   ammo(): Promise<AmmoData>;
+  /** The Quests page's data. Loaded once per page, when first asked for. */
+  quests(): Promise<QuestData>;
 }
 
 /** The part of a `Worker` the price transport uses; a real `Worker` is one. */
@@ -49,6 +53,8 @@ export interface BuilderDataSourceOptions {
   readonly snapshotUrl: string;
   /** Where the ammo data is served, e.g. `/data/ammo.json`. */
   readonly ammoUrl: string;
+  /** Where the quest data is served, e.g. `/data/quests.json`. */
+  readonly questsUrl: string;
   /** The raw upstream items document prices are read from. */
   readonly itemsUrl: string;
   readonly fetchImpl?: typeof fetch;
@@ -127,7 +133,7 @@ function loadOnce<T>(
 /**
  * The SPA's data source.
  *
- * The snapshot and the ammo data come from the site itself. Prices come from upstream's `items`
+ * The snapshot, the ammo data and the quest data come from the site itself. Prices come from upstream's `items`
  * document, fetched without its `_en` translations — no price field is translated — and reduced
  * to a price table for the snapshot's ids: in a Web Worker when one is given, so the 17 MB
  * parse never runs on the main thread.
@@ -139,6 +145,7 @@ export function createBuilderDataSource(options: BuilderDataSourceOptions): Buil
   const {
     snapshotUrl,
     ammoUrl,
+    questsUrl,
     itemsUrl,
     fetchImpl,
     priceTtlMs = 3_600_000,
@@ -150,6 +157,7 @@ export function createBuilderDataSource(options: BuilderDataSourceOptions): Buil
 
   const snapshot = loadOnce(snapshotUrl, doFetch, parseBuilderSnapshot);
   const ammo = loadOnce(ammoUrl, doFetch, parseAmmoData);
+  const quests = loadOnce(questsUrl, doFetch, parseQuestData);
   let priceEntry: { at: number; promise: Promise<LivePrices> } | undefined;
 
   const prices = (): Promise<LivePrices> => {
@@ -178,14 +186,15 @@ export function createBuilderDataSource(options: BuilderDataSourceOptions): Buil
     return promise;
   };
 
-  return { snapshot, prices, ammo };
+  return { snapshot, prices, ammo, quests };
 }
 
-/** A data source over values already in hand, for tests. Without `ammo`, asking for it fails. */
+/** A data source over values already in hand, for tests. Asking for one it was not given fails. */
 export function staticBuilderDataSource(
   snapshot: BuilderSnapshot,
   prices: BuilderPrices,
   ammo?: AmmoData,
+  quests?: QuestData,
 ): BuilderDataSource {
   const live: LivePrices = {
     table: prices.prices,
@@ -199,5 +208,9 @@ export function staticBuilderDataSource(
       ammo === undefined
         ? Promise.reject(new Error("This data source was given no ammo data"))
         : Promise.resolve(ammo),
+    quests: () =>
+      quests === undefined
+        ? Promise.reject(new Error("This data source was given no quest data"))
+        : Promise.resolve(quests),
   };
 }

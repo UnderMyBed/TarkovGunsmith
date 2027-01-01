@@ -30,6 +30,8 @@ export interface ItemsDocument {
 /** The upstream tasks document. */
 export interface TasksDocument {
   tasks: Record<string, unknown>;
+  /** Prestige levels, which a quest names by id. */
+  prestige?: unknown;
 }
 
 /**

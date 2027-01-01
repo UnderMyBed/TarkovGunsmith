@@ -6,6 +6,8 @@
  *                               read it.
  *   - `ammo.json`             — rounds and how to get them, vests, plates and guns; the SPA
  *                               loads it for the Ammo page.
+ *   - `quests.json`           — every quest, its steps, needs and rewards; the SPA loads it for
+ *                               the Quests page.
  *
  * `TARKOV_SNAPSHOT_SOURCE` picks the documents:
  *
@@ -18,8 +20,8 @@
  *
  * Generation is strict: any record that no longer matches the schemas fails the build with
  * every problem listed, rather than shipping a file with rows missing. So does a file
- * over its budget (`SNAPSHOT_BUDGET`, `AMMO_BUDGET`); the release deploy runs this script, so
- * the budgets are a deploy gate.
+ * over its budget (`SNAPSHOT_BUDGET`, `AMMO_BUDGET`, `QUEST_BUDGET`); the release deploy runs this
+ * script, so the budgets are a deploy gate.
  *
  *   TARKOV_SNAPSHOT_SOURCE=upstream pnpm exec tsx scripts/builder-snapshot.ts
  *   pnpm exec tsx scripts/builder-snapshot.ts --default-source=upstream
@@ -30,9 +32,12 @@ import {
   AMMO_BUDGET,
   buildAmmoData,
   buildBuilderSnapshot,
+  buildQuestData,
   createTarkovClient,
-  fetchAmmoDocuments,
+  fetchQuestDocuments,
+  packQuestData,
   packSnapshot,
+  QUEST_BUDGET,
   SNAPSHOT_BUDGET,
   SnapshotDriftError,
   type SnapshotSource,
@@ -104,19 +109,22 @@ async function main(): Promise<void> {
     { requireTranslations: true },
   );
   process.stdout.write(`game data: reading ${source} documents\n`);
-  const documents = await fetchAmmoDocuments(client);
+  const documents = await fetchQuestDocuments(client);
   const { snapshot, prices } = buildBuilderSnapshot(documents, source);
   const ammo = buildAmmoData(documents, source);
+  const quests = buildQuestData(documents, source);
   mkdirSync(OUT_DIR, { recursive: true });
   const snapshotSize = write("builder-snapshot.json", packSnapshot(snapshot));
   write("builder-prices.json", prices);
   const ammoSize = write("ammo.json", ammo);
+  const questSize = write("quests.json", packQuestData(quests));
   process.stdout.write(
     `  ${snapshot.weapons.length} weapons, ${snapshot.parts.length} parts, ` +
-      `${ammo.rounds.length} rounds, data as of ${snapshot.dataAsOf}\n`,
+      `${ammo.rounds.length} rounds, ${quests.quests.length} quests, data as of ${snapshot.dataAsOf}\n`,
   );
   checkBudget("builder-snapshot.json", snapshotSize, SNAPSHOT_BUDGET, "snapshot");
   checkBudget("ammo.json", ammoSize, AMMO_BUDGET, "ammo-data");
+  checkBudget("quests.json", questSize, QUEST_BUDGET, "quest-data");
 }
 
 try {

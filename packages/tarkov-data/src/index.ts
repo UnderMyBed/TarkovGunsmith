@@ -131,6 +131,22 @@ export { AMMO_BUDGET, AMMO_FLOORS } from "./ammo-data/limits.js";
 export { parseAmmoData } from "./ammo-data/load.js";
 export { useAmmoData } from "./hooks/useAmmoData.js";
 
+// Quest data (build-time game data)
+export type {
+  Quest,
+  QuestData,
+  QuestItems,
+  QuestRewards,
+  QuestStatus,
+  QuestStep,
+  QuestUnlock,
+} from "./quest-data/types.js";
+export { buildQuestData, fetchQuestDocuments } from "./quest-data/generate.js";
+export { QUEST_BUDGET, QUEST_FLOORS } from "./quest-data/limits.js";
+export { packQuestData } from "./quest-data/packed.js";
+export { parseQuestData } from "./quest-data/load.js";
+export { useQuestData } from "./hooks/useQuestData.js";
+
 // Builder snapshot (build-time game data)
 export { BUILDER_SNAPSHOT_SCHEMA } from "./snapshot/types.js";
 export type {
