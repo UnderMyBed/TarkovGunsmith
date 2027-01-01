@@ -80,11 +80,11 @@ accuracy modifiers out, so nothing confirms the factor matches the game.
   (`apps/web/src/features/builder/auto-build/auto-build.worker.ts`).
 - **Tests:** unit tests per module; `solve.property.test.ts` checks 400 random problems against
   a brute-force oracle; `optimize.property.test.ts` does the same from upstream-shaped records,
-  with and without locks, mixed goals, needs and left-out parts; `goldens.test.ts` runs real M4A1, AKM and RSASS records
-  (`src/__fixtures__/goldens.json`, written by `scripts/optimizer-goldens.ts`) and pins the
-  optima an independent MILP found; `find-build.property.test.ts` checks `findBuild` on 500 random weapons
-  against a brute-force oracle. Coverage is enforced at 100% lines, branches, functions and
-  statements.
+  with and without locks, mixed goals, needs and left-out parts; `goldens.test.ts` runs real
+  M4A1, AKM and RSASS records (`src/__fixtures__/goldens.json`, written by
+  `scripts/optimizer-goldens.ts`) and pins the optima an independent MILP found;
+  `find-build.property.test.ts` checks `findBuild` on 500 random weapons against a brute-force
+  oracle. Coverage is enforced at 100% lines, branches, functions and statements.
 - **No React.** UI integration lives in `apps/web/src/features/builder/`: `auto-build/` for
   `optimize`, `quest/` for `findBuild`.
 

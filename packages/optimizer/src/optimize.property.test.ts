@@ -295,6 +295,7 @@ describe("optimize — exact against brute force, from upstream-shaped records",
       budget: 0,
       alone: 0,
       together: 0,
+      locksToo: 0,
     };
     const reasons = new Map<string, number>();
     for (let t = 0; t < CASES; t++) {
@@ -335,6 +336,8 @@ describe("optimize — exact against brute force, from upstream-shaped records",
       const all = [...needs.keys()];
       // The locks stay unless they too stop every build.
       const kept = exists({ budget: true, dropPins, dropNeeds: new Set(all) });
+      expect(result.locksToo, label).toBe(!kept);
+      if (!kept) tally.locksToo++;
       const without = (drop: readonly number[]) =>
         exists({
           budget: true,

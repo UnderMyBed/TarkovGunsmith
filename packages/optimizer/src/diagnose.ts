@@ -28,6 +28,15 @@ type Failure = Exclude<
 export const rub = (amount: number): string => `₽${new Intl.NumberFormat("en-US").format(amount)}`;
 
 /**
+ * Which complete builds a message about them speaks of, to follow "complete build": the search
+ * only looks at those that meet the needs and have no part left out. `""` with neither asked.
+ */
+function scope(problem: Problem, everything = "everything else"): string {
+  if (problem.needs !== 0) return ` with ${everything} you asked for`;
+  return problem.excluded.size > 0 ? " without the parts you left out" : "";
+}
+
+/**
  * The cheapest build that keeps the pins, with no budget, or `null` when there is none. Every
  * stat zeroed and every key blank rates all builds alike, so price decides, and the search has
  * no objective to bound: far faster than solving for it.
@@ -83,17 +92,14 @@ export function diagnose(
   if (problem.budget !== undefined && cheapest !== null) {
     const price = cheapest.point.price;
     if (price < UNKNOWN_PRICE) {
-      const asked =
-        problem.needs !== 0
-          ? " with everything you asked for"
-          : problem.locks.size > 0
-            ? " that keeps your locked parts"
-            : "";
+      // What was asked for includes the locks.
+      const locked =
+        problem.needs === 0 && problem.locks.size > 0 ? " that keeps your locked parts" : "";
       return {
         ok: false,
         reason: "infeasible-budget",
         cause: "over-budget",
-        message: `The cheapest complete build${asked} costs ${rub(price)}, over the ${rub(problem.budget)} budget.`,
+        message: `The cheapest complete build${locked}${scope(problem, "everything")} costs ${rub(price)}, over the ${rub(problem.budget)} budget.`,
       };
     }
     return unknownPriceVerdict(problem, tree, catalog, deadline);
@@ -114,7 +120,7 @@ export function diagnose(
       ok: false,
       reason: "pin-conflict",
       paths: broken.map(([path]) => path),
-      message: `No complete build keeps every pin. Unpin ${names.join(", ")} and run it again.`,
+      message: `No complete build${scope(problem)} keeps every pin. Unpin ${names.join(", ")} and run it again.`,
     };
   }
   const asked = askedConflict(problem, tree, catalog, deadline, false);
@@ -208,11 +214,11 @@ function askedConflict(
     const found = cheapestBuild({ ...problem, ...change }, tree, catalog, deadline);
     return found !== null && (!priced || found.point.price < UNKNOWN_PRICE);
   };
-  const known = priced ? "with a known price " : "";
+  const known = priced ? " with a known price" : "";
   const { locks } = problem;
   const { pins } = NOTHING_ASKED;
 
-  const needsConflict = (kept: Partial<Problem>): Failure | null => {
+  const needsConflict = (kept: Partial<Problem>, locksToo: boolean): Failure | null => {
     const all = Array.from({ length: 32 - Math.clz32(problem.needs) }, (_, i) => i);
     const undo = toUndo(all, (left) =>
       works({ ...kept, pins, needs: left.reduce((bits, i) => bits | (1 << i), 0) }),
@@ -223,7 +229,8 @@ function askedConflict(
       reason: "needs-conflict",
       needs: undo.items,
       alone: undo.alone,
-      message: `No complete build ${known}has everything you asked for.`,
+      locksToo,
+      message: `No complete build${known} has everything you asked for.`,
     };
   };
 
@@ -235,13 +242,14 @@ function askedConflict(
     const { items: paths, alone } = undo;
     const names = [...new Set(paths.map((p) => catalog.get(locks.get(p)!)?.name ?? locks.get(p)!))];
     const oneOf = alone && names.length > 1 ? "one of " : "";
+    const which = priced && scope(problem) !== "" ? `${known} and` : known;
     const fix = `Unlock ${oneOf}${names.join(", ")} and run it again.`;
     return {
       ok: false,
       reason: "lock-conflict",
       paths,
       alone,
-      message: `No complete build ${known}keeps every locked part. ${fix}`,
+      message: `No complete build${which}${scope(problem)} keeps every locked part. ${fix}`,
     };
   };
 
@@ -251,14 +259,14 @@ function askedConflict(
     return {
       ok: false,
       reason: "excluded-conflict",
-      message: `Every complete build ${known}needs a part you left out.`,
+      message: `Every complete build${known} needs a part you left out.`,
     };
   };
 
   return (
-    needsConflict({}) ??
+    needsConflict({}, false) ??
     lockConflict() ??
-    (locks.size > 0 ? needsConflict({ locks: NOTHING_ASKED.locks }) : null) ??
+    (locks.size > 0 ? needsConflict({ locks: NOTHING_ASKED.locks }, true) : null) ??
     excludedConflict()
   );
 }
@@ -286,8 +294,8 @@ function toUndo<T>(
 }
 
 /** The refusal for builds that keep the pins having no known price. */
-export const KEEPS_PINS =
-  "No complete build that keeps your pins has a known price on this profile, so none can be shown to fit a budget.";
+export const keepsPins = (problem: Problem): string =>
+  `No complete build${scope(problem)} that keeps your pins has a known price on this profile, so none can be shown to fit a budget.`;
 
 /**
  * Why no build that keeps the pins has a known price, when none does, by what the user can
@@ -330,7 +338,7 @@ export function unknownPriceVerdict(
         reason: "infeasible-budget",
         cause: "pins",
         paths: broken,
-        message: KEEPS_PINS,
+        message: keepsPins(problem),
       };
     }
   }

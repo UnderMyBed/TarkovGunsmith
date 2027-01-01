@@ -3,7 +3,7 @@ import { weaponSpec } from "@tarkov/ballistics";
 import {
   cheapestBuild,
   diagnose,
-  KEEPS_PINS,
+  keepsPins,
   rub,
   unknownPriceVerdict,
   unpricedPins,
@@ -69,7 +69,7 @@ function refuseBudget(
       reason: "infeasible-budget",
       cause: "pins",
       paths: pinned,
-      message: KEEPS_PINS,
+      message: keepsPins(problem),
     },
   };
 }
@@ -138,8 +138,9 @@ function unpricedLocks(problem: Problem, attachments: Found["attachments"]): str
 
 /**
  * The best build for the objective, exactly: no build that fills every required slot, has no
- * clashing parts, keeps the pins and the locks and fits the budget does better on the
- * objective, and among those that tie none is cheaper, and among those none has fewer parts.
+ * clashing parts, keeps the pins and the locks, has a part from each of the needs and none of
+ * the parts left out (unless locked there) and fits the budget does better on the objective, and
+ * among those that tie none is cheaper, and among those none has fewer parts.
  * See `search.ts` for how.
  */
 export function optimize(input: OptimizationInput): OptimizationResult {

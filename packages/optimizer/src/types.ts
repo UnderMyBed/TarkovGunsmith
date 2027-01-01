@@ -133,7 +133,10 @@ export type OptimizationResult =
       readonly message: string;
     }
   | {
-      /** Complete builds exist, but none that keeps every pin. */
+      /**
+       * Complete builds that meet the needs, with no part left out, exist, but none that keeps
+       * every pin.
+       */
       readonly ok: false;
       readonly reason: "pin-conflict";
       readonly paths: readonly string[];
@@ -141,9 +144,9 @@ export type OptimizationResult =
     }
   | {
       /**
-       * Complete builds exist, but none keeps every locked part (or, under a budget, none that
-       * does has a known price). With `alone`, unlocking any one of `paths` is enough;
-       * otherwise `paths` are to be unlocked together.
+       * Complete builds that meet the needs, with no part left out, exist, but none keeps every
+       * locked part (or, under a budget, none that does has a known price). With `alone`,
+       * unlocking any one of `paths` is enough; otherwise `paths` are to be unlocked together.
        */
       readonly ok: false;
       readonly reason: "lock-conflict";
@@ -153,14 +156,17 @@ export type OptimizationResult =
     }
   | {
       /**
-       * Complete builds exist, but none has a part from each of the `needs` (or, under a budget,
-       * none that does has a known price). `needs` are indexes into the constraint's. With
-       * `alone`, dropping any one of them is enough; otherwise they are to be dropped together.
+       * Complete builds with no part left out exist, but none has a part from each of the needs
+       * (or, under a budget, none that does has a known price). `needs` are indexes
+       * into the constraint's. With `alone`, dropping any one of them is enough; otherwise they
+       * are to be dropped together. With `locksToo`, the locks stop every such build as well, so
+       * after that some of them have to be undone too.
        */
       readonly ok: false;
       readonly reason: "needs-conflict";
       readonly needs: readonly number[];
       readonly alone: boolean;
+      readonly locksToo: boolean;
       readonly message: string;
     }
   | {
@@ -174,8 +180,8 @@ export type OptimizationResult =
     }
   | {
       /**
-       * No complete build fits the budget: the cheapest one, or the gun alone, costs more.
-       * Only a larger budget, or none, helps.
+       * No complete build fits the budget: the gun alone costs more, or the cheapest build that
+       * keeps the pins and locks, meets the needs and has no part left out does.
        */
       readonly ok: false;
       readonly reason: "infeasible-budget";
@@ -184,9 +190,10 @@ export type OptimizationResult =
     }
   | {
       /**
-       * No complete build that keeps the pins has a known price, so none can be shown to fit
-       * the budget. Lifting the pins at `paths` gives one that does — or, when the run ran
-       * out of time finding out, `paths` are pins every build that keeps them leaves unpriced.
+       * No complete build that keeps the pins, meets the needs and has no part left out has a
+       * known price, so none can be shown to fit the budget. Lifting the pins at `paths` gives
+       * one that does — or, when the run ran out of time finding out, `paths` are pins every
+       * build that keeps them leaves unpriced.
        */
       readonly ok: false;
       readonly reason: "infeasible-budget";

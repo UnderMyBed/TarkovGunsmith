@@ -382,9 +382,10 @@ const UNPRICED_OFFER: BuyForEntry = offer(null, 1);
 /**
  * How the Builder scores this build, or `null` when it is not one the optimizer may return:
  * a conflict, an empty required slot, an orphan, a broken pin, a need nothing on it meets, a
- * part left out (unless locked there), a part no weapon path can get, or over the budget. A part kept on a pin skips the availability gate: where the profile
- * cannot buy it, it is priced as a listing of unknown price, as the optimizer places it. A
- * locked part no price is known for costs nothing.
+ * part left out (unless locked there), a part no weapon path can get, or over the budget. A part
+ * kept on a pin skips the availability gate: where the profile cannot buy it, it is priced as a
+ * listing of unknown price, as the optimizer places it. A locked part no price is known for
+ * costs nothing.
  */
 /** What the page's price rule says the build costs, or `null` when some part has no known price. */
 export function pagePrice(

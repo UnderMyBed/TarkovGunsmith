@@ -1478,6 +1478,7 @@ describe("optimize — must-haves and left-out parts", () => {
       reason: "needs-conflict",
       needs: [1],
       alone: true,
+      locksToo: false,
       message: MISSING,
     });
     // The gun alone is over this budget, but no budget would help.
@@ -1518,21 +1519,118 @@ describe("optimize — must-haves and left-out parts", () => {
     expect(run({ ...gun, needs: [["can"]], pins: { muzzle: null, rail: "plain" } })).toMatchObject({
       reason: "pin-conflict",
       paths: ["muzzle"],
-      message: "No complete build keeps every pin. Unpin the empty muzzle slot and run it again.",
+      message:
+        "No complete build with everything else you asked for keeps every pin. Unpin the empty muzzle slot and run it again.",
     });
     expect(run({ ...gun, needs: [["can"]], locks: { muzzle: "brake" } })).toMatchObject({
       reason: "needs-conflict",
       needs: [0],
+      locksToo: false,
     });
     const gone = { "gone/slot": "lamp" };
     expect(run({ ...gun, needs: [["can"]], locks: gone })).toMatchObject({
       reason: "lock-conflict",
       paths: ["gone/slot"],
     });
-    // Neither goes away by dropping the other.
-    expect(run({ ...gun, needs: [["can"], ["ghost"]], locks: gone })).toMatchObject({
+    // With the must-have dropped, the lock still stops every build.
+    const both = { ...gun, locks: gone };
+    expect(run({ ...both, needs: [["can"], ["ghost"]] })).toMatchObject({
       reason: "needs-conflict",
       needs: [1],
+      alone: true,
+      locksToo: true,
+    });
+    expect(run({ ...both, needs: [["can"]] })).toMatchObject({ reason: "lock-conflict" });
+  });
+
+  describe("says which builds it looked at", () => {
+    const needs = [["can"]];
+    const excluded = ["plain"];
+    const wishes = [
+      { needs, says: "with everything else you asked for" },
+      { needs, excluded, says: "with everything else you asked for" },
+      { excluded, says: "without the parts you left out" },
+    ];
+    // Priced itself, over a slot that only a part of unknown price fills.
+    const vague = {
+      slotTree: tree([
+        { nameId: "muzzle", items: ["brake", "can"] },
+        {
+          nameId: "rail",
+          items: ["plain", ["mount", [{ nameId: "base", required: true, items: ["foot"] }]]],
+        },
+      ]),
+      parts: [...parts, part("mount"), part("foot", { price: null })],
+      budgetRub: 50_000,
+    };
+
+    it.each(wishes)("when pins clash ($says)", ({ says, ...wish }) => {
+      const clash = [...parts, part("butt", { conflicts: ["lit"] })];
+      expect(
+        run({
+          slotTree: withStock(["butt"]),
+          parts: clash,
+          pins: { rail: "lit", stock: "butt" },
+          ...wish,
+        }),
+      ).toMatchObject({
+        reason: "pin-conflict",
+        message: `No complete build ${says} keeps every pin. Unpin lit and run it again.`,
+      });
+    });
+
+    it.each(wishes)("when locks stop every build ($says)", ({ says, ...wish }) => {
+      expect(run({ ...gun, locks: { "gone/slot": "lamp" }, ...wish })).toMatchObject({
+        reason: "lock-conflict",
+        message: `No complete build ${says} keeps every locked part. Unlock lamp and run it again.`,
+      });
+    });
+
+    it.each(wishes)("when locks leave no known price ($says)", ({ says, ...wish }) => {
+      expect(run({ ...vague, locks: { rail: "mount" }, ...wish })).toMatchObject({
+        reason: "lock-conflict",
+        message: `No complete build with a known price and ${says} keeps every locked part. Unlock mount and run it again.`,
+      });
+    });
+
+    it.each(wishes)("when pins leave no known price ($says)", ({ says, ...wish }) => {
+      expect(run({ ...vague, pins: { rail: "mount" }, ...wish })).toMatchObject({
+        reason: "infeasible-budget",
+        cause: "pins",
+        message: `No complete build ${says} that keeps your pins has a known price on this profile, so none can be shown to fit a budget.`,
+      });
+    });
+
+    it("when a part pinned on the gun itself has no known price and time runs out", () => {
+      vi.spyOn(Date, "now").mockReturnValueOnce(0).mockReturnValue(10_000);
+      const pinned = { parts: withPart(part("brake", { price: null })), pins: { muzzle: "brake" } };
+      expect(run({ ...gun, ...pinned, budgetRub: 50_000, excluded })).toMatchObject({
+        cause: "pins",
+        message:
+          "No complete build without the parts you left out that keeps your pins has a known price on this profile, so none can be shown to fit a budget.",
+      });
+    });
+
+    it("when the cheapest build without the left-out parts is over budget", () => {
+      const stocked = {
+        slotTree: withStock(["butt", "dear"]),
+        parts: [...parts, part("butt", { price: 100 }), part("dear", { price: 3000 })],
+        excluded: ["butt"],
+        budgetRub: SMALL_WEAPON_PRICE + 200,
+      };
+      const costs = "costs ₽13,000, over the ₽10,200 budget.";
+      expect(run(stocked)).toEqual({
+        ok: false,
+        reason: "infeasible-budget",
+        cause: "over-budget",
+        message: `The cheapest complete build without the parts you left out ${costs}`,
+      });
+      expect(run({ ...stocked, locks: { stock: "dear" } })).toHaveProperty(
+        "message",
+        `The cheapest complete build that keeps your locked parts without the parts you left out ${costs}`,
+      );
+      // With the part allowed back a build fits.
+      expect(run({ ...stocked, excluded: [] }).ok).toBe(true);
     });
   });
 
