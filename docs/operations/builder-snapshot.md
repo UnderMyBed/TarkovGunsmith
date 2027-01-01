@@ -194,6 +194,8 @@ size budget in [`limits.ts`](../../packages/tarkov-data/src/ammo-data/limits.ts)
 - A "find" step and the "hand over" step for the same items and count are one step.
 - Factory and Night Factory are one map, and so are the versions of Ground Zero and of The Lab.
   A map that only the step's text names counts too. Arena is known only that way.
+- A quest may wait for a number of a list of quests (upstream's `questPool`). One held back by a
+  game variable or a dialogue that upstream doesn't explain is marked `hidden`.
 - Quests that share a name get what sets them apart in brackets.
 - Upstream doesn't say what some steps ask the player to wear, nor what fails some quests. Those
   texts are written by hand, by upstream id, in `gear.ts` and `wording.ts`. An id upstream no

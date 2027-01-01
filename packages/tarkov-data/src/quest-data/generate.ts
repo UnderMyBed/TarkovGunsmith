@@ -222,12 +222,16 @@ export function buildQuestData(docs: QuestDocuments, source: SnapshotSource): Qu
         quest: slugOf(task, at, "comes after"),
         statuses: status,
       })),
-      hidden:
-        hidden.length === 0
-          ? null
-          : hidden.every((type) => type === "dialogue")
-            ? "dialogue"
-            : "variable",
+      pools: raw.otherRequirements.flatMap((other) =>
+        other.type === "questPool"
+          ? [{ atLeast: other.value, quests: other.quests.map((q) => slugOf(q, at, "counts")) }]
+          : [],
+      ),
+      hidden: hidden.includes("globalVariable")
+        ? "variable"
+        : hidden.includes("dialogue")
+          ? "dialogue"
+          : null,
       steps: stepsOf(raw.objectives, at),
       failsWith: raw.failConditions.flatMap((c) =>
         "task" in c ? [slugOf(c.task, at, "fails with")] : [],
@@ -298,6 +302,7 @@ export function questCounts(quests: readonly Quest[]) {
     afterComplete: waiting("complete"),
     afterActive: waiting("active"),
     afterFailed: waiting("failed"),
+    pools: count(quests, (q) => q.pools.length > 0),
     hiddenVariable: count(quests, (q) => q.hidden === "variable"),
     hiddenDialogue: count(quests, (q) => q.hidden === "dialogue"),
     failsWith: count(quests, (q) => q.failsWith.length > 0),

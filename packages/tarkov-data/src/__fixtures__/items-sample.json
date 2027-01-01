@@ -30644,6 +30644,31 @@
           "id": "70726573657400000000001f",
           "name": "70726573657400000000001f Name",
           "shortName": "70726573657400000000001f ShortName"
+        },
+        "56742c2e4bdc2d95058b456d": {
+          "id": "56742c2e4bdc2d95058b456d",
+          "name": "56742c2e4bdc2d95058b456d Name",
+          "shortName": "56742c2e4bdc2d95058b456d ShortName"
+        },
+        "590c621186f774138d11ea29": {
+          "id": "590c621186f774138d11ea29",
+          "name": "590c621186f774138d11ea29 Name",
+          "shortName": "590c621186f774138d11ea29 ShortName"
+        },
+        "5913611c86f77479e0084092": {
+          "id": "5913611c86f77479e0084092",
+          "name": "5913611c86f77479e0084092 Name",
+          "shortName": "5913611c86f77479e0084092 ShortName"
+        },
+        "593aa4be86f77457f56379f8": {
+          "id": "593aa4be86f77457f56379f8",
+          "name": "593aa4be86f77457f56379f8 Name",
+          "shortName": "593aa4be86f77457f56379f8 ShortName"
+        },
+        "59e35ef086f7741777737012": {
+          "id": "59e35ef086f7741777737012",
+          "name": "59e35ef086f7741777737012 Name",
+          "shortName": "59e35ef086f7741777737012 ShortName"
         }
       },
       "armorMaterials": {
@@ -33486,6 +33511,16 @@
     "5d025cc1d7ad1a53845279ef Description": "The Ergo PSG-1 style pistol grip can be installed on any weapon compatible with AR-15 grips.",
     "5dfe6104585a0c3e995c7b82 Description": "The Advance Dual Optic (ADO) 3X-9X variable magnification scope with a 42mm objective lens. The ADO Scope features an integrated Red Dot Reflex Optic on top of the scope body. Manufactured by NcSTAR.",
     "6357c98711fb55120211f7e1 Description": "A single-shot 40mm underbarrel grenade launcher, designed for installation on M16 and M4 assault rifles.",
-    "655df24fdf80b12750626d0a Description": "The Stark SE-5 Express Forward tactical grip enables a more natural grip against the barrel axis. Thanks to that, it reduces recoil and improves the weapon control. Flat Dark Earth version."
+    "655df24fdf80b12750626d0a Description": "The Stark SE-5 Express Forward tactical grip enables a more natural grip against the barrel axis. Thanks to that, it reduces recoil and improves the weapon control. Flat Dark Earth version.",
+    "56742c2e4bdc2d95058b456d Name": "Zibbo lighter",
+    "56742c2e4bdc2d95058b456d ShortName": "Zibbo",
+    "590c621186f774138d11ea29 Name": "Secure Flash drive",
+    "590c621186f774138d11ea29 ShortName": "Flash drive",
+    "5913611c86f77479e0084092 Name": "Trailer park portable cabin key",
+    "5913611c86f77479e0084092 ShortName": "Cabin",
+    "593aa4be86f77457f56379f8 Name": "Dorm room 303 key",
+    "593aa4be86f77457f56379f8 ShortName": "Dorm 303",
+    "59e35ef086f7741777737012 Name": "Pack of screws",
+    "59e35ef086f7741777737012 ShortName": "Screws"
   }
 }

@@ -34,5 +34,7 @@ describe("parseQuestData", () => {
       "quests.json has no traders map",
     );
     expect(() => parseQuestData({ ...file, items: [] })).toThrow(/no item at position/);
+    const quests = [{ ...(file.quests as object[])[0], pools: [{ atLeast: 1, quests: [999] }] }];
+    expect(() => parseQuestData({ ...file, quests })).toThrow(/no quest at position 999/);
   });
 });

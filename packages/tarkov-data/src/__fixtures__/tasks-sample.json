@@ -7282,10 +7282,21 @@
           "otherRequirements": [
             {
               "id": "6a705e229056ca220534c604",
-              "type": "globalVariable",
-              "variableId": "6a59f3ba06c8949abad30871",
+              "type": "questPool",
+              "value": 3,
               "compareMethod": ">=",
-              "value": 3
+              "quests": [
+                "596b36c586f77450d6045ad2",
+                "657315e270bb0b8dba00cc48",
+                "675c3582f6ddc329a90f9c6d",
+                "5979ed3886f77431307dc512",
+                "5979eee086f774311955e614",
+                "596b43fb86f77457ca186186",
+                "658027799634223183395339",
+                "5979f8bb86f7743ec214c7a6",
+                "5b47926a86f7747ccc057c15"
+              ],
+              "variableId": "6a59f3ba06c8949abad30871"
             }
           ],
           "factionName": "Any",
@@ -13135,6 +13146,741 @@
             "traderDialogueUnlock": [],
             "locationUnlock": []
           }
+        },
+        "596b36c586f77450d6045ad2": {
+          "id": "596b36c586f77450d6045ad2",
+          "name": "596b36c586f77450d6045ad2 name",
+          "normalizedName": "supplier",
+          "trader": "58330581ace78e27b8b10cee",
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Supplier",
+          "minPlayerLevel": 0,
+          "taskRequirements": [],
+          "traderRequirements": [],
+          "otherRequirements": [
+            {
+              "id": "6a5a8e2360cf004801084b67",
+              "type": "dialogue",
+              "traders": ["58330581ace78e27b8b10cee"]
+            }
+          ],
+          "factionName": "Any",
+          "kappaRequired": false,
+          "experience": 3000,
+          "objectives": [
+            {
+              "id": "597867e986f7741b265c6bd3",
+              "type": "giveItem",
+              "description": "597867e986f7741b265c6bd3",
+              "count": 1,
+              "optional": false,
+              "items": ["59e7635f86f7742cbf2c1095"],
+              "foundInRaid": false
+            },
+            {
+              "id": "5ab8d44c86f7745b2325bd0c",
+              "type": "giveItem",
+              "description": "5ab8d44c86f7745b2325bd0c",
+              "count": 1,
+              "optional": false,
+              "items": ["5a38e6bac4a2826c6e06d79b"],
+              "foundInRaid": false
+            }
+          ],
+          "failConditions": [],
+          "startRewards": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "finishRewards": {
+            "traderStanding": [
+              {
+                "standing": 0.1,
+                "trader": "58330581ace78e27b8b10cee"
+              }
+            ],
+            "items": [
+              {
+                "item": "569668774bdc2da2298b4568",
+                "count": 450
+              }
+            ],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          }
+        },
+        "657315e270bb0b8dba00cc48": {
+          "id": "657315e270bb0b8dba00cc48",
+          "name": "657315e270bb0b8dba00cc48 name",
+          "normalizedName": "burning-rubber",
+          "trader": "58330581ace78e27b8b10cee",
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Burning_Rubber",
+          "minPlayerLevel": 1,
+          "taskRequirements": [],
+          "traderRequirements": [],
+          "otherRequirements": [
+            {
+              "id": "6917b4c8e0ec62f3d7a46246",
+              "type": "dialogue",
+              "traders": ["58330581ace78e27b8b10cee"]
+            }
+          ],
+          "factionName": "Any",
+          "kappaRequired": false,
+          "experience": 3000,
+          "objectives": [
+            {
+              "id": "65733e571b7e7ed95fcd2f0c",
+              "type": "extract",
+              "description": "65733e571b7e7ed95fcd2f0c",
+              "count": 1,
+              "optional": false,
+              "maps": ["653e6760052c01c1c805532f", "65b8d6f5cdde2479cb2a3125"],
+              "exitStatus": ["ExpBonusRunner", "ExpBonusSurvived"]
+            }
+          ],
+          "failConditions": [],
+          "startRewards": {
+            "traderStanding": [],
+            "items": [
+              {
+                "item": "5449016a4bdc2d6f028b456f",
+                "count": 20000
+              }
+            ],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "finishRewards": {
+            "traderStanding": [
+              {
+                "standing": 0.1,
+                "trader": "58330581ace78e27b8b10cee"
+              }
+            ],
+            "items": [
+              {
+                "item": "569668774bdc2da2298b4568",
+                "count": 450
+              }
+            ],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          }
+        },
+        "675c3582f6ddc329a90f9c6d": {
+          "id": "675c3582f6ddc329a90f9c6d",
+          "name": "675c3582f6ddc329a90f9c6d name",
+          "normalizedName": "private-club",
+          "trader": "58330581ace78e27b8b10cee",
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Private_Club",
+          "minPlayerLevel": 0,
+          "taskRequirements": [],
+          "traderRequirements": [],
+          "otherRequirements": [
+            {
+              "id": "6a5a8f2858343795678c8bb4",
+              "type": "questPool",
+              "value": 1,
+              "compareMethod": ">=",
+              "quests": [
+                "596b36c586f77450d6045ad2",
+                "657315e270bb0b8dba00cc48",
+                "5979ed3886f77431307dc512",
+                "5979eee086f774311955e614",
+                "596b43fb86f77457ca186186",
+                "658027799634223183395339",
+                "5979f8bb86f7743ec214c7a6",
+                "5b47926a86f7747ccc057c15"
+              ],
+              "variableId": "6a59f3ba06c8949abad30871"
+            }
+          ],
+          "factionName": "Any",
+          "kappaRequired": false,
+          "experience": 3000,
+          "objectives": [
+            {
+              "id": "675c37d2da4b531ba8daaadd",
+              "type": "findQuestItem",
+              "description": "675c37d2da4b531ba8daaadd",
+              "count": 1,
+              "optional": false,
+              "maps": ["56f40101d2720b2a4d8b45d6"],
+              "possibleLocations": [
+                {
+                  "map": "56f40101d2720b2a4d8b45d6"
+                }
+              ],
+              "questItem": "675f7f224076a741a3061568"
+            },
+            {
+              "id": "675c37e07ac1a33fff170966",
+              "type": "giveQuestItem",
+              "description": "675c37e07ac1a33fff170966",
+              "count": 1,
+              "optional": false,
+              "maps": [],
+              "questItem": "675f7f224076a741a3061568"
+            }
+          ],
+          "failConditions": [],
+          "startRewards": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "finishRewards": {
+            "traderStanding": [
+              {
+                "standing": 0.1,
+                "trader": "58330581ace78e27b8b10cee"
+              }
+            ],
+            "items": [
+              {
+                "item": "569668774bdc2da2298b4568",
+                "count": 450
+              }
+            ],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          }
+        },
+        "5979ed3886f77431307dc512": {
+          "id": "5979ed3886f77431307dc512",
+          "name": "5979ed3886f77431307dc512 name",
+          "normalizedName": "whats-on-the-flash-drive",
+          "trader": "58330581ace78e27b8b10cee",
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/What%E2%80%99s_on_the_Flash_Drive%3F",
+          "minPlayerLevel": 0,
+          "taskRequirements": [],
+          "traderRequirements": [],
+          "otherRequirements": [
+            {
+              "id": "6a5a9293c6e51d646eec64ff",
+              "type": "questPool",
+              "value": 3,
+              "compareMethod": ">=",
+              "quests": [
+                "596b36c586f77450d6045ad2",
+                "657315e270bb0b8dba00cc48",
+                "675c3582f6ddc329a90f9c6d",
+                "5979eee086f774311955e614",
+                "596b43fb86f77457ca186186",
+                "658027799634223183395339",
+                "5979f8bb86f7743ec214c7a6",
+                "5b47926a86f7747ccc057c15"
+              ],
+              "variableId": "6a59f3ba06c8949abad30871"
+            }
+          ],
+          "factionName": "Any",
+          "kappaRequired": false,
+          "experience": 3000,
+          "objectives": [
+            {
+              "id": "5979ee2986f7743ec214c7a4",
+              "type": "findItem",
+              "description": "5979ee2986f7743ec214c7a4",
+              "count": 2,
+              "optional": false,
+              "items": ["590c621186f774138d11ea29"],
+              "foundInRaid": true,
+              "maps": [],
+              "zones": []
+            },
+            {
+              "id": "5979ee4586f7743ec214c7a5",
+              "type": "giveItem",
+              "description": "5979ee4586f7743ec214c7a5",
+              "count": 2,
+              "optional": false,
+              "items": ["590c621186f774138d11ea29"],
+              "foundInRaid": true
+            }
+          ],
+          "failConditions": [],
+          "startRewards": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "finishRewards": {
+            "traderStanding": [
+              {
+                "standing": 0.1,
+                "trader": "58330581ace78e27b8b10cee"
+              }
+            ],
+            "items": [
+              {
+                "item": "569668774bdc2da2298b4568",
+                "count": 450
+              },
+              {
+                "item": "59e35ef086f7741777737012",
+                "count": 2
+              }
+            ],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          }
+        },
+        "5979eee086f774311955e614": {
+          "id": "5979eee086f774311955e614",
+          "name": "5979eee086f774311955e614 name",
+          "normalizedName": "golden-swag",
+          "trader": "58330581ace78e27b8b10cee",
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Golden_Swag",
+          "minPlayerLevel": 0,
+          "taskRequirements": [],
+          "traderRequirements": [],
+          "otherRequirements": [
+            {
+              "id": "6a5a9158e59661ee467d6e2d",
+              "type": "questPool",
+              "value": 3,
+              "compareMethod": ">=",
+              "quests": [
+                "596b36c586f77450d6045ad2",
+                "657315e270bb0b8dba00cc48",
+                "675c3582f6ddc329a90f9c6d",
+                "5979ed3886f77431307dc512",
+                "596b43fb86f77457ca186186",
+                "658027799634223183395339",
+                "5979f8bb86f7743ec214c7a6",
+                "5b47926a86f7747ccc057c15"
+              ],
+              "variableId": "6a59f3ba06c8949abad30871"
+            }
+          ],
+          "factionName": "Any",
+          "kappaRequired": false,
+          "experience": 3000,
+          "objectives": [
+            {
+              "id": "5979ef4586f77431307dc513",
+              "type": "findQuestItem",
+              "description": "5979ef4586f77431307dc513",
+              "count": 1,
+              "optional": false,
+              "maps": ["56f40101d2720b2a4d8b45d6"],
+              "possibleLocations": [
+                {
+                  "map": "56f40101d2720b2a4d8b45d6"
+                }
+              ],
+              "requiredKeys": [["593aa4be86f77457f56379f8"]],
+              "questItem": "5939a00786f7742fe8132936"
+            },
+            {
+              "id": "6a5a91ade94475b65ec117ef",
+              "type": "giveQuestItem",
+              "description": "6a5a91ade94475b65ec117ef",
+              "count": 1,
+              "optional": false,
+              "maps": [],
+              "questItem": "5939a00786f7742fe8132936"
+            },
+            {
+              "id": "5979ef7986f77431307dc514",
+              "type": "plantItem",
+              "description": "5979ef7986f77431307dc514",
+              "count": 1,
+              "optional": false,
+              "items": ["56742c2e4bdc2d95058b456d"],
+              "foundInRaid": false,
+              "maps": ["56f40101d2720b2a4d8b45d6"],
+              "zones": [
+                {
+                  "map": "56f40101d2720b2a4d8b45d6"
+                }
+              ],
+              "requiredKeys": [["5913611c86f77479e0084092"]]
+            }
+          ],
+          "failConditions": [],
+          "startRewards": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "finishRewards": {
+            "traderStanding": [
+              {
+                "standing": 0.1,
+                "trader": "58330581ace78e27b8b10cee"
+              }
+            ],
+            "items": [
+              {
+                "item": "569668774bdc2da2298b4568",
+                "count": 450
+              },
+              {
+                "item": "59e35ef086f7741777737012",
+                "count": 2
+              }
+            ],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          }
+        },
+        "658027799634223183395339": {
+          "id": "658027799634223183395339",
+          "name": "658027799634223183395339 name",
+          "normalizedName": "no-swiping",
+          "trader": "58330581ace78e27b8b10cee",
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/No_Swiping",
+          "minPlayerLevel": 0,
+          "taskRequirements": [],
+          "traderRequirements": [],
+          "otherRequirements": [
+            {
+              "id": "6a5a920526f21a16f9634797",
+              "type": "questPool",
+              "value": 3,
+              "compareMethod": ">=",
+              "quests": [
+                "596b36c586f77450d6045ad2",
+                "657315e270bb0b8dba00cc48",
+                "675c3582f6ddc329a90f9c6d",
+                "5979ed3886f77431307dc512",
+                "5979eee086f774311955e614",
+                "596b43fb86f77457ca186186",
+                "5979f8bb86f7743ec214c7a6",
+                "5b47926a86f7747ccc057c15"
+              ],
+              "variableId": "6a59f3ba06c8949abad30871"
+            }
+          ],
+          "factionName": "Any",
+          "kappaRequired": false,
+          "experience": 3000,
+          "objectives": [
+            {
+              "id": "65802779963422318339533c",
+              "type": "shoot",
+              "description": "65802779963422318339533c",
+              "count": 10,
+              "optional": false,
+              "maps": ["5704e554d2720bac5b8b456e", "5714dbc024597771384a510d"],
+              "zones": [
+                {
+                  "map": "5714dbc024597771384a510d"
+                },
+                {
+                  "map": "5704e554d2720bac5b8b456e"
+                }
+              ],
+              "usingWeapon": [],
+              "usingWeaponMods": [],
+              "wearing": [],
+              "notWearing": [],
+              "timeFromHour": 0,
+              "timeUntilHour": 0
+            }
+          ],
+          "failConditions": [],
+          "startRewards": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "finishRewards": {
+            "traderStanding": [
+              {
+                "standing": 0.1,
+                "trader": "58330581ace78e27b8b10cee"
+              }
+            ],
+            "items": [
+              {
+                "item": "569668774bdc2da2298b4568",
+                "count": 450
+              },
+              {
+                "item": "59e35ef086f7741777737012",
+                "count": 2
+              }
+            ],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          }
+        },
+        "5979f8bb86f7743ec214c7a6": {
+          "id": "5979f8bb86f7743ec214c7a6",
+          "name": "5979f8bb86f7743ec214c7a6 name",
+          "normalizedName": "polikhim-hobo",
+          "trader": "58330581ace78e27b8b10cee",
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Polikhim_Hobo",
+          "minPlayerLevel": 0,
+          "taskRequirements": [],
+          "traderRequirements": [],
+          "otherRequirements": [
+            {
+              "id": "6a5a9010cb4d9fd9229667d7",
+              "type": "questPool",
+              "value": 2,
+              "compareMethod": ">=",
+              "quests": [
+                "596b36c586f77450d6045ad2",
+                "657315e270bb0b8dba00cc48",
+                "675c3582f6ddc329a90f9c6d",
+                "5979ed3886f77431307dc512",
+                "5979eee086f774311955e614",
+                "596b43fb86f77457ca186186",
+                "658027799634223183395339",
+                "5b47926a86f7747ccc057c15"
+              ],
+              "variableId": "6a59f3ba06c8949abad30871"
+            }
+          ],
+          "factionName": "Any",
+          "kappaRequired": false,
+          "experience": 3000,
+          "objectives": [
+            {
+              "id": "5b0e766b86f7746bfa618964",
+              "type": "shoot",
+              "description": "5b0e766b86f7746bfa618964",
+              "count": 25,
+              "optional": false,
+              "maps": [
+                "5714dbc024597771384a510d",
+                "5704e3c2d2720bac5b8b4567",
+                "653e6760052c01c1c805532f",
+                "65b8d6f5cdde2479cb2a3125"
+              ],
+              "zones": [],
+              "usingWeapon": [],
+              "usingWeaponMods": [],
+              "wearing": [],
+              "notWearing": [],
+              "timeFromHour": 0,
+              "timeUntilHour": 0
+            }
+          ],
+          "failConditions": [],
+          "startRewards": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "finishRewards": {
+            "traderStanding": [
+              {
+                "standing": 0.1,
+                "trader": "58330581ace78e27b8b10cee"
+              }
+            ],
+            "items": [
+              {
+                "item": "569668774bdc2da2298b4568",
+                "count": 450
+              }
+            ],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          }
+        },
+        "5b47926a86f7747ccc057c15": {
+          "id": "5b47926a86f7747ccc057c15",
+          "name": "5b47926a86f7747ccc057c15 name",
+          "normalizedName": "informed-means-armed",
+          "trader": "58330581ace78e27b8b10cee",
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Informed_Means_Armed",
+          "minPlayerLevel": 0,
+          "taskRequirements": [],
+          "traderRequirements": [],
+          "otherRequirements": [
+            {
+              "id": "6a5a8f916a4e4b5d2f5e4ca9",
+              "type": "questPool",
+              "value": 1,
+              "compareMethod": ">=",
+              "quests": [
+                "596b36c586f77450d6045ad2",
+                "657315e270bb0b8dba00cc48",
+                "675c3582f6ddc329a90f9c6d",
+                "5979ed3886f77431307dc512",
+                "5979eee086f774311955e614",
+                "596b43fb86f77457ca186186",
+                "658027799634223183395339",
+                "5979f8bb86f7743ec214c7a6"
+              ],
+              "variableId": "6a59f3ba06c8949abad30871"
+            }
+          ],
+          "factionName": "Any",
+          "kappaRequired": false,
+          "experience": 3000,
+          "objectives": [
+            {
+              "id": "5b47932586f7747cc908b5dd",
+              "type": "plantItem",
+              "description": "5b47932586f7747cc908b5dd",
+              "count": 1,
+              "optional": false,
+              "items": ["5b4391a586f7745321235ab2"],
+              "foundInRaid": false,
+              "maps": ["5704e3c2d2720bac5b8b4567"],
+              "zones": [
+                {
+                  "map": "5704e3c2d2720bac5b8b4567"
+                }
+              ]
+            },
+            {
+              "id": "5b47938086f7747ccc057c22",
+              "type": "plantItem",
+              "description": "5b47938086f7747ccc057c22",
+              "count": 1,
+              "optional": false,
+              "items": ["5b4391a586f7745321235ab2"],
+              "foundInRaid": false,
+              "maps": ["5714dbc024597771384a510d"],
+              "zones": [
+                {
+                  "map": "5714dbc024597771384a510d"
+                }
+              ]
+            }
+          ],
+          "failConditions": [],
+          "startRewards": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [
+              {
+                "id": "5b48ea4a86f774496621e087",
+                "item": "5b4391a586f7745321235ab2",
+                "trader": "5a7c2eca46aef81a7ca2145d",
+                "level": 1,
+                "count": 1
+              }
+            ],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "finishRewards": {
+            "traderStanding": [
+              {
+                "standing": 0.1,
+                "trader": "58330581ace78e27b8b10cee"
+              }
+            ],
+            "items": [
+              {
+                "item": "569668774bdc2da2298b4568",
+                "count": 450
+              }
+            ],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          }
         }
       },
       "prestige": [
@@ -13629,6 +14375,28 @@
     "683da91d6f472cfa738c52f2 name": "Prestige 3",
     "6842f121000d98ce33b9a60f name": "Prestige 4",
     "68d3ddb4fc101237e601d774 name": "Prestige 5",
-    "68d3e6f46a7ba36646713fa6 name": "Prestige 6"
+    "68d3e6f46a7ba36646713fa6 name": "Prestige 6",
+    "596b36c586f77450d6045ad2 name": "Supplier",
+    "597867e986f7741b265c6bd3": "Hand over the item: BNTI Module-3M body armor",
+    "5ab8d44c86f7745b2325bd0c": "Hand over the item: TOZ-106 20ga bolt-action shotgun",
+    "657315e270bb0b8dba00cc48 name": "Burning Rubber",
+    "65733e571b7e7ed95fcd2f0c": "Use the paid vehicle extraction on Ground Zero",
+    "675c3582f6ddc329a90f9c6d name": "Private Club",
+    "675c37d2da4b531ba8daaadd": "Locate and obtain Skier's wallet on Customs",
+    "675c37e07ac1a33fff170966": "Hand over the found item",
+    "5979ed3886f77431307dc512 name": "What’s on the Flash Drive?",
+    "5979ee2986f7743ec214c7a4": "Find the item in raid: Secure Flash drive",
+    "5979ee4586f7743ec214c7a5": "Hand over the items",
+    "5979eee086f774311955e614 name": "Golden Swag",
+    "5979ef4586f77431307dc513": "Locate and obtain the golden Zibbo lighter from Dorm room 303 on Customs",
+    "6a5a91ade94475b65ec117ef": "Hand over the found item",
+    "5979ef7986f77431307dc514": "Stash a regular Zibbo lighter at Dorm room 303 on Customs",
+    "658027799634223183395339 name": "No Swiping",
+    "65802779963422318339533c": "Eliminate any target at the smuggler bases on Shoreline or Interchange",
+    "5979f8bb86f7743ec214c7a6 name": "Polikhim Hobo",
+    "5b0e766b86f7746bfa618964": "Eliminate Scavs on Interchange, Ground Zero, or Woods",
+    "5b47926a86f7747ccc057c15 name": "Informed Means Armed",
+    "5b47932586f7747cc908b5dd": "Install a WI-FI Camera to watch the sawmill dock on Woods",
+    "5b47938086f7747ccc057c22": "Install a WI-FI Camera to watch the Kiba Arms store entrance on Interchange"
   }
 }

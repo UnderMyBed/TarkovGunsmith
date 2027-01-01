@@ -74,6 +74,9 @@ prestige levels in `tasks-sample.json`:
   an accepted one (Loyalty Buyout, Big Customer), and that share a name (the New Beginnings);
 - a quest of each side, one in Arena, one that asks for a low standing with Fence, and one that
   lists a hand-over before its find (Vitamins);
+- "Chemical - Part 1", recaptured 2027-01-01 with the eight missing quests of the nine it waits for
+  three of: upstream then named that list (`questPool`) in place of a game variable. Quests
+  captured before then keep their `globalVariable`, as two live quests still do;
 - every item, station and trader they name. An item only a quest names has no fields but its id and
   names. A part that a captured gun takes is captured in full, for the Builder.
 

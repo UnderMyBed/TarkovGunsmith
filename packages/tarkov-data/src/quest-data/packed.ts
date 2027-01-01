@@ -20,7 +20,9 @@ type PackedRewards = Omit<QuestRewards, "items"> & { readonly items: PackedItems
 type PackedUnlock = { readonly item: ItemPosition; readonly level: number } & (
   { readonly trader: string } | { readonly station: string }
 );
-type PackedQuest = Omit<Quest, "steps" | "rewards" | "unlocks" | "given"> & {
+type PackedQuest = Omit<Quest, "pools" | "steps" | "rewards" | "unlocks" | "given"> & {
+  /** Quests by their position in {@link PackedQuestData.quests}. */
+  readonly pools: readonly { readonly atLeast: number; readonly quests: readonly number[] }[];
   readonly steps: readonly Partial<PackedStep>[];
   readonly rewards: Partial<PackedRewards>;
   readonly unlocks: readonly PackedUnlock[];
@@ -29,7 +31,7 @@ type PackedQuest = Omit<Quest, "steps" | "rewards" | "unlocks" | "given"> & {
 
 /**
  * {@link QuestData} as `/data/quests.json` holds it: the same data, written to download small.
- * Items are named by position, and a field at its usual value is left out. Only
+ * Items, and the quests of a pool, are named by position, and a field at its usual value is left out. Only
  * {@link packQuestData} and {@link unpackQuestData} read this shape.
  */
 export type PackedQuestData = Omit<QuestData, "items" | "quests"> & {
@@ -58,6 +60,7 @@ const USUAL_QUEST = {
   loyalty: [],
   reputation: [],
   after: [],
+  pools: [],
   hidden: null,
   failsWith: [],
   failsIf: null,
@@ -87,6 +90,12 @@ export function packQuestData(data: QuestData): PackedQuestData {
     if (position === undefined) throw new Error(`quests name item ${id}, which has no name`);
     return position;
   };
+  const questAt = new Map(data.quests.map((quest, position) => [quest.slug, position]));
+  const questRef = (slug: string): number => {
+    const position = questAt.get(slug);
+    if (position === undefined) throw new Error(`a pool names quest ${slug}, which is not held`);
+    return position;
+  };
   const counted = (items: readonly QuestItems[]): PackedItems =>
     items.map(({ item, count }) => [ref(item), count]);
   return {
@@ -100,6 +109,7 @@ export function packQuestData(data: QuestData): PackedQuestData {
         {
           ...quest,
           wiki: quest.wiki.replace(WIKI, ""),
+          pools: quest.pools.map((pool) => ({ ...pool, quests: pool.quests.map(questRef) })),
           steps: quest.steps.map((step) =>
             lean<PackedStep>(
               {
@@ -134,6 +144,11 @@ export function unpackQuestData(packed: PackedQuestData): QuestData {
     if (item === undefined) throw new Error(`quests.json: no item at position ${position}`);
     return item[0];
   };
+  const slugAt = (position: number): string => {
+    const slug = packed.quests[position]?.slug;
+    if (slug === undefined) throw new Error(`quests.json: no quest at position ${position}`);
+    return slug;
+  };
   const counted = (items: PackedItems): QuestItems[] =>
     items.map(([position, count]) => ({ item: idAt(position), count }));
   return {
@@ -147,6 +162,7 @@ export function unpackQuestData(packed: PackedQuestData): QuestData {
       return {
         ...quest,
         wiki: new URL(quest.wiki, WIKI).href,
+        pools: quest.pools.map((pool) => ({ ...pool, quests: pool.quests.map(slugAt) })),
         steps: quest.steps.map((short): QuestStep => {
           const step = { ...USUAL_STEP, ...short } as PackedStep;
           return {

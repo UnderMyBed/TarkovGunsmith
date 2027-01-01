@@ -78,10 +78,9 @@ export interface Quest {
     readonly quest: string;
     readonly statuses: readonly QuestStatus[];
   }[];
-  /**
-   * Held back by something else: a game variable, which for most quests counts how many of a list
-   * of quests are done (upstream's `questPool`), or a dialogue with a trader.
-   */
+  /** Lists of quests it waits for a number of, any of them, to be complete. */
+  readonly pools: readonly { readonly atLeast: number; readonly quests: readonly string[] }[];
+  /** Held back by something upstream names without explaining: a game variable, or a dialogue. */
   readonly hidden: "variable" | "dialogue" | null;
   readonly steps: readonly QuestStep[];
   /** Quests whose completion fails this one. */

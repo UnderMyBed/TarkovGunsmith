@@ -10,6 +10,7 @@ const MARKER = "5991b51486f77447b112d44f";
 const RESPIRATOR = "59e7715586f7742ee5789605";
 const ROUBLES = "5449016a4bdc2d6f028b456f";
 const MILITARY_BATTERY = "5d03794386f77420415576f5";
+const CHEMICAL_1 = "5979f9ba86f7740f6c3fe9f2";
 const CHEMICAL_4 = "597a0f5686f774273b74f676";
 const SHOOTER_6 = "5bc4856986f77454c317bea7";
 const SETUP = "5c1234c286f77406fa13baeb";
@@ -156,13 +157,24 @@ describe("buildQuestData over the captured documents", () => {
     expect(hidden("setup")).toBe("variable");
     expect(hidden("gunsmith-mp-133")).toBe("dialogue");
     expect(hidden("chemical-part-4")).toBeNull();
-    // A variable that upstream ties to a number of other quests is still not one a quest waits for.
+  });
+
+  it("reads how many of a list of quests must be done first, by slug", async () => {
     const raw = await captured();
-    raw.task(CHEMICAL_4).otherRequirements = [
-      { type: "dialogue", traders: [] },
-      { type: "questPool", compareMethod: ">=", value: 1, quests: [SETUP] },
-    ];
-    expect(questIn(raw.docs, CHEMICAL_4).hidden).toBe("variable");
+    const pool = raw.task(CHEMICAL_1).otherRequirements as { value: number; quests: string[] }[];
+    const { hidden, pools } = questIn(raw.docs, CHEMICAL_1);
+    expect(hidden).toBeNull();
+    expect(pools).toEqual([
+      { atLeast: 3, quests: pool[0]!.quests.map((id) => raw.task(id).normalizedName) },
+    ]);
+    expect(pools[0]!.quests).toHaveLength(9);
+    expect(questIn(raw.docs, SETUP).pools).toEqual([]);
+    // Something unexplained beside a list still holds the quest back.
+    const listed = raw.task(CHEMICAL_1).otherRequirements as unknown[];
+    listed.push({ type: "dialogue" });
+    expect(questIn(raw.docs, CHEMICAL_1)).toMatchObject({ hidden: "dialogue", pools });
+    listed.push({ type: "globalVariable" });
+    expect(questIn(raw.docs, CHEMICAL_1)).toMatchObject({ hidden: "variable", pools });
   });
 
   it("includes the quests of both sides, and tells apart those that share a name", async () => {
@@ -409,6 +421,39 @@ describe("buildQuestData strictness", () => {
     expect(problems).toContain(`tasks/${SHOOTER_6}: unknown skill NoSkill`);
   });
 
+  it("fails on a trader's level that is not a least one", async () => {
+    const problems = await problemsAfter(({ task }) => {
+      task(SHOOTER_6).traderRequirements[0]!.compareMethod = "<=";
+    });
+    expect(problems).toEqual([
+      expect.stringContaining(`tasks/${SHOOTER_6}: traderRequirements.0.compareMethod`),
+    ]);
+  });
+
+  it("fails on a list of quests it cannot count", async () => {
+    const poolProblems = (change: object) =>
+      problemsAfter(({ task }) => {
+        Object.assign((task(CHEMICAL_1).otherRequirements as object[])[0]!, change);
+      });
+    expect(await poolProblems({ quests: [SETUP, "no-quest"], value: 1 })).toEqual([
+      `tasks/${CHEMICAL_1}: counts no-quest, which is not in the tasks document`,
+    ]);
+    expect(await poolProblems({ value: 10 })).toEqual([
+      `tasks/${CHEMICAL_1}: otherRequirements.0: asks for 10 of 9 quests`,
+    ]);
+    const changes: [object, string][] = [
+      [{ value: 0 }, "value"],
+      [{ value: 1.5 }, "value"],
+      [{ compareMethod: "<=" }, "compareMethod"],
+      [{ quests: undefined }, "quests"],
+    ];
+    for (const [change, field] of changes) {
+      const problems = await poolProblems(change);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain(`tasks/${CHEMICAL_1}: otherRequirements.0.${field}`);
+    }
+  });
+
   it("fails on two quests with one slug, two steps with one id, and a map that is gone", async () => {
     expect(
       await problemsAfter(({ task }) => {
@@ -480,6 +525,7 @@ describe("buildQuestData from upstream", () => {
         .map(([key]) => key);
     };
     expect(await emptied((q) => delete q.otherRequirements)).toEqual([
+      "pools",
       "hiddenVariable",
       "hiddenDialogue",
     ]);

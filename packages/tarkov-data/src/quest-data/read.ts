@@ -156,7 +156,25 @@ export const questSchema = z.object({
     ]),
   ),
   otherRequirements: z
-    .array(z.object({ type: z.enum(["globalVariable", "questPool", "dialogue"]) }))
+    .array(
+      z.discriminatedUnion("type", [
+        z.object({ type: z.literal("globalVariable") }),
+        z.object({ type: z.literal("dialogue") }),
+        z
+          .object({
+            type: z.literal("questPool"),
+            compareMethod: z.literal(">="),
+            value: z.number().int().positive(),
+            quests: ids,
+          })
+          .refine((pool) => pool.value <= pool.quests.length, {
+            error: ({ input }) => {
+              const pool = input as { value: number; quests: string[] };
+              return `asks for ${pool.value} of ${pool.quests.length} quests`;
+            },
+          }),
+      ]),
+    )
     .default([]),
   objectives: z.array(z.unknown()).min(1),
   failConditions: z.array(failSchema),

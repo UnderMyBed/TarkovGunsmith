@@ -22,7 +22,10 @@ export const QUEST_FLOORS = {
   afterComplete: 111, // 223
   afterActive: 10, // 21
   afterFailed: 2, // 5
-  hiddenVariable: 84, // 168
+  /** Quests that wait for a number of a list of quests. */
+  pools: 83, // 166
+  /** Without these the page would call a quest open that is not. */
+  hiddenVariable: 1, // 2
   hiddenDialogue: 6, // 12
   failsWith: 12, // 25
   failsIf: 9, // 18
@@ -50,7 +53,7 @@ export const QUEST_FLOORS = {
 
 /**
  * Size budget for `quests.json`, which every visit to the Quests page downloads, measured as
- * `SNAPSHOT_BUDGET` is. Live on 2027-01-01: 111 KB gzip and 483 KB raw.
+ * `SNAPSHOT_BUDGET` is. Live on 2027-01-01: 114 KB gzip and 492 KB raw.
  */
 export const QUEST_BUDGET = {
   gzipBytes: 140 * 1024,
