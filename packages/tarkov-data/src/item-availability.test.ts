@@ -4,7 +4,7 @@ import {
   fixturePartCatalog,
   fixtureWeaponList,
 } from "./__test-utils__/fixture-snapshot.js";
-import { itemAvailability } from "./item-availability.js";
+import { itemAvailability, traderOfferGate } from "./item-availability.js";
 import type { AttachablePart } from "./queries/parts.js";
 import type { PlayerProfile } from "./build-schema.js";
 import type { BuyForEntry } from "./queries/shared/buy-for.js";
@@ -84,6 +84,46 @@ function mod(overrides: Partial<AttachablePart> = {}): AttachablePart {
     ...overrides,
   };
 }
+
+describe("traderOfferGate", () => {
+  const levels = { ...baseProfile, traders: { ...baseProfile.traders, prapor: 2 } };
+  const offer = (traderNormalizedName: string, minLevel: number, quest: string | null = null) => ({
+    traderNormalizedName,
+    minLevel,
+    quest,
+  });
+
+  it("reads the offer's own trader's level, and says how far short it is", () => {
+    expect(traderOfferGate(offer("prapor", 2), levels)).toEqual({
+      state: "open",
+      assumedQuest: null,
+    });
+    expect(traderOfferGate(offer("skier", 2), levels)).toEqual({ state: "level", shortBy: 1 });
+    expect(traderOfferGate(offer("prapor", 4, "gunsmith"), levels)).toEqual({
+      state: "level",
+      shortBy: 2,
+    });
+  });
+
+  it("assumes the quest in basic mode, and wants it done in advanced mode", () => {
+    const gated = offer("prapor", 2, "gunsmith");
+    const advanced: PlayerProfile = { ...levels, mode: "advanced" };
+    expect(traderOfferGate(gated, levels)).toEqual({ state: "open", assumedQuest: "gunsmith" });
+    expect(traderOfferGate(gated, advanced)).toEqual({ state: "quest" });
+    expect(traderOfferGate(gated, { ...advanced, completedQuests: ["gunsmith"] })).toEqual({
+      state: "open",
+      assumedQuest: null,
+    });
+  });
+
+  it("marks a trader a profile has no level for, and opens everything with no profile", () => {
+    expect(traderOfferGate(offer("ref", 1), levels)).toEqual({ state: "untracked" });
+    expect(traderOfferGate(offer("ref", 4, "gunsmith"), null)).toEqual({
+      state: "open",
+      assumedQuest: null,
+    });
+  });
+});
 
 describe("itemAvailability", () => {
   it("returns available trader path when profile LL is high enough", () => {

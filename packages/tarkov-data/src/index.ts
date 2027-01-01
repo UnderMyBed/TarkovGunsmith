@@ -218,8 +218,13 @@ export {
 export type { SlotNodeForMigration } from "./build-migrations.js";
 
 // Progression gating
-export { itemAvailability } from "./item-availability.js";
-export type { AvailabilityInput, ItemAvailability, TraderPayment } from "./item-availability.js";
+export { itemAvailability, traderOfferGate } from "./item-availability.js";
+export type {
+  AvailabilityInput,
+  ItemAvailability,
+  TraderOfferGate,
+  TraderPayment,
+} from "./item-availability.js";
 export { isProfileTrader, tradersSchema } from "./queries/traders.js";
 export type { TraderListItem } from "./queries/traders.js";
 export { tasksSchema } from "./queries/tasks.js";
