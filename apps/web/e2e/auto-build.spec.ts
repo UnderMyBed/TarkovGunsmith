@@ -146,7 +146,7 @@ test.describe("Auto build", () => {
     const limit = autoPanel(page, "options").getByRole("textbox", { name: "What you'll spend" });
     await limit.fill("1");
     const alert = autoPanel(page, "builds").getByRole("alert");
-    await expect(alert).toContainText("No build with everything you asked for fits your ₽1 limit.");
+    await expect(alert).toContainText(/^The gun alone costs you ₽[\d,]+, over your ₽1 limit\./);
     await expect(autoPanel(page, "result")).toHaveCount(0);
     await alert.getByRole("button", { name: "Clear the spend limit" }).click();
     await expectAutoBuilds(page);

@@ -773,7 +773,7 @@ describe("when nothing fits", () => {
     await user.type(options().getByRole("searchbox"), "ubr gen2");
     await user.click(options().getAllByRole("button", { name: /^Leave out / })[0]!);
     const alert = await refusal();
-    expect(alert).toHaveTextContent("Every complete build needs a part you left out.");
+    expect(alert).toHaveTextContent("Every complete build you can buy needs a part you left out.");
     asked.failure = null;
     await user.click(within(alert).getByRole("button", { name: "Allow the parts you left out" }));
     await pick("Balanced");
@@ -801,7 +801,7 @@ describe("when nothing fits", () => {
     // The real solver: what the T-1 sits on are optics, which iron sights leave out.
     const alert = await refusal();
     expect(alert).toHaveTextContent(
-      "No complete build you can buy with everything else you asked for keeps every part you locked.",
+      "No complete build you can buy has everything else you asked for and keeps every part you locked.",
     );
     expect(within(alert).getByRole("button", { name: "Unlock T-1" })).toBeInTheDocument();
     expect(within(alert).queryByRole("button", { name: /left out/ })).not.toBeInTheDocument();
@@ -843,10 +843,15 @@ describe("when nothing fits", () => {
     const spend = options().getByRole("textbox", { name: "What you'll spend" });
     await user.type(spend, "1000");
     const alert = await refusal();
-    expect(alert).toHaveTextContent(
-      /^No build with everything you asked for fits your ₽1,000 limit\./,
+    expect(alert).toHaveTextContent(/^The gun alone costs you ₽[\d,]+, over your ₽1,000 limit\./);
+    await user.clear(spend);
+    await user.type(spend, "100k");
+    await waitFor(async () =>
+      expect(await refusal()).toHaveTextContent(
+        /^The cheapest build you can buy with everything you asked for costs ₽[\d,]+, over your ₽100,000 limit\./,
+      ),
     );
-    await user.click(within(alert).getByRole("button", { name: "Clear the spend limit" }));
+    await user.click(best().getByRole("button", { name: "Clear the spend limit" }));
     await pick("Balanced");
     expect(spend).toHaveValue("");
   });

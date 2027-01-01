@@ -57,6 +57,8 @@ export function AutoRefusal({
     failure.reason === "lock-conflict" ||
     failure.reason === "needs-conflict" ||
     failure.reason === "excluded-conflict";
+  // The other refusals hold however much is spent.
+  const limits = budget !== null && (conflict || failure.reason === "infeasible-budget");
 
   return (
     <div role="alert" className="mt-3 text-sm">
@@ -99,8 +101,7 @@ export function AutoRefusal({
           irons &&
           !named.some((ask) => ask.label === "iron sights") &&
           change("irons", "Don't ask for iron sights", (o) => ({ ...o, sight: "any" }))}
-        {budget !== null &&
-          change("budget", "Clear the spend limit", (o) => ({ ...o, budgetText: "" }))}
+        {limits && change("budget", "Clear the spend limit", (o) => ({ ...o, budgetText: "" }))}
         {canWiden &&
           change("widen", "Include parts I can't buy", (o) => ({ ...o, onlyBuyable: false }))}
       </div>
@@ -118,35 +119,54 @@ interface Asked {
   readonly locks: boolean;
 }
 
-/** The solver's reason in the page's words, where its own speak of a budget or a profile. */
+/**
+ * The solver's reason in the page's words. Each sentence names what was searched: with "Only parts
+ * I can buy" on, and under a limit, there may be builds the search did not look at.
+ */
 function reasonOf(failure: AutoFailure, is: Asked): string {
-  const known = is.budget === null ? "" : " with a known price";
-  if (failure.reason === "infeasible-budget" && is.budget !== null) {
-    return overLimit(failure, is, formatRub(is.budget));
+  const buy = is.canWiden ? " you can buy" : "";
+  const known = is.budget === null ? "" : is.canWiden ? " at a known price" : " with a known price";
+  // What was asked for already covers the parts left out.
+  const none = (asked: boolean) =>
+    `${is.leavesOut && !asked ? `${WITHOUT} no` : "No"} complete build${buy}${known}`;
+  switch (failure.reason) {
+    case "infeasible-budget":
+      return overLimit(failure, is, buy);
+    case "lock-conflict":
+      return `${none(is.needs)}${is.needs ? " has everything else you asked for and" : ""} keeps every part you locked.`;
+    case "needs-conflict":
+      return `${none(false)} has everything you asked for.`;
+    case "excluded-conflict": {
+      const every = `Every complete build${buy}${known} needs`;
+      // Asking for iron sights leaves every optic out, which is not the player's own doing.
+      if (!is.irons) return `${every} a part you left out.`;
+      return is.leavesOut
+        ? `${every} a part you left out or an optic, and with iron sights it can have no optic.`
+        : `${every} an optic, and with iron sights it can have none.`;
+    }
+    case "no-valid-combinations":
+      return `Every complete build${buy} has parts that can't be fitted together.`;
+    default:
+      return failure.message;
   }
-  if (failure.reason === "lock-conflict") {
-    const which = among(is.needs, is.leavesOut, "everything else");
-    const both = known !== "" && which !== "" ? " and" : "";
-    return `No complete build${is.canWiden ? " you can buy" : ""}${known}${both}${which} keeps every part you locked.`;
-  }
-  // Asking for iron sights leaves every optic out, which is not the player's own doing.
-  if (failure.reason === "excluded-conflict" && is.irons) {
-    return `Every complete build${known} needs ${is.leavesOut ? "a part you left out, or " : ""}an optic, and with iron sights it can have none.`;
-  }
-  return failure.message;
 }
 
 /** Why no build fits the limit. */
 function overLimit(
-  { cause }: Extract<AutoFailure, { reason: "infeasible-budget" }>,
+  failure: Extract<AutoFailure, { reason: "infeasible-budget" }>,
   is: Asked,
-  limit: string,
+  buy: string,
 ): string {
-  return cause === "over-budget"
-    ? `No build${among(is.needs || is.locks, is.leavesOut, "everything")} fits your ${limit} limit.`
-    : `No complete build has a known price, so none can be shown to fit your ${limit} limit.`;
+  const limit = `your ${formatRub(is.budget ?? 0)} limit`;
+  if (failure.cause !== "over-budget") {
+    return `No complete build${buy} has a known price, so none can be shown to fit ${limit}.`;
+  }
+  const costs = `${formatRub(failure.cheapest)}, over ${limit}.`;
+  if (failure.of === "gun") return `The gun alone costs ${is.canWiden ? "you " : ""}${costs}`;
+  if (is.needs || is.locks) {
+    return `The cheapest build${buy} with everything you asked for costs ${costs}`;
+  }
+  return `${is.leavesOut ? `${WITHOUT} the` : "The"} cheapest build${buy} costs ${costs}`;
 }
 
-/** Which builds a sentence speaks of, to follow "build": the search looks at no others. */
-const among = (asked: boolean, leavesOut: boolean, everything: string) =>
-  asked ? ` with ${everything} you asked for` : leavesOut ? " without the parts you left out" : "";
+const WITHOUT = "Without the parts you left out,";
