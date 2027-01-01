@@ -114,6 +114,23 @@ export {
   type SavePairResponse,
 } from "./pairsApi.js";
 
+// Ammo data (build-time game data)
+export { AMMO_DATA_SCHEMA } from "./ammo-data/types.js";
+export type {
+  AmmoData,
+  AmmoGun,
+  AmmoLayer,
+  AmmoPlate,
+  AmmoRound,
+  AmmoSource,
+  AmmoVest,
+} from "./ammo-data/types.js";
+export { buildAmmoData, fetchAmmoDocuments } from "./ammo-data/generate.js";
+export type { AmmoDocuments } from "./ammo-data/read.js";
+export { AMMO_BUDGET, AMMO_FLOORS } from "./ammo-data/limits.js";
+export { parseAmmoData } from "./ammo-data/load.js";
+export { useAmmoData } from "./hooks/useAmmoData.js";
+
 // Builder snapshot (build-time game data)
 export { BUILDER_SNAPSHOT_SCHEMA } from "./snapshot/types.js";
 export type {

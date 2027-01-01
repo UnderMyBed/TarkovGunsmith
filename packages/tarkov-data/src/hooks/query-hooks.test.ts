@@ -33,8 +33,13 @@ import { useTraders } from "./useTraders.js";
 import { useWeaponList } from "./useWeaponList.js";
 import { useLivePrices } from "./useLivePrices.js";
 import { useWeaponPresets } from "./useWeaponPresets.js";
+import { useAmmoData } from "./useAmmoData.js";
 import { useBuilderSnapshot } from "./useBuilderSnapshot.js";
-import { fixtureBuilderData, fixtureSnapshot } from "../__test-utils__/fixture-snapshot.js";
+import {
+  fixtureAmmoData,
+  fixtureBuilderData,
+  fixtureSnapshot,
+} from "../__test-utils__/fixture-snapshot.js";
 import type { BuilderDataSource } from "../snapshot/source.js";
 import {
   snapshotPartCatalog,
@@ -149,9 +154,12 @@ describe("useWeapon", () => {
 // Builder hooks — `useBuilderData()`, read from the build-time snapshot.
 // ---------------------------------------------------------------------------
 
+const ammo = () => Promise.reject(new Error("ammo data down"));
+
 const failingData: BuilderDataSource = {
   snapshot: () => Promise.reject(new Error("game data down")),
   prices: () => Promise.reject(new Error("prices down")),
+  ammo,
 };
 
 /** Render a Builder hook over the fixture snapshot and wait for it to resolve. */
@@ -172,6 +180,11 @@ async function rejectBuilderHook(hook: () => { error: Error | null; isError: boo
 }
 
 describe("Builder hooks", () => {
+  it("useAmmoData returns the ammo data, and reports a failed load", async () => {
+    expect(await resolveBuilderHook(() => useAmmoData())).toEqual(await fixtureAmmoData());
+    expect(await rejectBuilderHook(() => useAmmoData())).toBe("ammo data down");
+  });
+
   it("usePartCatalog prices the snapshot's parts once live prices arrive", async () => {
     const { snapshot, prices } = await fixtureSnapshot();
     const { result } = renderHook(() => usePartCatalog(), {
@@ -199,6 +212,7 @@ describe("Builder hooks", () => {
     const waiting: BuilderDataSource = {
       snapshot: () => Promise.resolve(snapshot),
       prices: () => new Promise(() => undefined),
+      ammo,
     };
     const { result } = renderHook(() => ({ parts: usePartCatalog(), weapons: useWeaponList() }), {
       wrapper: withTarkovProvider(fixtureClient(), waiting),
@@ -213,6 +227,7 @@ describe("Builder hooks", () => {
     const noPrices: BuilderDataSource = {
       snapshot: () => Promise.resolve(snapshot),
       prices: () => Promise.reject(new Error("json.tarkov.dev answered 503")),
+      ammo,
     };
     const { result } = renderHook(() => ({ parts: usePartCatalog(), prices: useLivePrices() }), {
       wrapper: withTarkovProvider(fixtureClient(), noPrices),
@@ -327,6 +342,7 @@ describe("useWeaponTree", () => {
         calls += 1;
         return failingData.snapshot();
       },
+      ammo,
       prices: () => failingData.prices(),
     };
     const { result } = renderHook(() => useWeaponTree(""), {

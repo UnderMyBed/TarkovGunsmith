@@ -37,3 +37,9 @@ export interface TasksDocument {
  * Records are validated against `barterSchema` by the snapshot generator.
  */
 export type BartersDocument = unknown[];
+
+/** The upstream crafts document: an array, like barters. */
+export type CraftsDocument = unknown[];
+
+/** The upstream hideout document: stations by id, with no wrapper key. */
+export type HideoutDocument = Record<string, unknown>;

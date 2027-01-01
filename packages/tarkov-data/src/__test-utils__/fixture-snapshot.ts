@@ -1,3 +1,5 @@
+import { buildAmmoData, fetchAmmoDocuments } from "../ammo-data/generate.js";
+import type { AmmoData } from "../ammo-data/types.js";
 import { fixtureClient } from "../__fixtures__/client.js";
 import type { TarkovJsonClient } from "../client.js";
 import type { Barter } from "../queries/barters.js";
@@ -22,12 +24,19 @@ export async function fixtureSnapshot(
   return buildBuilderSnapshot(await fetchSnapshotDocuments(client), "fixtures");
 }
 
-/** A Builder data source over {@link fixtureSnapshot}, priced at the captures' prices. */
+/** The ammo data built from a client's documents through the real generator. */
+export async function fixtureAmmoData(
+  client: TarkovJsonClient = fixtureClient(),
+): Promise<AmmoData> {
+  return buildAmmoData(await fetchAmmoDocuments(client), "fixtures");
+}
+
+/** A Builder data source over {@link fixtureSnapshot}, priced at the captures' prices, with their ammo data. */
 export async function fixtureBuilderData(
   client: TarkovJsonClient = fixtureClient(),
 ): Promise<BuilderDataSource> {
   const { snapshot, prices } = await fixtureSnapshot(client);
-  return staticBuilderDataSource(snapshot, prices);
+  return staticBuilderDataSource(snapshot, prices, await fixtureAmmoData(client));
 }
 
 /** The part catalog the Builder sees, priced at the captures' prices. */
