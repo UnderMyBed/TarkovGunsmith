@@ -16,7 +16,7 @@ import {
   type SnapshotDocuments,
 } from "@tarkov/data";
 import { weaponSpec } from "@tarkov/ballistics";
-import { leastRecoilAt } from "./least-recoil.js";
+import { leastRecoil } from "./least-recoil.js";
 import { optimize } from "./optimize.js";
 import type { BlendObjective, Objective } from "./types.js";
 
@@ -244,17 +244,16 @@ describe("goldens — real weapons", () => {
         const minErgonomics = steady.ergonomics + ((handy.ergonomics - steady.ergonomics) * i) / 15;
         const label = `${name} at ${minErgonomics}`;
         const start = performance.now();
-        const result = leastRecoilAt({
+        const result = leastRecoil({
           weapon: adaptWeapon(item),
           weaponItem: item,
           presets: presets[id] ?? [],
           slotTree: tree,
           parts,
           constraints: { profile: LL4, pinnedSlots: new Map(), needs },
-          minErgonomics,
           // As in `run`: the time is checked below.
           timeoutMs: 60_000,
-        });
+        })(minErgonomics);
         const ms = performance.now() - start;
         if (!result.ok) throw new Error(`${label}: ${result.reason}`);
         const resolved = resolveBuild(tree, result.build.attachments, byId);

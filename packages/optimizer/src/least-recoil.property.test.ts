@@ -11,7 +11,7 @@ import {
   type Judged,
   type RecordsCase,
 } from "./__fixtures__/random-records.js";
-import { leastRecoilAt } from "./least-recoil.js";
+import { leastRecoil } from "./least-recoil.js";
 
 const CASES = 300;
 
@@ -45,7 +45,7 @@ function ergonomicsOf(c: RecordsCase, attachments: Readonly<Record<string, strin
   ).ergonomics;
 }
 
-describe("leastRecoilAt — against brute force", () => {
+describe("leastRecoil — against brute force", () => {
   // Every build of every random weapon is judged by the Builder's own rules. The timeout is
   // headroom for a slow runner under coverage, not a claim.
   it(`finds the least recoil at a random ergonomics on ${CASES} random weapons`, () => {
@@ -76,7 +76,7 @@ describe("leastRecoilAt — against brute force", () => {
         if (best === null || compareJudged(judged, best) < 0) best = judged;
       }
 
-      const result = leastRecoilAt({ ...c.input, minErgonomics });
+      const result = leastRecoil(c.input)(minErgonomics);
       if (best === null) {
         expect(result, label).toEqual({ ok: false, reason: "none" });
         tally.none++;

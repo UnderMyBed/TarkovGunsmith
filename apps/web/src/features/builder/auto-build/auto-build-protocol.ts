@@ -1,4 +1,4 @@
-import { leastRecoilAt, optimize, type OptimizationResult } from "@tarkov/optimizer";
+import { leastRecoil, optimize, type OptimizationResult } from "@tarkov/optimizer";
 import { shownErgonomics } from "../ergonomics.js";
 import {
   CURVE_WEIGHTS,
@@ -52,14 +52,17 @@ export function answerAutoBuild(
   post: (reply: AutoBuildReply) => void,
   solvers: {
     readonly optimize: (input: Parameters<typeof optimize>[0]) => OptimizationResult;
-    readonly leastRecoilAt: typeof leastRecoilAt;
-  } = { optimize, leastRecoilAt },
+    readonly leastRecoil: typeof leastRecoil;
+  } = { optimize, leastRecoil },
 ): void {
   const before = new Map(answered.map((a) => [JSON.stringify(a.goal), a.result]));
   const had = (goal: AutoGoal) => before.has(JSON.stringify(goal));
+  // One for the whole run: the work the levels share is done once.
+  let leastRecoilAt: ReturnType<typeof leastRecoil> | undefined;
   const solve = (goal: AutoGoal): AutoResult | null => {
     if (goal.type === "blend") return solvers.optimize({ ...input, objective: goal });
-    const found = solvers.leastRecoilAt({ ...input, minErgonomics: goal.minErgonomics });
+    leastRecoilAt ??= solvers.leastRecoil(input);
+    const found = leastRecoilAt(goal.minErgonomics);
     if (found.ok) return found;
     return found.reason === "timeout" ? { ok: false, reason: "timeout" } : null;
   };

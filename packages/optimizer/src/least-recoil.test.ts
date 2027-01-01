@@ -8,8 +8,8 @@ import {
   SMALL_WEAPON_PRICE,
 } from "./__fixtures__/small-weapon.js";
 import { tinyTree, type SlotSpec } from "./__fixtures__/tree.js";
-import { leastRecoilAt } from "./least-recoil.js";
-import type { LeastRecoilInput, OptimizationConstraints } from "./types.js";
+import { leastRecoil } from "./least-recoil.js";
+import type { LeastRecoilInput, LeastRecoilResult, OptimizationConstraints } from "./types.js";
 
 /* What the random weapons of `least-recoil.property.test.ts` don't pin: each rule by itself. */
 
@@ -66,26 +66,25 @@ function least(
     constraints?: Partial<OptimizationConstraints>;
   } = {},
 ) {
-  return leastRecoilAt({
+  return leastRecoil({
     weapon: SMALL_WEAPON,
     weaponItem: SMALL_WEAPON_ITEM,
     slotTree: SMALL_TREE,
     parts: SMALL_MODS,
-    minErgonomics,
     ...rest,
     constraints: { profile: flea, pinnedSlots: new Map(), ...constraints },
-  });
+  })(minErgonomics);
 }
 
 /** The parts of the build found, or why there is none. */
-function partsOf(result: ReturnType<typeof leastRecoilAt>) {
+function partsOf(result: LeastRecoilResult) {
   return result.ok ? result.build.attachments : result.reason;
 }
 
 const BRAKE = { muzzle: "muzzle_brake", grip: "grip_vertical", stock: "stock_standard" };
 const SILENCER = { ...BRAKE, muzzle: "muzzle_silencer" };
 
-describe("leastRecoilAt", () => {
+describe("leastRecoil", () => {
   // With everything else on, the brake gives 65 ergonomics and −22% recoil, the silencer 66 and −18%.
   it("finds the least recoil at each ergonomics, up to the most any build has", () => {
     expect(partsOf(least(0))).toEqual(BRAKE);

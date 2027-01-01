@@ -14,10 +14,11 @@ Gunsmith quest asks. Parts the profile can't buy are allowed, and it uses as few
 can. Its answer is within 1% of the cheapest when `proven`, and "none" is always proven;
 `not-found` means it ran out of time or could not tell.
 
-`leastRecoilAt` (`least-recoil.ts`) gives the least recoil at a least ergonomics, exactly, with the
-gun taken as bought bare. It runs the search with ergonomics in the place of price, held to
-`Problem.cap` on whole builds only, since a later part can win ergonomics back. Its `over-budget`
-says nothing of cheaper builds.
+`leastRecoil` (`least-recoil.ts`) returns a function that gives the least recoil at a least
+ergonomics, exactly, with the gun taken as bought bare. Ask the same one for every ergonomics of a
+run: what does not depend on it is worked out once. It runs the search with ergonomics in the place
+of price, held to a cap on whole builds only, since a later part can win ergonomics back. Its
+`over-budget` says nothing of cheaper builds.
 
 ## How it works
 
@@ -29,12 +30,15 @@ says nothing of cheaper builds.
 - `frontier.ts` / `relaxed.ts` — a keyed Pareto-frontier DP over the slot DAG, memoised per part
   and per slot definition. For a set of constraints it gives the best build on a weapon path that
   ignores part conflicts and preset cover counts: a lower bound. With no budget it keeps one
-  point per dispersion key; with one, the (price, figure) frontier.
+  point per dispersion key; with one, the (price, figure) frontier. Each set of `needs` met has
+  points of its own, so a point is dropped as soon as nothing left to fill, in its part or outside
+  it, could meet a need it lacks (`GraphIndex.within` and `outside`).
 - `search.ts` — best-first search over constraint sets. The node with the lowest bound is taken
   next; its build's clashes are read with `@tarkov/data`'s `resolveBuild`, the rule the Builder
   flags builds by. A build that breaks nothing is the answer; otherwise the node is split so
   every valid build stays in some child and the broken one in none (see the function's comment
-  for the rules). Weapon paths share one search tree, and memoised values carry from a node to
+  for the rules). Two clashing parts are split on as two whole sets of parts that all clash, since
+  most parts that clash do so as kinds: every buttstock with every buttpad. Weapon paths share one search tree, and memoised values carry from a node to
   its children except where a new constraint reaches them.
 - `solve.ts` — max-accuracy rates MOA itself, `multiplier(key) × (1 − Σ accuracyModifier)`, and
   first looks for a build whose multiplier is 0, which beats every other.
@@ -83,7 +87,8 @@ accuracy modifiers out, so nothing confirms the factor matches the game.
   optional `onProgress` callback observes how many candidate builds the run has checked; it
   never changes the result. The Builder runs `optimize` in a Web Worker
   (`apps/web/src/features/builder/auto-build/auto-build.worker.ts`).
-- **Tests:** unit tests per module; `solve.property.test.ts` checks 400 random problems against
+- **Tests:** unit tests per module; `work.test.ts` holds a run of levels to a count of points
+  paired, which is the same on every machine; `solve.property.test.ts` checks 400 random problems against
   a brute-force oracle; `optimize.property.test.ts` does the same from upstream-shaped records,
   with and without locks, mixed goals, needs and left-out parts; `goldens.test.ts` runs real
   M4A1, AKM and RSASS records (`src/__fixtures__/goldens.json`, written by
