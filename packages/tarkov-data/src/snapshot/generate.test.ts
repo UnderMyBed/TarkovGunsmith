@@ -811,6 +811,9 @@ describe("buildBuilderSnapshot on drift", () => {
           (t.objectives[0]!.buildAttributes as Mutable).colour = { value: 1, compareMethod: ">=" };
         }),
       ).toEqual([expect.stringContaining("colour")]);
+      expect(await after((t) => delete t.minPlayerLevel)).toEqual([
+        expect.stringContaining(`tasks/${QUEST}: minPlayerLevel`),
+      ]);
       expect(await after((t) => (t.factionName = "Scav"))).toEqual([
         expect.stringContaining(`tasks/${QUEST}: factionName`),
       ]);
