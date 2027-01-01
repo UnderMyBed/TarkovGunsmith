@@ -61,7 +61,7 @@ function waysWorthTrying({ paths, parts }: Problem): SolverPath[] {
  * It is the build with the least recoil among those that reach `minErgonomics` and keep the pins,
  * locks, needs and left-out parts, over every way the player can buy the gun, as `optimize` counts
  * them; then the one that costs the least, an unknown price after any known one; then the one with
- * the fewest parts. With no way to buy the gun there is none.
+ * the fewest parts, then the most ergonomics. With no way to buy the gun there is none.
  *
  * The budget is checked once, on the build found, by `buildPriceUnder`, with locked parts of no
  * known price left out.

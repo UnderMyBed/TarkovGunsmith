@@ -16,7 +16,7 @@ can. Its answer is within 1% of the cheapest when `proven`, and "none" is always
 
 `leastRecoil` (`least-recoil.ts`) returns a function that gives the least recoil at a least
 ergonomics, exactly, over every way to buy the gun; then the cheapest such build, then the one with
-the fewest parts. Ask the same one for every ergonomics of a run: what
+the fewest parts, then the most ergonomics. Ask the same one for every ergonomics of a run: what
 does not depend on it is worked out once. It runs the search with ergonomics in the place of price,
 held to a cap on whole builds only, since a later part can win ergonomics back, and packs recoil,
 price and part count into one whole number. Its `over-budget` says nothing of cheaper builds.

@@ -190,6 +190,21 @@ describe("leastRecoil", () => {
       expect(partsOf(least(51, free))).toEqual({ a: "free" });
     });
 
+    it("takes the one with more ergonomics when they have as many parts too", () => {
+      const more = part("more", { recoil: -0.05, ergonomics: 2, conflicts: ["less"] });
+      const less = part("less", { recoil: -0.05, ergonomics: -1 });
+      for (const [a, b] of [
+        [more, less],
+        [less, more],
+      ] as const) {
+        const clash = withParts(
+          [a, b],
+          [a, b].map(({ id }) => ({ nameId: id, items: [id] })),
+        );
+        expect(partsOf(least(40, clash))).toEqual({ more: "more" });
+      }
+    });
+
     it("lets a rouble outweigh any number of parts", () => {
       const ids = Array.from({ length: 60 }, (_, i) => `free${i}`);
       const many = withParts(

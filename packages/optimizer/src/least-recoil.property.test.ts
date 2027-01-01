@@ -147,7 +147,8 @@ describe("leastRecoil — against brute force", () => {
         expect(mine, label).not.toBeNull();
         expect(compareJudged(mine!, best), label).toBe(0);
         const ergonomics = ergonomicsOf(c, attachments);
-        expect(ergonomics, label).toBeGreaterThanOrEqual(minErgonomics);
+        // Of builds that tie on all of that, one with the most ergonomics.
+        expect(ergonomics, label).toBe(Math.max(...tied.map((b) => b.ergonomics)));
         expect(result.stats.ergonomics, label).toBe(ergonomics);
         expect(fits(attachments), label).toBe(true);
         tally.found++;

@@ -43,10 +43,11 @@ function bestOfAll(paths: readonly SolverPath[]): SolverPath {
 
 /**
  * Real objective figure (and price, where the problem weighs it in), then price, then part count.
- * MOA ties are compared with a tolerance. With `wholeStats`, the stat alone, exactly.
+ * MOA ties are compared with a tolerance. With `wholeStats`, the stat, which settles all three,
+ * then what is in the place of price; both exactly.
  */
 export function compareRoots(problem: Problem, a: Point, b: Point): number {
-  if (problem.wholeStats === true) return a.stat - b.stat;
+  if (problem.wholeStats === true) return a.stat - b.stat || a.price - b.price;
   const { priceWeight = 0 } = problem;
   const ra = problem.rate(a.key, a.stat) + priceWeight * a.price;
   const rb = problem.rate(b.key, b.stat) + priceWeight * b.price;
