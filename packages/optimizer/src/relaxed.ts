@@ -1,6 +1,6 @@
 import type { SlotDef } from "@tarkov/data";
 import { combine, fits, prune, type FrontierContext, type Point } from "./frontier.js";
-import { UNKNOWN_PRICE, type Problem } from "./problem.js";
+import { paying, UNKNOWN_PRICE, type Problem } from "./problem.js";
 
 /**
  * What one node of the search rules out, on top of the problem itself. Each set only grows
@@ -205,6 +205,7 @@ export function relaxedBest(
   const ctx: FrontierContext = {
     budget: problem.budget,
     priceWeight: problem.priceWeight ?? 0,
+    priceInStat: problem.priceInStat,
     path,
     limited: cons.limited,
     parts: problem.parts,
@@ -242,9 +243,10 @@ export function relaxedBest(
     // those go to the parts that need one.
     const unpaid = held === "lock" && part.price >= UNKNOWN_PRICE;
     const counted = cons.limited.has(id) || (cons.tracked.has(id) && covered(id) && !unpaid);
+    const paid = paying(problem, covered(id) || unpaid ? 0 : part.price);
     const self: Point = {
-      stat: part.stat,
-      price: covered(id) || unpaid ? 0 : part.price,
+      stat: part.stat + paid.stat,
+      price: paid.price + (part.instead ?? 0),
       count: 1,
       needs: part.needs,
       key: part.key,
@@ -321,8 +323,7 @@ export function relaxedBest(
   };
 
   const root: Point = {
-    stat: 0,
-    price: path.price,
+    ...paying(problem, path.price),
     count: 0,
     needs: 0,
     key: "",

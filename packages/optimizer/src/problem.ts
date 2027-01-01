@@ -44,6 +44,8 @@ export interface SolverPart {
   readonly available: boolean;
   /** The needs this part meets, as bits of {@link Problem.needs}. */
   readonly needs: number;
+  /** What it adds to a point's price where that is not money ({@link Problem.priceInStat}). */
+  readonly instead?: number;
   readonly conflictingItems: readonly string[];
   readonly conflictingSlotIds: readonly string[];
 }
@@ -84,12 +86,25 @@ export interface Problem {
   readonly softPins?: boolean;
   /** What one rouble adds to the figure to minimise, for a run that weighs price against stats. */
   readonly priceWeight?: number;
+  /**
+   * For a run that keeps another figure in the place of price ({@link SolverPart.instead}): what
+   * a price adds to the stat. Every price still comes from the way the weapon is bought.
+   */
+  readonly priceInStat?: (price: number) => number;
   /** Stats are whole numbers that settle every tie, and are compared exactly. */
   readonly wholeStats?: boolean;
   /** Bits a build's parts must have set between them (`SolverPart.needs`). */
   readonly needs: number;
   /** Told each time the search takes a candidate build. */
   readonly tick?: () => void;
+}
+
+/** What paying `price` adds to a point. */
+export function paying(
+  { priceInStat }: Pick<Problem, "priceInStat">,
+  price: number,
+): { readonly stat: number; readonly price: number } {
+  return priceInStat === undefined ? { stat: 0, price } : { stat: priceInStat(price), price: 0 };
 }
 
 function partStat(objective: OptimizationInput["objective"], part: AttachablePart): number {

@@ -15,10 +15,11 @@ can. Its answer is within 1% of the cheapest when `proven`, and "none" is always
 `not-found` means it ran out of time or could not tell.
 
 `leastRecoil` (`least-recoil.ts`) returns a function that gives the least recoil at a least
-ergonomics, exactly, with the gun taken as bought bare. Ask the same one for every ergonomics of a
-run: what does not depend on it is worked out once. It runs the search with ergonomics in the place
-of price, held to a cap on whole builds only, since a later part can win ergonomics back. Its
-`over-budget` says nothing of cheaper builds.
+ergonomics, exactly, over every way to buy the gun; then the cheapest such build, then the one with
+the fewest parts, then the most ergonomics. Ask the same one for every ergonomics of a run: what
+does not depend on it is worked out once. It runs the search with ergonomics in the place of price,
+held to a cap on whole builds only, since a later part can win ergonomics back, and packs recoil,
+price and part count into one whole number. Its `over-budget` says nothing of cheaper builds.
 
 ## How it works
 
@@ -38,8 +39,10 @@ of price, held to a cap on whole builds only, since a later part can win ergonom
   flags builds by. A build that breaks nothing is the answer; otherwise the node is split so
   every valid build stays in some child and the broken one in none (see the function's comment
   for the rules). Two clashing parts are split on as two whole sets of parts that all clash, since
-  most parts that clash do so as kinds: every buttstock with every buttpad. Weapon paths share one search tree, and memoised values carry from a node to
-  its children except where a new constraint reaches them.
+  most parts that clash do so as kinds: every buttstock with every buttpad. Weapon paths share one
+  search tree, and memoised values carry from a node to its children except where a new constraint
+  reaches them. `leastRecoil` first tries each node on one path no worse than any, and leaves out
+  the ways to buy that can't be the best for any build.
 - `solve.ts` — max-accuracy rates MOA itself, `multiplier(key) × (1 − Σ accuracyModifier)`, and
   first looks for a build whose multiplier is 0, which beats every other.
 - `diagnose.ts` — why no build exists, in the order the user can act on: the budget (naming the
@@ -74,7 +77,8 @@ known one.
 - no build can hold two parts that set dispersion (the DP throws on one);
 - `centerOfImpact` is never negative, so for every barrel a higher summed `accuracyModifier` is a
   lower MOA;
-- a build's summed `accuracyModifier` stays inside (−1, 1), so no MOA is negative.
+- a build's summed `accuracyModifier` stays inside (−1, 1), so no MOA is negative;
+- no build passes `PACKED_LIMITS`, the most parts and recoil `leastRecoil` can rank exactly.
 
 The max-accuracy objective is exact for MOA as `weaponSpec` computes it, but the
 `(1 − Σ accuracyModifier)` factor itself **has no upstream oracle**: upstream's preset `moa` leaves
@@ -85,7 +89,7 @@ accuracy modifiers out, so nothing confirms the factor matches the game.
 - **Pure functions.** Same inputs, same output. The only clock read is `Date.now()` against the
   `timeoutMs` safety net (default 2 s), which returns `timeout` with no partial build. The
   optional `onProgress` callback observes how many candidate builds the run has checked; it
-  never changes the result. The Builder runs `optimize` in a Web Worker
+  never changes the result. The Builder runs `optimize` and `leastRecoil` in a Web Worker
   (`apps/web/src/features/builder/auto-build/auto-build.worker.ts`).
 - **Tests:** unit tests per module; `work.test.ts` holds a run of levels to a count of points
   paired, which is the same on every machine; `solve.property.test.ts` checks 400 random problems against
@@ -96,7 +100,7 @@ accuracy modifiers out, so nothing confirms the factor matches the game.
   `find-build.property.test.ts` checks `findBuild` on 500 random weapons against a brute-force
   oracle. Coverage is enforced at 100% lines, branches, functions and statements.
 - **No React.** UI integration lives in `apps/web/src/features/builder/`: `auto-build/` for
-  `optimize`, `quest/` for `findBuild`.
+  `optimize` and `leastRecoil`, `quest/` for `findBuild`.
 
 ## Out of scope
 

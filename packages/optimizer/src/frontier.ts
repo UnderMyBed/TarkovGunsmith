@@ -1,5 +1,5 @@
-import type { SolverPart, SolverPath } from "./problem.js";
-import { UNKNOWN_PRICE } from "./problem.js";
+import type { Problem, SolverPart, SolverPath } from "./problem.js";
+import { paying, UNKNOWN_PRICE } from "./problem.js";
 
 /**
  * One way to fill part of the tree: its summed objective figure, price and part count, the
@@ -31,6 +31,7 @@ export type How =
 export interface FrontierContext {
   readonly budget: number | undefined;
   readonly priceWeight: number;
+  readonly priceInStat?: Problem["priceInStat"];
   readonly path: SolverPath;
   /** Parts allowed at most once in the build. */
   readonly limited: ReadonlySet<string>;
@@ -113,7 +114,8 @@ class Best {
         b === null
           ? a
           : {
-              stat: a.stat + b.stat,
+              // At each price the cost is the stat, with what copies past a cover add to it.
+              stat: this.perPrice ? least : a.stat + b.stat,
               price: this.price[i]!,
               count: this.count[i]!,
               ...this.kind,
@@ -174,11 +176,12 @@ export function combine(
       const id = kindId(kind);
       let best = bests.get(id);
       if (best === undefined) bests.set(id, (best = new Best(kind, budget !== undefined)));
+      const { extra } = merged;
       for (const x of a.points) {
         for (const y of b.points) {
-          const price = x.price + y.price + merged.extra;
+          const price = x.price + y.price + extra.price;
           if (!fits(price, budget)) continue;
-          best.offer(x.stat + y.stat + weight * price, price, x.count + y.count, x, y);
+          best.offer(x.stat + y.stat + extra.stat + weight * price, price, x.count + y.count, x, y);
         }
       }
     }
@@ -197,11 +200,11 @@ function mergeCounts(
   a: Pick<Point, "counts">,
   b: Pick<Point, "counts">,
   ctx: FrontierContext,
-): { counts: ReadonlyMap<string, number> | null; extra: number } | null {
-  if (b.counts === null) return { counts: a.counts, extra: 0 };
-  if (a.counts === null) return { counts: b.counts, extra: 0 };
+): { counts: ReadonlyMap<string, number> | null; extra: Pick<Point, "stat" | "price"> } | null {
+  const extra = { stat: 0, price: 0 };
+  if (b.counts === null) return { counts: a.counts, extra };
+  if (a.counts === null) return { counts: b.counts, extra };
   const counts = new Map(a.counts);
-  let extra = 0;
   for (const [id, bUnpinned] of b.counts) {
     if (id.endsWith("!")) continue;
     const unpinned = (counts.get(id) ?? 0) + bUnpinned;
@@ -213,7 +216,10 @@ function mergeCounts(
       if (unpinned > cover && !part.available) return null;
       // Each copy past the cover is bought: at its price, or at an unknown one for a pinned
       // copy of a part nobody sells.
-      if (all > cover) extra += (all - cover) * (part.available ? part.price : UNKNOWN_PRICE);
+      const one = paying(ctx, part.available ? part.price : UNKNOWN_PRICE);
+      const past = Math.max(0, all - cover);
+      extra.stat += past * one.stat;
+      extra.price += past * one.price;
       counts.set(id, Math.min(unpinned, cover));
       counts.set(`${id}!`, Math.min(all, cover));
     } else {

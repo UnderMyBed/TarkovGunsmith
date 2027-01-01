@@ -42,7 +42,8 @@ export const OBJECTIVES: readonly Objective[] = [
   "max-accuracy",
 ];
 
-function offer(price: number | null, level: number, preset?: string): BuyForEntry {
+/** An offer of a trader the profile has at level 2. */
+export function offer(price: number | null, level: number, preset?: string): BuyForEntry {
   return {
     priceRUB: price,
     currency: "RUB",

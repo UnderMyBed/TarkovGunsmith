@@ -43,9 +43,9 @@ function between(input: AutoBuildInput, ends: readonly AutoResult[]): readonly A
 }
 
 /**
- * Find both ends of the curve, then the builds between them, posting each as it is found. Levels
- * take the gun as bought bare, so one whose every build needs a part that only a preset brings has
- * none: the mixes, which count presets, are tried instead.
+ * Find both ends of the curve, then the builds between them, posting each as it is found. Every
+ * level has a build, the one at the ergonomics end at least, but a slow machine can run out of time
+ * on all of them: the mixes, which take less work, are tried then.
  */
 export function answerAutoBuild(
   { input, answered }: AutoBuildRequest,
@@ -81,7 +81,7 @@ export function answerAutoBuild(
   try {
     const ends = answer(ENDS);
     if (!ends.some(refused)) {
-      // An answered mix says the levels were tried and had no build.
+      // An answered mix says the levels were tried and ran out of time.
       const goals = MIDDLE.some(had) ? MIDDLE : between(input, ends);
       const builds = answer(goals).some((result) => result.ok);
       if (goals.length > 0 && goals !== MIDDLE && !builds) answer(MIDDLE);
