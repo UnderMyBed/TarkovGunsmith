@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { QuestLog } from "../quest-log/log.js";
-import { questLogEntry, readQuestLog, writeQuestLog } from "../quest-log/store.js";
+import { profileEntry, questLogEntry, readQuestLog, writeQuestLog } from "../quest-log/store.js";
 import {
-  profileEntry,
   readPlayerProfile,
   writeProfileAndLog,
   type PlayerProfileState,

@@ -2,10 +2,31 @@ import { createStoredEntry } from "../hooks/stored-entry.js";
 import { EMPTY_QUEST_LOG, isNewerQuestLog, parseQuestLog, type QuestLog } from "./log.js";
 
 /**
- * The stored quest log. Only `setQuestProgress` and the profile's setters write it: what is
- * finished is split between the two entries, and those keep it in one of them.
+ * The stored profile and quest log. Only `setQuestProgress` and the profile's setters write them:
+ * what is finished is split between the two, and those keep it in one of them.
  */
-export const questLogEntry = createStoredEntry("tg:quest-log");
+export const profileEntry = createStoredEntry("tg:player-profile", dropPair);
+export const questLogEntry = createStoredEntry("tg:quest-log", dropPair);
+
+/** Whether the two are held as a pair: a quest moved between them, so neither is true alone. */
+let heldAsPair = false;
+
+/** Holds both for the page, until they are written or another tab changes either one. */
+export function holdPair(profile: string, log: QuestLog): void {
+  profileEntry.hold(profile);
+  questLogEntry.hold(JSON.stringify(log));
+  heldAsPair = true;
+}
+
+/** Another tab has changed one of them: a pair goes whole. */
+function dropPair(): void {
+  if (!heldAsPair) return;
+  heldAsPair = false;
+  for (const entry of [profileEntry, questLogEntry]) {
+    entry.drop();
+    entry.changed();
+  }
+}
 
 let cached: { readonly raw: string | null; readonly log: QuestLog } | null = null;
 
@@ -23,26 +44,11 @@ export function unreadableQuestLog(): "broken" | "newer" | null {
   return isNewerQuestLog(raw) ? "newer" : "broken";
 }
 
-/** Whether the log is held because the profile its finished quests moved to is. */
-let heldForProfile = false;
-
 /** Stores the log, or holds it for the page when the browser refuses or a later version's is there. */
 export function writeQuestLog(log: QuestLog): boolean {
   const raw = JSON.stringify(log);
-  heldForProfile = false;
+  heldAsPair = false;
   if (unreadableQuestLog() !== "newer") return questLogEntry.write(raw);
   questLogEntry.hold(raw);
   return false;
-}
-
-/** Holds the log with a profile the browser hasn't stored: neither is true without the other. */
-export function holdQuestLogWithProfile(log: QuestLog): void {
-  questLogEntry.hold(JSON.stringify(log));
-  heldForProfile = true;
-}
-
-/** The held profile is gone, and a log held with it goes too. */
-export function dropQuestLogWithProfile(): void {
-  if (heldForProfile) questLogEntry.drop();
-  heldForProfile = false;
 }

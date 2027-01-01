@@ -3,13 +3,13 @@ import { COMPLETED_QUESTS_CAP, PlayerProfile, DEFAULT_PROFILE } from "../build-s
 import type { PriceGate } from "../item-availability.js";
 import { EMPTY_QUEST_LOG, parseQuestLog, type QuestLog } from "../quest-log/log.js";
 import {
-  dropQuestLogWithProfile,
-  holdQuestLogWithProfile,
+  holdPair,
+  profileEntry,
   questLogEntry,
   readQuestLog,
+  unreadableQuestLog,
   writeQuestLog,
 } from "../quest-log/store.js";
-import { createStoredEntry } from "./stored-entry.js";
 
 /**
  * Parse one raw localStorage string into a profile, falling back to `DEFAULT_PROFILE`
@@ -130,9 +130,6 @@ export interface PlayerProfileState {
   readonly isStored: boolean;
 }
 
-/** The stored profile. `setPlayerProfile`, `clearPlayerProfile` and `setQuestProgress` write it. */
-export const profileEntry = createStoredEntry("tg:player-profile", dropQuestLogWithProfile);
-
 let cached: { readonly raw: string | null; readonly state: PlayerProfileState } | null = null;
 
 /** The profile as stored now. The same object until what is stored changes. */
@@ -181,14 +178,14 @@ export function writeProfileAndLog(profile: PlayerProfile, log: QuestLog): void 
       failed: and(log.failed, before.failed),
       heldDone: before.heldDone,
     };
-    if (!writeQuestLog(both)) {
-      profileEntry.hold(profileText(profile));
-      holdQuestLogWithProfile(log);
+    // A later version's log never takes it, and must not keep the profile from being stored.
+    if (unreadableQuestLog() !== "newer" && !writeQuestLog(both)) {
+      holdPair(profileText(profile), log);
       return;
     }
   }
   if (profileEntry.write(profileText(profile))) writeQuestLog(log);
-  else holdQuestLogWithProfile(log);
+  else holdPair(profileText(profile), log);
 }
 
 /**

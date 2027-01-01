@@ -179,6 +179,17 @@ describe("an entry that can't be read", () => {
     expect(localStorage.getItem(LOG_KEY)).toBe(later);
   });
 
+  it("still stores the profile, and what is set in it next, beside a later version's log", () => {
+    setPlayerProfile({ ...LL2, completedQuests: ["debut"] });
+    localStorage.setItem(LOG_KEY, '{"version":2}');
+    change({ active: ["debut"], done: [] });
+    expect(readPlayerProfile().isStored).toBe(true);
+    setPlayerProfile({ ...readPlayerProfile().profile, level: 33 });
+    expect(stored(PROFILE_KEY)).toMatchObject({ level: 33, completedQuests: [] });
+    expect(readQuestProgress()).toMatchObject({ progress: { active: ["debut"] }, isStored: false });
+    expect(stored(LOG_KEY)).toEqual({ version: 2 });
+  });
+
   it("is told apart: broken, or a later version's", () => {
     expect(unreadableQuestLog()).toBeNull();
     setQuestProgress(MINE);
@@ -296,6 +307,19 @@ describe("two tabs", () => {
     setPlayerProfile(LL2);
     expect(now()).toMatchObject({ faction: "BEAR", active: ["crisis"], done: ["debut"] });
     expect(stored(LOG_KEY)).toMatchObject({ active: ["crisis"] });
+  });
+
+  it("drops a put-back the browser refused whole when the other tab writes the log", () => {
+    setPlayerProfile({ ...LL2, completedQuests: ["debut"] });
+    const header = renderHook(() => usePlayerProfile());
+    const full = refuse(LOG_KEY);
+    change({ active: ["debut"], done: [] });
+    full.mockRestore();
+    act(() => fromAnotherTab(LOG_KEY, { version: 1, active: ["crisis"] }));
+    expect(header.result.current.profile.completedQuests).toEqual(["debut"]);
+    change({ faction: "BEAR" });
+    expect(now()).toMatchObject({ active: ["crisis"], done: ["debut"] });
+    expect(stored(PROFILE_KEY)).toMatchObject({ completedQuests: ["debut"] });
   });
 
   it("keeps held finished quests when an older version's tab sets a profile over a refused one", () => {
