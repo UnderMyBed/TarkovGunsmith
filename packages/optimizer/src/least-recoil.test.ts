@@ -175,7 +175,7 @@ describe("leastRecoil", () => {
     it("takes a part of unknown price last", () => {
       const pair = oneSlot(
         part("unknown", { ergonomics: 9, price: null }),
-        part("dear", { ergonomics: 1, price: 5_000_000 }),
+        part("dear", { ergonomics: 1, price: PACKED_LIMITS.price - 1 }),
       );
       expect(partsOf(least(50, pair))).toEqual({ a: "dear" });
       expect(partsOf(least(52, pair))).toEqual({ a: "unknown" });
@@ -420,6 +420,26 @@ describe("leastRecoil", () => {
       it("but each copy past what it brings does", () => {
         const found = build(["a", "b"], preset({ a: "dear" }, SMALL_WEAPON_PRICE));
         expect(Object.values(found).sort()).toEqual(["cheap", "dear"]);
+      });
+
+      it("the cheaper preset wins, listed second and with parts that clash", () => {
+        // Each preset's part is best by itself; the dearer has more ergonomics.
+        const apart = withParts(
+          [
+            part("first", { recoil: -0.1, ergonomics: 5, price: 16_000, conflicts: ["second"] }),
+            part("second", { recoil: -0.1, price: 16_000 }),
+          ],
+          [
+            { nameId: "a", items: ["first"] },
+            { nameId: "b", items: ["second"] },
+          ],
+        );
+        const presets = [
+          preset({ a: "first" }, 20_000, "dear"),
+          preset({ b: "second" }, 5_000, "cheap"),
+        ];
+        const weaponItem = { ...SMALL_WEAPON_ITEM, buyFor: [] };
+        expect(partsOf(least(50, { ...apart, presets, weaponItem }))).toEqual({ b: "second" });
       });
 
       it("and a preset of no known price comes last", () => {

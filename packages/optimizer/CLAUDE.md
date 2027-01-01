@@ -78,7 +78,7 @@ known one.
 - `centerOfImpact` is never negative, so for every barrel a higher summed `accuracyModifier` is a
   lower MOA;
 - a build's summed `accuracyModifier` stays inside (−1, 1), so no MOA is negative;
-- no build passes `PACKED_LIMITS`, the most parts and recoil `leastRecoil` can rank exactly.
+- no build passes `PACKED_LIMITS`, the most parts, recoil and roubles `leastRecoil` can rank exactly.
 
 The max-accuracy objective is exact for MOA as `weaponSpec` computes it, but the
 `(1 − Σ accuracyModifier)` factor itself **has no upstream oracle**: upstream's preset `moa` leaves

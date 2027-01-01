@@ -490,7 +490,8 @@ async function checkBuilderSnapshot(): Promise<void> {
   const weapons = snapshotWeaponList(snapshot, prices.prices);
   const catalog = snapshotPartCatalog(snapshot, prices.prices);
   checkPresets(documents.items, snapshot.presets, weapons, catalog);
-  checkSlotGraphBounds(documents.items, weapons, catalog);
+  const presets = snapshotWeaponPresets(snapshot, prices.prices);
+  checkSlotGraphBounds(documents.items, weapons, catalog, presets);
   checkRecoilFloor(snapshot, prices.prices, weapons, catalog);
 }
 
@@ -678,12 +679,14 @@ function slotGraphMaximum(
  *   and a build whose MOA is 0 whatever its modifiers beats every other, which the optimizer
  *   takes as given (`packages/optimizer/src/solve.ts`);
  * - no build holds more parts, or sums to more recoil either way, than the one number
- *   `leastRecoil` ranks builds by has room for (`PACKED_LIMITS`).
+ *   `leastRecoil` ranks builds by has room for, and none costs as much as it counts an unknown
+ *   price for (`PACKED_LIMITS`): every item at its dearest known offer, as some profile may pay.
  */
 function checkSlotGraphBounds(
   doc: ItemsDocument,
   weapons: readonly WeaponListItem[],
   parts: readonly AttachablePart[],
+  presets: ReturnType<typeof snapshotWeaponPresets>,
 ): void {
   const graph = buildSlotGraph(doc);
   const byId = partsById(parts);
@@ -726,19 +729,29 @@ function checkSlotGraphBounds(
     const part = byId.get(id);
     return part === undefined ? 0 : adaptMod(part).recoilModifier;
   };
-  const reaches = (value: (id: string) => number, limit: number) => {
+  const dearest = (offers: readonly { priceRUB: number | null }[] | null | undefined) =>
+    Math.max(0, ...(offers ?? []).map((offer) => offer.priceRUB ?? 0));
+  const gun = (w: WeaponListItem) =>
+    Math.max(dearest(w.buyFor), ...(presets[w.id] ?? []).map((p) => dearest(p.buyFor)));
+  const reaches = (
+    value: (id: string) => number,
+    limit: number,
+    own: (weapon: WeaponListItem) => number = () => 0,
+  ) => {
     const maximum = slotGraphMaximum(graph, value);
-    const all = weapons.map((w) => ({ name: w.shortName, value: maximum(w.id) }));
+    const all = weapons.map((w) => ({ name: w.shortName, value: own(w) + maximum(w.id) }));
     const over = all.filter((w) => w.value > limit).map((w) => w.name);
     const most = all.reduce((a, b) => (b.value > a.value ? b : a));
     return { over, most: `${Number(most.value.toFixed(4))} (${most.name})` };
   };
-  for (const [what, value, limit] of [
+  for (const [what, value, limit, own] of [
     ["parts", (id: string) => (byId.has(id) ? 1 : 0), PACKED_LIMITS.parts],
     ["recoil up", recoil, PACKED_LIMITS.recoil],
     ["recoil down", (id: string) => -recoil(id), PACKED_LIMITS.recoil],
+    // A sum equal to the price limit would already tie with an unknown price.
+    ["roubles", (id: string) => dearest(byId.get(id)?.buyFor), PACKED_LIMITS.price - 1, gun],
   ] as const) {
-    const { over, most } = reaches(value, limit);
+    const { over, most } = reaches(value, limit, own);
     check(
       `bounds/packed-${what.replace(" ", "-")}`,
       over.length === 0,

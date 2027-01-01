@@ -21,8 +21,8 @@ const LEVELS = 4;
 const FREE = { budget: true, pins: true };
 
 /**
- * `c` with one more preset, of a build whose parts fit together, that some profiles can't buy; and one or two of its
- * parts, which take off more recoil than any other, no longer sold by themselves.
+ * `c` with one more preset, of a build whose parts fit together, that some profiles can't buy; and
+ * one or two of its parts, which take off more recoil than any other, no longer sold by themselves.
  */
 function withScarceKit(c: RecordsCase, rnd: () => number): RecordsCase {
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)]!;

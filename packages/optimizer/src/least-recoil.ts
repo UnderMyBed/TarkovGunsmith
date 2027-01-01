@@ -23,14 +23,15 @@ const RECOIL_SCALE = 1e4;
 const RECOIL_STEP = 2e9;
 const COUNT_STEP = 100;
 
-/**
- * The most parts a build may hold, and the most its recoil modifiers may sum to either way, for
- * the stat to be right. `pnpm verify:upstream` checks that no live weapon can pass them.
- */
-export const PACKED_LIMITS = { parts: COUNT_STEP - 1, recoil: 4.5 };
-
-/** What a part counts for when its price is unknown: more than any real build costs. */
+/** What a part or the gun counts for when its price is unknown: more than any real build costs. */
 const PRICE_CAP = 1.9e7;
+
+/**
+ * The most parts a build may hold, the most its recoil modifiers may sum to either way, and what
+ * its known prices, the gun's included, must sum to less than, for the stat to be right.
+ * `pnpm verify:upstream` checks that no live weapon can pass them.
+ */
+export const PACKED_LIMITS = { parts: COUNT_STEP - 1, recoil: 4.5, price: PRICE_CAP };
 
 /** Binary rounding of an ergonomics figure, in the units of {@link STAT_SCALE}. */
 const ROUNDING = 1e-3;
