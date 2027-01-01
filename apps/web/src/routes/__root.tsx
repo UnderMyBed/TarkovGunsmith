@@ -35,22 +35,30 @@ function RootLayout() {
         Skip to content
       </a>
       <header className="border-b border-[var(--color-border)] bg-[var(--color-muted)]">
-        <div className="mx-auto flex min-h-[66px] w-full max-w-[1520px] items-center gap-x-2 px-4 max-[24rem]:gap-x-1 max-[24rem]:px-3 sm:gap-x-6 sm:px-6 md:gap-x-9 xl:px-8">
+        {/* One row from 360 px, in which everything is at its smallest up to 440. Below that the pages
+         * get a row of their own. */}
+        <div className="mx-auto flex min-h-[66px] w-full max-w-[1520px] items-center gap-x-1 px-3 max-[22.5rem]:flex-wrap max-[22.5rem]:pt-2.5 min-[27.5rem]:gap-x-2 min-[27.5rem]:px-4 sm:gap-x-6 sm:px-6 md:gap-x-9 xl:px-8">
           <Link
             to="/"
             className={cn(
-              "rounded-[var(--radius)] py-2 font-display text-sm leading-none max-[22rem]:text-12 sm:text-lg",
+              "rounded-[var(--radius)] py-2 font-display text-sm leading-none min-[22.5rem]:text-11 min-[24.25rem]:text-12 min-[27.5rem]:text-sm sm:text-lg",
               focusRing,
             )}
           >
             TarkovGunsmith
           </Link>
-          <nav aria-label="Pages" className="flex self-stretch sm:gap-2">
+          <nav
+            aria-label="Pages"
+            className="flex self-stretch max-[22.5rem]:order-last max-[22.5rem]:h-11 max-[22.5rem]:basis-full sm:gap-2"
+          >
             <PageLink to="/builds" under={/^\/(builds|builder)(\/|$)/}>
               Builds
             </PageLink>
             <PageLink to="/ammo" under={/^\/ammo(\/|$)/}>
               Ammo
+            </PageLink>
+            <PageLink to="/quests" under={/^\/quests(\/|$)/}>
+              Quests
             </PageLink>
           </nav>
           <ProfileLink />
@@ -91,7 +99,7 @@ function PageLink({
   under,
   children,
 }: {
-  to: "/builds" | "/ammo";
+  to: "/builds" | "/ammo" | "/quests";
   /** The pathnames it counts as the current page on. */
   under: RegExp;
   children: string;
@@ -103,7 +111,7 @@ function PageLink({
       activeOptions={{ exact: true }}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-full items-center border-b-2 px-1.5 text-15 max-[24rem]:px-1 max-[22rem]:px-0.5 max-[22rem]:text-13 sm:px-3",
+        "flex h-full items-center border-b-2 px-2 text-15 min-[22.5rem]:px-0.5 min-[22.5rem]:text-13 min-[24.25rem]:px-1 min-[24.25rem]:text-sm min-[27.5rem]:px-1.5 min-[27.5rem]:text-15 sm:px-3",
         active
           ? "border-[var(--color-primary)] font-semibold"
           : "border-transparent text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]",
@@ -123,13 +131,13 @@ function ProfileLink() {
       to="/profile"
       className={cn(
         buttonVariants({ variant: "secondary" }),
-        "ml-auto h-11 px-3 max-[22rem]:px-2 sm:px-4",
+        "ml-auto h-11 px-2 max-[24.25rem]:text-13 min-[27.5rem]:px-3 sm:px-4",
       )}
     >
       {hasProfile ? (
         <span>
           Level {profile.level}
-          <span className="max-sm:hidden">, {tradersText(profile)}</span>
+          <span className="max-md:hidden">, {tradersText(profile)}</span>
         </span>
       ) : (
         <span>

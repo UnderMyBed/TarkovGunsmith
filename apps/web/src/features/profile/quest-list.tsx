@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { readQuestProgress, setQuestProgress, useQuestProgress, useTasks } from "@tarkov/data";
 import { Input, focusRing, cn } from "@tarkov/ui";
 import { Panel } from "./panel.js";
@@ -37,9 +38,12 @@ export function QuestList() {
       <p className="text-sm text-[var(--color-foreground-2)]">
         Only the quests that unlock guns, parts or ammo, or ask for a gun.{" "}
         {all.length > 0 && `You’ve finished ${count} of these ${all.length}.`}{" "}
-        <a href="/quests" className="text-[var(--color-primary-text)] underline underline-offset-2">
+        <Link
+          to="/quests"
+          className="text-[var(--color-primary-text)] underline underline-offset-2"
+        >
           See all your quests
-        </a>
+        </Link>
       </p>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <Input

@@ -1,0 +1,152 @@
+import { useMemo, type RefObject } from "react";
+import type { Quest, QuestData } from "@tarkov/data";
+import { Card, Input, cn } from "@tarkov/ui";
+import { PAGE } from "../nav/page.js";
+import { NotSavedNotice } from "../profile/not-saved-notice.js";
+import { ProfileNotice } from "../profile/profile-notice.js";
+import { ChangeMessage } from "./change-message.js";
+import { FirstVisit } from "./first-visit.js";
+import { MapPicker } from "./map-picker.js";
+import { QuestDetailsPanel } from "./quest-details.js";
+import { QuestsFooter } from "./quests-footer.js";
+import { QuestList } from "./quest-list.js";
+import { QuestsTitle } from "./quests-title.js";
+import { keepTiles, takeText, takeTiles, type QuestTile } from "./raid.js";
+import { RaidTiles } from "./raid-tiles.js";
+import { useListFocus } from "./use-list-focus.js";
+import { useQuestBoard } from "./use-quest-board.js";
+
+/** The page once its data is in: a map, what to bring and keep, and the quests. */
+export function QuestBoardView({
+  data,
+  title,
+}: {
+  data: QuestData;
+  title: RefObject<HTMLHeadingElement | null>;
+}) {
+  const board = useQuestBoard(data);
+  const { list, goTo, stay } = useListFocus();
+  const { view, map, shown, details, change, inline } = board;
+  const take = useMemo(() => takeTiles(view, map), [view, map]);
+  const keep = useMemo(() => keepTiles(view), [view]);
+  const text = takeText(view, map);
+
+  const reveal = (quest: Quest) => {
+    board.reveal(quest);
+    goTo(quest, inline ? "start" : "nearest");
+  };
+  const openTile = ({ quests: [quest] }: QuestTile) => quest && reveal(quest);
+  const panel = shown && details && (
+    <QuestDetailsPanel
+      quest={shown}
+      details={details}
+      inline={inline}
+      onAct={(act) => board[act](shown)}
+      onCount={(step, next, pressed) => {
+        stay(pressed);
+        board.setCount(shown, step, next);
+      }}
+      onOpen={reveal}
+    />
+  );
+
+  return (
+    <div className={cn(PAGE, "text-15 leading-[1.45]")}>
+      <div className="flex items-center justify-between gap-4">
+        <QuestsTitle ref={title} />
+        <Input
+          type="search"
+          aria-label="Search all quests"
+          placeholder="Search all quests"
+          value={board.board.query}
+          onChange={(e) => board.setQuery(e.target.value)}
+          className="h-11 w-[300px] max-[43.8125rem]:w-[190px]"
+        />
+      </div>
+      <NotSavedNotice />
+      {/* A search puts what it finds right under the box. */}
+      {!board.isSearching && (
+        <>
+          <ProfileNotice>
+            Your level isn’t set, so this page doesn’t check levels. Set it to see which quests you
+            can start.
+          </ProfileNotice>
+          {board.isFirstVisit && <FirstVisit />}
+          {view.yours.length > 0 && (
+            <>
+              <MapPicker
+                maps={board.maps}
+                map={map}
+                total={view.yours.length}
+                onPick={board.pickMap}
+              />
+              <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-4 max-[43.8125rem]:grid-cols-1">
+                <RaidTiles
+                  key={map}
+                  title={text.title}
+                  none={text.none}
+                  tiles={take}
+                  first={12}
+                  firstOnPhone={12}
+                  onOpen={openTile}
+                />
+                <RaidTiles
+                  title="Keep if you find it"
+                  none="None of your quests need found-in-raid items."
+                  tiles={keep}
+                  first={6}
+                  firstOnPhone={3}
+                  onOpen={openTile}
+                />
+              </div>
+            </>
+          )}
+        </>
+      )}
+      <div className="grid items-start gap-4 min-[62.5rem]:grid-cols-[minmax(0,1fr)_360px] min-[80.0625rem]:grid-cols-[minmax(0,1fr)_420px]">
+        <QuestList
+          board={board}
+          ref={list}
+          onPress={(quest, button) => {
+            if (inline) stay(button);
+            board.toggle(quest);
+          }}
+          onShowAll={(next) => {
+            board.showAll();
+            goTo(next, "nearest");
+          }}
+        >
+          {inline ? panel : null}
+        </QuestList>
+        {!inline && panel && (
+          <Card
+            role="complementary"
+            aria-label="Chosen quest"
+            className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto px-5 py-[18px]"
+          >
+            {panel}
+          </Card>
+        )}
+      </div>
+      {change && (
+        <ChangeMessage
+          change={change.told}
+          onAddOpened={() => board.add(...change.told.opened)}
+          onUndo={() => {
+            board.undo();
+            goTo(change.quest, "nearest");
+          }}
+          onClose={() => {
+            board.closeChange();
+            goTo(change.quest, null);
+          }}
+        />
+      )}
+      <QuestsFooter
+        hasProfile={board.hasProfile}
+        checksQuests={board.checksQuests}
+        dataAsOf={data.dataAsOf}
+      />
+    </div>
+  );
+}

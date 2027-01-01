@@ -5,7 +5,6 @@ import {
   readQuestProgress,
   setPlayerProfile,
   setQuestProgress,
-  unreadableQuestLog,
   useBuilderSnapshot,
   usePlayerProfile,
   useQuestProgress,
@@ -17,6 +16,7 @@ import { traderLabel } from "../builder/where-to-get.js";
 import { dataDate } from "../nav/data-date.js";
 import { PAGE } from "../nav/page.js";
 import { BackupCard } from "./backup-card.js";
+import { NotSavedNotice } from "./not-saved-notice.js";
 import { Panel, Setting } from "./panel.js";
 import { QuestList } from "./quest-list.js";
 import { Segmented } from "./segmented.js";
@@ -53,8 +53,8 @@ const set = (change: Partial<PlayerProfile>) =>
 
 /** `/profile`: what the player has reached, which every page checks a build against. */
 export function ProfilePage() {
-  const { profile, hasProfile, isStored: isProfileStored } = usePlayerProfile();
-  const { progress, isStored } = useQuestProgress();
+  const { profile, hasProfile } = usePlayerProfile();
+  const { progress } = useQuestProgress();
   const dataAsOf = useBuilderSnapshot().data?.dataAsOf;
   const settings = useKeptFocus<HTMLDivElement>(String(hasProfile));
   return (
@@ -65,16 +65,7 @@ export function ProfilePage() {
           Every page uses this to show what you can buy. It stays on this device.
         </p>
       </div>
-      {!isStored && (
-        <p
-          role="alert"
-          className="rounded-[var(--radius-panel)] border border-[var(--color-destructive)] bg-[var(--color-card)] px-4 py-3 text-sm"
-        >
-          {isProfileStored && unreadableQuestLog() === "newer"
-            ? "Your changes to quests aren’t being saved: a newer version of the site has been open in this browser. Reload the page to use it."
-            : "Your changes aren't being saved: this browser's storage is full or turned off."}
-        </p>
-      )}
+      <NotSavedNotice />
       {!hasProfile && (
         <section
           aria-label="Quick start"
