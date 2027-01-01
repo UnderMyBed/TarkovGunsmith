@@ -131,7 +131,7 @@ describe("buildAmmoData over the captured documents", () => {
         quest: null,
         priceRUB: null,
         gives: 50,
-        needs: "25.23x GP",
+        needs: "about 25 GP",
       },
       // M855 is priced at Peacekeeper's 357, and the powders, which nobody sells, at the flea's
       // daily average of 16,938 and 53,227: (180 × 357 + 16,938 + 53,227) / 90.

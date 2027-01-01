@@ -59,6 +59,12 @@ function ingredientReader(items: Readonly<Record<string, unknown>>, fail: Fail) 
   };
 }
 
+/** "", "3x ", or "about 25 " for a fraction, which upstream gives for coins paid per round. */
+function amount(count: number): string {
+  if (count === 1) return "";
+  return Number.isInteger(count) ? `${count}x ` : `about ${Math.max(1, Math.round(count))} `;
+}
+
 /** What a trade for `gives` rounds takes, and what that comes to per round. */
 function tradeCost(
   required: readonly BarterItem[],
@@ -70,7 +76,7 @@ function tradeCost(
   for (const { item, count } of required) {
     const found = ingredient(item);
     if (found === null) continue; // reported, and fails the build
-    needs.push(count === 1 ? found.shortName : `${count}x ${found.shortName}`);
+    needs.push(`${amount(count)}${found.shortName}`);
     total = total === null || found.valueRUB === null ? null : total + found.valueRUB * count;
   }
   return {
