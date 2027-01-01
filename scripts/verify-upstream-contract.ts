@@ -44,6 +44,12 @@ import { createTarkovClient } from "../packages/tarkov-data/src/client.js";
 import { fetchAmmoList } from "../packages/tarkov-data/src/queries/ammoList.js";
 import { fetchArmorList } from "../packages/tarkov-data/src/queries/armorList.js";
 import {
+  buildAmmoData,
+  fetchAmmoDocuments,
+} from "../packages/tarkov-data/src/ammo-data/generate.js";
+import { AMMO_BUDGET } from "../packages/tarkov-data/src/ammo-data/limits.js";
+import { parseAmmoData } from "../packages/tarkov-data/src/ammo-data/load.js";
+import {
   buildBuilderSnapshot,
   fetchSnapshotDocuments,
 } from "../packages/tarkov-data/src/snapshot/generate.js";
@@ -402,6 +408,7 @@ async function main(): Promise<void> {
 
   await checkSelectorsAcceptLiveDocument();
   await checkBuilderSnapshot();
+  await checkAmmoData();
 
   report();
 }
@@ -493,6 +500,43 @@ async function checkBuilderSnapshot(): Promise<void> {
   const presets = snapshotWeaponPresets(snapshot, prices.prices);
   checkSlotGraphBounds(documents.items, weapons, catalog, presets);
   checkRecoilFloor(snapshot, prices.prices, weapons, catalog);
+}
+
+/**
+ * `ammo.json` still generates from the live documents, above its floors (`AMMO_FLOORS`), and
+ * still fits its budget: the same generator and limits the release deploy runs.
+ */
+async function checkAmmoData(): Promise<void> {
+  const client = createTarkovClient(API_BASE, undefined, undefined, { requireTranslations: true });
+  const documents = await fetchAmmoDocuments(client);
+  let data: ReturnType<typeof buildAmmoData>;
+  try {
+    data = buildAmmoData(documents, "upstream");
+  } catch (error) {
+    if (!(error instanceof SnapshotDriftError)) throw error;
+    for (const problem of error.problems) check("ammo", false, problem);
+    return;
+  }
+  const text = JSON.stringify(data);
+  parseAmmoData(JSON.parse(text));
+  const raw = Buffer.byteLength(text);
+  const gzip = edgeGzip(text);
+  const kb = (bytes: number) => `${(bytes / 1024).toFixed(0)} KB`;
+  const sizes =
+    `${kb(raw)} raw / ${kb(gzip)} gzip, budget ` +
+    `${kb(AMMO_BUDGET.rawBytes)} raw / ${kb(AMMO_BUDGET.gzipBytes)} gzip`;
+  check(
+    "ammo/size",
+    gzip <= AMMO_BUDGET.gzipBytes && raw <= AMMO_BUDGET.rawBytes,
+    `ammo.json is over its budget: ${sizes}`,
+  );
+  const sources = data.rounds.flatMap((round) => round.sources);
+  const count = (kind: string) => sources.filter((s) => s.kind === kind).length;
+  notes.push(
+    `ammo data: ${data.rounds.length} rounds (${count("cash")} trader offers, ` +
+      `${count("barter")} barters, ${count("craft")} crafts), ${data.vests.length} vests, ` +
+      `${data.plates.length} plates, ${data.guns.length} guns; ${sizes}`,
+  );
 }
 
 /**
