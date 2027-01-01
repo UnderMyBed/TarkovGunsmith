@@ -262,6 +262,7 @@ describe("Builder hooks", () => {
       suppressor: new Set(kinds.suppressor),
       foregrip: new Set(kinds.foregrip),
       light: new Set(kinds.light),
+      ironSight: new Set(kinds.ironSight),
     });
     expect(result.current!.suppressor.size).toBeGreaterThan(0);
   });

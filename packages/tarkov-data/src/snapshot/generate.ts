@@ -567,7 +567,9 @@ export function buildBuilderSnapshot(
   const kindOf = (kind: PartKind): string[] => {
     for (const id of PART_KIND_CATEGORIES[kind]) {
       if (source === "upstream" && categories[id] === undefined) {
-        fail(`itemCategories/${id}: not in the items document, and makes a part a ${kind}`);
+        fail(
+          `itemCategories/${id}: not in the items document, and the ${kind} kind is read from it`,
+        );
       }
     }
     return partIdsIn(PART_KIND_CATEGORIES[kind], parts, items);
@@ -576,6 +578,7 @@ export function buildBuilderSnapshot(
     suppressor: kindOf("suppressor"),
     foregrip: kindOf("foregrip"),
     light: kindOf("light"),
+    ironSight: kindOf("ironSight"),
   };
   const gunsmith = gunsmithQuests(
     {
@@ -676,6 +679,7 @@ export function buildBuilderSnapshot(
       suppressors: kinds.suppressor.length,
       foregrips: kinds.foregrip.length,
       lights: kinds.light.length,
+      ironSights: kinds.ironSight.length,
     };
     for (const problem of floorProblems(counts)) fail(problem);
   }

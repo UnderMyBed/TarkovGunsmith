@@ -25,6 +25,7 @@ const BARREL_10_3 = "55d35ee94bdc2d61338b4568";
 const GRENADE = "5448be9a4bdc2dfd2f8b456a";
 const SILENCER = "550aa4cd4bdc2dd8348b456c"; // the category
 const FOREGRIP = "55818af64bdc2d5b648b4570"; // the category
+const IRON_SIGHT = "55818ac54bdc2d5b648b456e"; // the category
 const TACTICAL_DEVICE = "55818b164bdc2ddc698b456c"; // the category
 const SCREW_NUTS = "57347c77245977448d35f6e2"; // the PM preset barter's input
 
@@ -232,7 +233,7 @@ describe("buildBuilderSnapshot over the captured documents", () => {
     expect(silencers.partIds).not.toContain(BARREL_10_3);
   });
 
-  it("names its suppressors, foregrips and lights, by upstream category", async () => {
+  it("names its suppressors, foregrips, lights and iron sights, by upstream category", async () => {
     const input = await docs();
     const { snapshot } = buildBuilderSnapshot(input, "fixtures");
     const shortNames = (ids: readonly string[]) =>
@@ -240,6 +241,16 @@ describe("buildBuilderSnapshot over the captured documents", () => {
     expect(shortNames(snapshot.kinds.suppressor)).toEqual(["Hybrid 46", "M4SD-K", "NT4", "NT4"]);
     expect(shortNames(snapshot.kinds.foregrip)).toEqual(["MK46K", "Shift"]);
     expect(shortNames(snapshot.kinds.light)).toEqual(["AN/PEQ-15", "X400U", "XC1"]);
+    // Upstream types iron sights as scopes, so only the category tells them from a red dot.
+    expect(shortNames(snapshot.kinds.ironSight)).toEqual([
+      "416A5 RS",
+      "CHandle",
+      "KAC MRS",
+      "MBUS FS",
+      "MBUS RS",
+      "MP7 RS",
+      "PM RS",
+    ]);
     // No quest has to ask for a kind, and the same parts are silencers to a quest and to a kind.
     expect(Object.keys(snapshot.gunsmith.partTypes)).toEqual([SILENCER]);
     expect(snapshot.kinds.suppressor).toEqual(snapshot.gunsmith.partTypes[SILENCER]!.partIds);
@@ -336,11 +347,13 @@ describe("buildBuilderSnapshot on drift", () => {
     const input = await docs();
     delete input.items.itemCategories![FOREGRIP];
     delete input.items.itemCategories![TACTICAL_DEVICE];
+    delete input.items.itemCategories![IRON_SIGHT];
     expect(() => buildBuilderSnapshot(structuredClone(input), "fixtures")).not.toThrow();
     const problems = driftOf(() => buildBuilderSnapshot(input, "upstream"));
     expect(problems.filter((p) => p.startsWith("itemCategories/"))).toEqual([
-      `itemCategories/${FOREGRIP}: not in the items document, and makes a part a foregrip`,
-      `itemCategories/${TACTICAL_DEVICE}: not in the items document, and makes a part a light`,
+      `itemCategories/${IRON_SIGHT}: not in the items document, and the ironSight kind is read from it`,
+      `itemCategories/${FOREGRIP}: not in the items document, and the foregrip kind is read from it`,
+      `itemCategories/${TACTICAL_DEVICE}: not in the items document, and the light kind is read from it`,
     ]);
   });
 
@@ -878,6 +891,7 @@ describe("buildBuilderSnapshot from upstream", () => {
       `floors: barterOffers ${barterOffers}, below the floor of ${UPSTREAM_FLOORS.barterOffers}; ${note}`,
       `floors: foregrips ${snapshot.kinds.foregrip.length}, below the floor of ${UPSTREAM_FLOORS.foregrips}; ${note}`,
       `floors: gunsmithQuests 2, below the floor of ${UPSTREAM_FLOORS.gunsmithQuests}; ${note}`,
+      `floors: ironSights ${snapshot.kinds.ironSight.length}, below the floor of ${UPSTREAM_FLOORS.ironSights}; ${note}`,
       `floors: lights ${snapshot.kinds.light.length}, below the floor of ${UPSTREAM_FLOORS.lights}; ${note}`,
       `floors: parts ${snapshot.parts.length}, below the floor of ${UPSTREAM_FLOORS.parts}; ${note}`,
       `floors: presetOffers ${presetOffers}, below the floor of ${UPSTREAM_FLOORS.presetOffers}; ${note}`,
@@ -906,6 +920,7 @@ describe("floorProblems", () => {
     suppressors: 92,
     foregrips: 65,
     lights: 29,
+    ironSights: 133,
   };
   it("passes live-sized counts, and counts exactly at a floor", () => {
     expect(floorProblems(live)).toEqual([]);

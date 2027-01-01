@@ -4,10 +4,10 @@ The Builder reads its game data from two files generated on every build of `apps
 from `json.tarkov.dev` at runtime. The decision and its reasons are in
 [ADR-0004](../adr/0004-builder-snapshot.md).
 
-| File                          | Holds                                                                                                                                                                                                                                                                        | Read by                                              |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `/data/builder-snapshot.json` | Buildable weapons, every part a weapon's slots reach, the slot graph, each weapon's presets, every offer without its price, traders, the quests a profile can mark done, the Gunsmith quests' build rules, which parts are suppressors, foregrips and lights, and `dataAsOf` | The SPA (Builder, Compare) and the OG card Functions |
-| `/data/builder-prices.json`   | The prices of those offers, as of the same documents                                                                                                                                                                                                                         | The OG card Functions only                           |
+| File                          | Holds                                                                                                                                                                                                                                                                                     | Read by                                              |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `/data/builder-snapshot.json` | Buildable weapons, every part a weapon's slots reach, the slot graph, each weapon's presets, every offer without its price, traders, the quests a profile can mark done, the Gunsmith quests' build rules, which parts are suppressors, foregrips, lights and iron sights, and `dataAsOf` | The SPA (Builder, Compare) and the OG card Functions |
+| `/data/builder-prices.json`   | The prices of those offers, as of the same documents                                                                                                                                                                                                                                      | The OG card Functions only                           |
 
 The SPA prices offers from live data: a Web Worker fetches the raw `items` document (no
 translations) and posts back only the price fields of the snapshot's ids, so the parse never
@@ -80,7 +80,7 @@ agree on price, and no name may still be a translation key. Records the Builder 
 are not checked: special-slot weapons, part-typed items no weapon reaches, barters rewarding
 anything else, and ingredients' own trader offers (an ingredient is valued at its flea price).
 
-Built from upstream, the categories that make a part a suppressor, a foregrip or a light must
+Built from upstream, the categories that make a part a suppressor, a foregrip, a light or an iron sight must
 exist, and the snapshot must also meet `UPSTREAM_FLOORS` in
 `packages/tarkov-data/src/snapshot/limits.ts`, because a renamed type or link makes rows
 vanish rather than fail to parse:
@@ -98,6 +98,7 @@ vanish rather than fail to parse:
 | Suppressors                                      | 45    | 92 (2026-12-31)  |
 | Foregrips                                        | 30    | 65 (2026-12-31)  |
 | Lights and lasers                                | 14    | 29 (2026-12-31)  |
+| Iron sights                                      | 66    | 133 (2026-12-31) |
 
 Any failure stops the build and lists every problem, one line each (the error message shows the
 first 50):
@@ -129,8 +130,8 @@ Every Builder visit downloads the snapshot. `SNAPSHOT_BUDGET` in
 
 | Measure                              | Budget | Live, 2026-12-31 | Headroom | Why this number                                            |
 | ------------------------------------ | ------ | ---------------- | -------- | ---------------------------------------------------------- |
-| Gzip at level 8 (matches the edge's) | 300 KB | 276 KB           | 24 KB    | Bounds the download                                        |
-| Raw                                  | 6 MB   | 2900 KB          | 3244 KB  | Bounds the main-thread parse (about 17 ms at today's size) |
+| Gzip at level 8 (matches the edge's) | 300 KB | 277 KB           | 23 KB    | Bounds the download                                        |
+| Raw                                  | 6 MB   | 2904 KB          | 3240 KB  | Bounds the main-thread parse (about 17 ms at today's size) |
 
 The snapshot script fails the build when either is exceeded, so the release deploy's build step
 is the hard gate. `pnpm verify:upstream` checks the same budget against live data on a schedule

@@ -104,6 +104,7 @@ export function partRecord(raw: unknown): unknown {
 /**
  * The kinds of part a build can be asked to have, each by the upstream categories that make it
  * up. Upstream has no category for lasers alone: they are tactical devices.
+ * Iron sights are `ItemPropertiesScope` like any optic, with a `zoom` of 1 like a red dot.
  */
 export const PART_KIND_CATEGORIES = {
   suppressor: ["550aa4cd4bdc2dd8348b456c"], // Silencer
@@ -112,6 +113,7 @@ export const PART_KIND_CATEGORIES = {
     "55818b084bdc2d5b648b4571", // Flashlight
     "55818b164bdc2ddc698b456c", // Comb. tact. device
   ],
+  ironSight: ["55818ac54bdc2d5b648b456e"], // Ironsight
 } as const satisfies Record<string, readonly string[]>;
 export type PartKind = keyof typeof PART_KIND_CATEGORIES;
 
