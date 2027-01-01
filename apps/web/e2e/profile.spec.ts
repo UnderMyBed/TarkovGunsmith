@@ -88,7 +88,7 @@ test("importing from TarkovTracker sets the level and ticks the quests", async (
   // The progression completes "I Need More Power", one of the captures' 15 quests, plus two the
   // snapshot does not hold.
   await expect(
-    page.getByText("Imported: level 25, and 1 of the 15 quests that matter to a build."),
+    page.getByText("Imported: level 25, and 1 of the 15 quests listed here."),
   ).toBeVisible();
   await expect(level(page)).toHaveValue("25");
   await expect(page.getByLabel("I Need More Power")).toBeChecked();
