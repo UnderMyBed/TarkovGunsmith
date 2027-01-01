@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.30.0...v1.31.0) (2027-01-01)
+
+
+### Features
+
+* give Auto build its own page, with must-haves and a full line of best builds ([#345](https://github.com/UnderMyBed/TarkovGunsmith/issues/345)) ([20f0cd1](https://github.com/UnderMyBed/TarkovGunsmith/commit/20f0cd1fcc77ba75b32524868177e48c903fe773))
+
 ## [1.30.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.29.0...v1.30.0) (2027-01-01)
 
 
