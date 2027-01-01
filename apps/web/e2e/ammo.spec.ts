@@ -21,7 +21,7 @@ const names = (page: Page) => table(page).getByRole("rowheader").getByRole("butt
 const best = (page: Page) => page.getByRole("button", { name: /^Best you can buy now/ });
 const armor = (page: Page, name: string) =>
   page.getByRole("radiogroup", { name: "At someone wearing" }).getByRole("radio", { name });
-const details = (page: Page) => page.getByRole("region", { name: "The round you picked" });
+const details = (page: Page) => page.getByRole("region", { name: "Round details" });
 
 /** With the player's 24-part M4A1 saved and every trader at LL2, get to the page by its link. */
 async function openAmmo(page: Page): Promise<void> {
@@ -79,19 +79,22 @@ test("a class, a vest, a plate and wear each change the answer", async ({ page }
     .getByRole("radiogroup", { name: "Armor condition" })
     .getByRole("radio", { name: "50%" })
     .check();
-  await expect(best(page)).not.toHaveAccessibleName(/ 10 hits to kill/);
+  await expect(best(page)).toHaveAccessibleName(/FMJ .* 6 hits to kill/);
 
   await page.getByRole("button", { name: "Change armor" }).click();
   await page.getByRole("combobox", { name: "Vest" }).selectOption({ label: "PACA, class 2 vest" });
   await expect(armor(page, "Class 2")).toBeChecked();
   await expect(page.getByRole("combobox", { name: "Front plate" })).toHaveCount(0);
+  await expect(best(page)).toHaveAccessibleName(/FMJ .* 2 hits to kill/);
   await page.getByRole("combobox", { name: "Vest" }).selectOption({ label: "AVS, class 3 vest" });
   await expect(armor(page, "Class 3")).toBeChecked();
   const plate = page.getByRole("combobox", { name: "Front plate" });
-  await plate.selectOption({ label: "SAPI III+, class 5 ceramic, 50 durability" });
+  await plate.selectOption({ label: "Class 5, SAPI III+, ceramic, 50 durability" });
   await expect(armor(page, "Class 5")).toBeChecked();
+  await expect(best(page)).toHaveAccessibleName(/FMJ .* 7 hits to kill/);
   await armor(page, "No armor").check();
   await expect(page.getByText(/^Nothing in the way/)).toBeVisible();
+  await expect(best(page)).toHaveAccessibleName(/Warmage .* 1 hit to kill/);
 });
 
 test("a search finds a gun's rounds, and the switch keeps what can be bought", async ({ page }) => {

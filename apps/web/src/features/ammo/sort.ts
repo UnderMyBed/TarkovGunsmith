@@ -1,4 +1,5 @@
-import { byAccess, byPrice, compareText } from "./access.js";
+import { compareText } from "@tarkov/data";
+import { byAccess, byPrice } from "./access.js";
 import type { AmmoRow } from "./evaluate.js";
 
 export type RoundSort = "kill" | "damage" | "penetration" | "buy";

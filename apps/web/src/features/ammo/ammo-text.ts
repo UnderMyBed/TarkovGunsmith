@@ -1,8 +1,10 @@
 import type { AmmoData, AmmoRound } from "@tarkov/data";
 import { formatRub } from "../builder/build-price.js";
+import { caliberName } from "../builds/calibers.js";
 import type { RoundAccess } from "./access.js";
 import type { Armor } from "./armor.js";
 import type { AmmoRow } from "./evaluate.js";
+import { ALL_CALIBERS, type AmmoBoardState } from "./use-ammo-board.js";
 
 const MATERIALS: Readonly<Record<string, string>> = {
   Aluminium: "aluminium",
@@ -42,6 +44,21 @@ export function costText({ source, priceRUB }: RoundAccess): string {
   return `${source.kind === "cash" ? "" : "about "}${formatRub(priceRUB)} each`;
 }
 
+/** What the table lists: "11 rounds in 5.56x45", or "0 of 2 rounds matching “m995”". */
+export function countText({
+  list,
+  hidden,
+  query,
+  caliber,
+}: Pick<AmmoBoardState, "list" | "hidden" | "query" | "caliber">): string {
+  const total = list.length + hidden;
+  const of = hidden > 0 ? `${list.length} of ` : "";
+  let what = ` in ${caliberName(caliber)}`;
+  if (query !== "") what = ` matching “${query}”`;
+  else if (caliber === ALL_CALIBERS) what = "";
+  return `${of}${total} ${total === 1 ? "round" : "rounds"}${what}`;
+}
+
 /** What the target wears, in words. */
 export function armorText(armor: Armor | null, data: Pick<AmmoData, "vests" | "plates">): string {
   const vest = data.vests.find((v) => v.id === armor?.vestId);
@@ -68,7 +85,7 @@ export function armorText(armor: Armor | null, data: Pick<AmmoData, "vests" | "p
 
 /**
  * What there is past the best buy, when none of it is a step to work toward: a few rounds and how
- * they are got, or that the player has the best there is.
+ * they are got, or that there are none.
  */
 export function betterText(
   best: AmmoRow | null,
@@ -78,7 +95,7 @@ export function betterText(
   if (better.length === 0) {
     return best === null
       ? `No ${caliber} round kills within 40 hits.`
-      : `You have it. Nothing in ${caliber} kills in fewer.`;
+      : `Nothing in ${caliber} kills in fewer.`;
   }
   const shown = better.slice(0, 3);
   const [names, kill, them] = [

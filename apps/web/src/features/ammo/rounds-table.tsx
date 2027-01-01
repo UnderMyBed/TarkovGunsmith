@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react";
 import { Button, Card, cn, focusRing } from "@tarkov/ui";
 import { caliberName } from "../builds/calibers.js";
 import { useKeptFocus } from "../profile/use-kept-focus.js";
+import { countText } from "./ammo-text.js";
 import { RoundRow } from "./round-row.js";
 import { SELECT } from "./select.js";
 import type { RoundSort } from "./sort.js";
@@ -15,8 +16,6 @@ const SORTS: readonly { value: RoundSort; label: string }[] = [
   { value: "buy", label: "What I can buy, price" },
 ];
 
-const count = (n: number) => `${n} ${n === 1 ? "round" : "rounds"}`;
-
 /** Every round of the caliber, or that a search finds. */
 export function RoundsTable({
   board,
@@ -29,10 +28,9 @@ export function RoundsTable({
   onShowAll: () => void;
 }) {
   const title = useId();
-  const { list, hidden, shown, query, caliber, sort, hasProfile, onlyBuyable, open } = board;
+  const { list, shown, query, caliber, sort, hasProfile, onlyBuyable, open } = board;
   // "Show them" goes away with what it shows.
   const heading = useKeptFocus<HTMLHeadingElement>(String(onlyBuyable));
-  const where = caliber === ALL_CALIBERS ? "" : ` in ${caliberName(caliber)}`;
   const isMixed = query !== "" || caliber === ALL_CALIBERS;
   return (
     <Card role="region" aria-labelledby={title} className="min-w-0 overflow-clip">
@@ -44,9 +42,7 @@ export function RoundsTable({
             tabIndex={-1}
             className="break-words text-15 font-semibold focus:outline-none"
           >
-            {query !== ""
-              ? `${count(list.length)} matching “${query}”`
-              : `${hidden > 0 ? `${list.length} of ` : ""}${count(list.length + hidden)}${where}`}
+            {countText(board)}
           </h2>
           <p className="text-13 text-[var(--color-muted-foreground)]">
             Blue cells: % chance a first hit gets through armor of that class.
@@ -68,13 +64,13 @@ export function RoundsTable({
           <span
             aria-hidden
             className={cn(
-              "h-[22px] w-[38px] rounded-full p-[3px] transition-colors",
+              "h-[22px] w-[38px] rounded-full p-[3px] transition-colors motion-reduce:transition-none",
               onlyBuyable ? "bg-[var(--color-primary)]" : "bg-[var(--color-border-strong)]",
             )}
           >
             <span
               className={cn(
-                "block h-4 w-4 rounded-full transition-transform",
+                "block h-4 w-4 rounded-full transition-transform motion-reduce:transition-none",
                 onlyBuyable
                   ? "translate-x-4 bg-[var(--color-primary-foreground)]"
                   : "bg-[var(--color-foreground-2)]",
@@ -111,7 +107,7 @@ export function RoundsTable({
                   key={row.round.id}
                   row={row}
                   gate={board.gate}
-                  condition={board.condition}
+                  condition={board.armor === null ? 1 : board.condition}
                   caliber={isMixed ? caliberName(row.round.caliber) : null}
                   isOpen={isOpen}
                   inline={board.inline}

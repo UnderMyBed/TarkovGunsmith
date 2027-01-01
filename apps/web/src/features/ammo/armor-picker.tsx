@@ -1,6 +1,5 @@
-import type { AmmoData } from "@tarkov/data";
+import { compareText, type AmmoData } from "@tarkov/data";
 import { cn } from "@tarkov/ui";
-import { compareText } from "./access.js";
 import { materialName } from "./ammo-text.js";
 import { withVest, type Armor } from "./armor.js";
 import { SELECT } from "./select.js";
@@ -26,8 +25,7 @@ export function ArmorPicker({
   const plates = data.plates
     .filter((p) => vest?.plates.includes(p.id))
     .sort(
-      (a, b) =>
-        a.layer.armorClass - b.layer.armorClass || a.shortName.localeCompare(b.shortName, "en"),
+      (a, b) => a.layer.armorClass - b.layer.armorClass || compareText(a.shortName, b.shortName),
     );
   return (
     <div className="flex flex-wrap gap-3">
@@ -57,7 +55,7 @@ export function ArmorPicker({
             {vest?.soft && <option value="">No plate</option>}
             {plates.map(({ id, shortName, layer }) => (
               <option key={id} value={id}>
-                {shortName}, class {layer.armorClass} {materialName(layer.material)},{" "}
+                Class {layer.armorClass}, {shortName}, {materialName(layer.material)},{" "}
                 {Math.round(layer.durability)} durability
               </option>
             ))}

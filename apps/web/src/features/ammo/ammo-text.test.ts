@@ -74,8 +74,8 @@ describe("betterText", () => {
     sources: m("SOST").sources.filter((s) => s.seller === "ref"),
   });
 
-  it("says the player has the best only when nothing kills in fewer", () => {
-    expect(say(rows(m("FMJ"), m("HP")))).toBe("You have it. Nothing in 5.56x45 kills in fewer.");
+  it("says so only when nothing kills in fewer", () => {
+    expect(say(rows(m("FMJ"), m("HP")))).toBe("Nothing in 5.56x45 kills in fewer.");
   });
 
   it("names what is better and how it is got", () => {

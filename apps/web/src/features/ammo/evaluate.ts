@@ -19,7 +19,7 @@ export function isExplosive(round: AmmoRound): boolean {
 }
 
 /** What each round does to the target's chest. The slow part: it does not depend on a profile. */
-export function simulateRound(round: AmmoRound, target: Target): KillSimulation | null {
+function simulateRound(round: AmmoRound, target: Target): KillSimulation | null {
   if (isExplosive(round)) return null;
   const ammo = {
     id: round.id,

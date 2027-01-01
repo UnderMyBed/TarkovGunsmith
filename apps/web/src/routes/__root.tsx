@@ -35,11 +35,11 @@ function RootLayout() {
         Skip to content
       </a>
       <header className="border-b border-[var(--color-border)] bg-[var(--color-muted)]">
-        <div className="mx-auto flex min-h-[66px] w-full max-w-[1520px] items-center gap-x-2 px-4 max-[24rem]:gap-x-1 max-[24rem]:px-3 sm:gap-x-9 sm:px-6 xl:px-8">
+        <div className="mx-auto flex min-h-[66px] w-full max-w-[1520px] items-center gap-x-2 px-4 max-[24rem]:gap-x-1 max-[24rem]:px-3 sm:gap-x-6 sm:px-6 md:gap-x-9 xl:px-8">
           <Link
             to="/"
             className={cn(
-              "rounded-[var(--radius)] py-2 font-display text-sm leading-none sm:text-lg",
+              "rounded-[var(--radius)] py-2 font-display text-sm leading-none max-[22rem]:text-12 sm:text-lg",
               focusRing,
             )}
           >
@@ -103,7 +103,7 @@ function PageLink({
       activeOptions={{ exact: true }}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-full items-center border-b-2 px-1.5 text-15 max-[24rem]:px-1 sm:px-3",
+        "flex h-full items-center border-b-2 px-1.5 text-15 max-[24rem]:px-1 max-[22rem]:px-0.5 max-[22rem]:text-13 sm:px-3",
         active
           ? "border-[var(--color-primary)] font-semibold"
           : "border-transparent text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]",
@@ -121,7 +121,10 @@ function ProfileLink() {
   return (
     <Link
       to="/profile"
-      className={cn(buttonVariants({ variant: "secondary" }), "ml-auto h-11 px-3 sm:px-4")}
+      className={cn(
+        buttonVariants({ variant: "secondary" }),
+        "ml-auto h-11 px-3 max-[22rem]:px-2 sm:px-4",
+      )}
     >
       {hasProfile ? (
         <span>

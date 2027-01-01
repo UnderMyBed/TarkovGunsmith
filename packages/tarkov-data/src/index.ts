@@ -218,7 +218,7 @@ export {
 export type { SlotNodeForMigration } from "./build-migrations.js";
 
 // Progression gating
-export { itemAvailability, traderOfferGate } from "./item-availability.js";
+export { compareText, itemAvailability, traderOfferGate } from "./item-availability.js";
 export type {
   AvailabilityInput,
   ItemAvailability,

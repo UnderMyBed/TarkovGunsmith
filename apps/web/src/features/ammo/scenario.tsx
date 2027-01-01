@@ -38,7 +38,10 @@ export function Scenario({ board, data }: { board: AmmoBoardState; data: AmmoDat
           label="At someone wearing"
           options={CLASS_OPTIONS}
           value={ARMOR_CLASSES.find((c) => c === board.armorClass) ?? null}
-          onChange={board.setArmorClass}
+          onChange={(cls) => {
+            if (cls === 0) setPicking(false);
+            board.setArmorClass(cls);
+          }}
         />
       </div>
       <div className="col-span-full flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--color-border)] pt-3 text-13 text-[var(--color-foreground-2)]">
@@ -82,6 +85,8 @@ export function Scenario({ board, data }: { board: AmmoBoardState; data: AmmoDat
 function Shooting({ board }: { board: AmmoBoardState }) {
   const title = useId();
   const { chips, caliber, calibers, isOwnCaliber, activeGun } = board;
+  // A search shows every caliber, so any of them can be picked to end it.
+  const isUnpicked = isOwnCaliber || board.query !== "";
   const label = chips.length > 0 ? "Shooting" : "Caliber";
   return (
     <div role="group" aria-labelledby={title} className="min-w-0">
@@ -99,7 +104,9 @@ function Shooting({ board }: { board: AmmoBoardState }) {
               title={chip.name}
               onClick={() => board.pickCaliber(chip.caliber, chip.gunId)}
               className={cn(
-                "flex h-11 min-w-0 max-w-[280px] items-baseline gap-[7px] whitespace-nowrap rounded-[var(--radius)] border px-3.5 text-left text-13 leading-[42px] max-sm:block max-sm:h-12 max-sm:max-w-none max-sm:px-2.5 max-sm:py-[5px] max-sm:leading-tight",
+                // Three to a row, or two where the armor beside them leaves no room for three.
+                "sm:max-w-[calc((100%-16px)/3)] lg:max-w-[calc((100%-8px)/2)] xl:max-w-[min(280px,calc((100%-16px)/3))]",
+                "flex h-11 min-w-0 items-baseline gap-[7px] whitespace-nowrap rounded-[var(--radius)] border px-3.5 text-left text-13 leading-[42px] max-sm:block max-sm:h-12 max-sm:px-2.5 max-sm:py-[5px] max-sm:leading-tight",
                 on
                   ? "border-[var(--color-primary)] bg-[var(--color-selected)]"
                   : "border-[var(--color-border-strong)] hover:border-[var(--color-primary)]",
@@ -120,13 +127,19 @@ function Shooting({ board }: { board: AmmoBoardState }) {
         })}
         <select
           aria-label="Caliber"
-          value={isOwnCaliber ? "" : caliber}
+          value={isUnpicked ? "" : caliber}
           onChange={(e) => {
             if (e.target.value !== "") board.pickCaliber(e.target.value);
           }}
-          className={cn(SELECT, "max-sm:h-12 max-sm:w-full")}
+          className={cn(
+            SELECT,
+            "max-sm:h-12 max-sm:w-full",
+            chips.length > 0 && chips.length % 2 === 0 && "max-sm:col-span-2",
+          )}
         >
-          {isOwnCaliber && <option value="">Another caliber</option>}
+          {isUnpicked && (
+            <option value="">{chips.length > 0 ? "Another caliber" : "Pick a caliber"}</option>
+          )}
           <option value={ALL_CALIBERS}>All calibers</option>
           {calibers.map(({ id, name }) => (
             <option key={id} value={id}>

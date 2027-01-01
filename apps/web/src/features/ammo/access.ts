@@ -1,4 +1,5 @@
 import {
+  compareText,
   isProfileTrader,
   traderOfferGate,
   type AmmoRound,
@@ -37,11 +38,6 @@ const KIND_ORDER = { cash: 0, barter: 1, craft: 2 } as const;
 /** Lowest first, and a price not known last. */
 export function byPrice(a: number | null, b: number | null): number {
   return (a ?? Number.MAX_VALUE) - (b ?? Number.MAX_VALUE);
-}
-
-/** Code-unit order: the same in every browser. */
-export function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** Cheapest, then lowest level, then by seller and what it takes, so file order never decides. */

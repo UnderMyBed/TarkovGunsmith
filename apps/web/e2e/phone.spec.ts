@@ -1,4 +1,5 @@
 import type { ConsoleMessage, Locator, Page } from "@playwright/test";
+import { LL2_PROFILE } from "../src/test/m4a1-24.js";
 import { test, expect } from "./upstream.js";
 import { ROUTES } from "./routes.js";
 import {
@@ -297,13 +298,40 @@ test.describe("phone width", () => {
   });
 });
 
-test.describe("the narrowest phones, on a first visit", () => {
-  test.use({ viewport: { width: 360, height: 800 }, playerProfile: "fresh" });
+test.describe("other narrow widths", () => {
+  test.use({ playerProfile: "fresh" });
 
-  test("the header and the Ammo page fit 360 px", async ({ page }) => {
-    await page.goto("/ammo");
-    await expect(page.getByRole("table")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Set level" })).toBeVisible();
-    expect(await contentWidth(page)).toBeLessThanOrEqual(360);
-  });
+  // The header is at its widest with traders at different levels, and on a phone with no profile.
+  const mixed = {
+    ...LL2_PROFILE,
+    level: 31,
+    traders: { ...LL2_PROFILE.traders, prapor: 4, therapist: 1 },
+  };
+  for (const [width, profile] of [
+    [320, null],
+    [320, mixed],
+    [360, null],
+    [640, null],
+    [640, mixed],
+  ] as const) {
+    test(`the header and the Ammo page fit ${width} px ${profile ? "with a" : "without a"} profile`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      if (profile) {
+        await page.addInitScript(
+          (stored) => localStorage.setItem("tg:player-profile", stored),
+          JSON.stringify(profile),
+        );
+      }
+      await page.goto("/ammo");
+      await expect(page.getByRole("table")).toBeVisible();
+      await expect(
+        page
+          .getByRole("banner")
+          .getByRole("link", { name: profile ? /^Level 31/ : /^Set .*level/ }),
+      ).toBeVisible();
+      expect(await contentWidth(page)).toBeLessThanOrEqual(width);
+    });
+  }
 });

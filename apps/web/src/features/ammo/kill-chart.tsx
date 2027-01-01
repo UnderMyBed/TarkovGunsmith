@@ -44,7 +44,7 @@ export function KillChart({
               <span
                 style={{ height: Math.max(chance * BAR_PX, 1) }}
                 className={cn(
-                  "block rounded-t-[3px]",
+                  "block rounded-t-[var(--radius)]",
                   isKill ? "bg-[var(--color-better)]" : "bg-[var(--color-chance-bar)]",
                 )}
               />

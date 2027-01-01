@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import type { AmmoData } from "@tarkov/data";
+import type { AmmoData, AmmoRound } from "@tarkov/data";
 import { C12, C556, C762 } from "../../test/ammo.js";
 import { capturedAmmoData } from "../../test/captured-data.js";
 import { searchRounds, type SearchedGun } from "./search.js";
@@ -75,6 +75,67 @@ describe("searchRounds", () => {
     expect(data.rounds.filter((r) => /9/.test(r.name) && /mm/.test(r.name)).length).toBeGreaterThan(
       names("9mm").length,
     );
+  });
+
+  it("matches numbers only from their start, and a bore in millimeters", () => {
+    // One round of each caliber upstream has, under its real name.
+    const names: Readonly<Record<string, string>> = {
+      "12g": "12/70 5.25mm buckshot",
+      "20g": "20/70 6.2mm buckshot",
+      "23x75": "23x75mm Barrikada slug",
+      "40mmRU": "40mm VOG-25 grenade",
+      "40x46": "40x46mm M406 (HE) grenade",
+      "20x1mm": "20x1mm disk",
+      "1143x23ACP": ".45 ACP RIP",
+      "127x33": ".50 AE FMJ",
+      "127x55": "12.7x55mm PS12",
+      "127x99": ".50 BMG HP",
+      "366TKM": ".366 TKM FMJ",
+      "46x30": "4.6x30mm FMJ SX",
+      "545x39": "5.45x39mm BP gs",
+      "556x45NATO": "5.56x45mm M855",
+      "57x28": "5.7x28mm SS190",
+      "58x42": "5.8x42mm DBP191",
+      "68x51": "6.8x51mm SIG FMJ",
+      "762x25TT": "7.62x25mm TT LRN",
+      "762x35": ".300 Blackout AP",
+      "762x39": "7.62x39mm PS gzh",
+      "762x51": "7.62x51mm M80",
+      "762x54R": "7.62x54mm R PS gzh",
+      "784x49": ".308 ME",
+      "86x70": ".338 Lapua Magnum AP",
+      "93x64": "9.3x64mm SP",
+      "9x18PM": "9x18mm PM P gzh",
+      "9x19PARA": "9x19mm Pst gzh",
+      "9x21": "9x21mm PS gzh",
+      "9x33R": ".357 Magnum FMJ",
+      "9x39": "9x39mm SP-5 gs",
+    };
+    const rounds = Object.entries(names).map(([id, name]): AmmoRound => ({
+      ...data.rounds[0]!,
+      id,
+      name,
+      shortName: name.split(" ").slice(1).join(" ") || name,
+      caliber: `Caliber${id}`,
+    }));
+    const ids = (query: string) => searchRounds(rounds, query, []).map((r) => r.id);
+    const nine = ["9x18PM", "9x19PARA", "9x21", "9x39"];
+    for (const [query, expected] of [
+      ["9mm", nine],
+      ["9 mm", nine],
+      ["9 mm pst", ["9x19PARA"]],
+      [".45", ["1143x23ACP"]],
+      ["45", ["1143x23ACP", "556x45NATO"]],
+      ["45 acp", ["1143x23ACP"]],
+      ["5.45", ["545x39"]],
+      ["545", ["545x39"]],
+      ["7.62mm", ["762x25TT", "762x39", "762x51", "762x54R"]],
+      ["5.25mm", ["12g"]],
+      ["40 mm", ["40mmRU", "40x46"]],
+      ["x39", ["545x39", "762x39", "9x39"]],
+    ] as const) {
+      expect([query, ids(query).sort()]).toEqual([query, [...expected].sort()]);
+    }
   });
 
   it("matches everything when empty, and nothing it does not know", () => {

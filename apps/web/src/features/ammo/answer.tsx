@@ -25,11 +25,10 @@ export function Answer({
 }) {
   const { best, steps, better } = answer;
   const isTrades = steps.length > 0 && steps.every((row) => row.access.status === "buyable");
-  const title = !hasProfile
-    ? "Better, if you can get it"
-    : isTrades
-      ? "Better, for a trade"
-      : "Work toward";
+  let title = "Work toward";
+  if (better.length === 0) title = "Nothing better";
+  else if (!hasProfile) title = "Better, if you can get it";
+  else if (isTrades) title = "Better, for a trade";
   return (
     <div className="grid gap-4 max-lg:gap-2 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]">
       {best ? (

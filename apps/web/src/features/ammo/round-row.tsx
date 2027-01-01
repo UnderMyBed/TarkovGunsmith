@@ -26,7 +26,7 @@ export const ROW_GRID = cn(
   "gap-x-[5px] pl-[63px] pr-4 grid-cols-[minmax(96px,1fr)_62px_repeat(5,58px)_62px_36px_minmax(236px,1.35fr)]",
   "xl:max-[87.5rem]:gap-x-1 xl:max-[87.5rem]:pl-[56px] xl:max-[87.5rem]:pr-2.5 xl:max-[87.5rem]:grid-cols-[minmax(76px,1fr)_50px_repeat(5,48px)_54px_32px_minmax(222px,1.2fr)]",
   "max-lg:gap-x-[3px] max-lg:pl-[54px] max-lg:pr-2.5 max-lg:grid-cols-[minmax(0,1fr)_repeat(5,minmax(34px,58px))_52px]",
-  "max-sm:pl-[49px] max-sm:grid-cols-[minmax(86px,1fr)_repeat(5,minmax(0,32px))_42px]",
+  "max-sm:pl-[49px] max-sm:grid-cols-[minmax(86px,1fr)_repeat(5,minmax(0,32px))_46px]",
 );
 
 /** From "won't" to "will", with what is written on it always legible. */
@@ -184,7 +184,7 @@ function Chance({ shade, children }: { shade: string; children: string }) {
   return (
     <span
       className={cn(
-        "grid h-8 place-items-center rounded-[4px] font-mono text-12 max-lg:h-7 max-lg:text-11",
+        "grid h-8 place-items-center rounded-[var(--radius)] font-mono text-12 max-lg:h-7 max-lg:text-11",
         shade,
       )}
     >

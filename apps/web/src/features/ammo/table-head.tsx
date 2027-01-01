@@ -42,7 +42,7 @@ export function TableHead({ board }: { board: AmmoBoardState }) {
 }
 
 const BUTTON = cn(
-  "min-h-[30px] w-full whitespace-nowrap rounded-[4px] text-inherit hover:text-[var(--color-foreground)] max-lg:min-h-11",
+  "min-h-[30px] w-full whitespace-nowrap rounded-[var(--radius)] text-inherit hover:text-[var(--color-foreground)] max-lg:min-h-11",
   focusRing,
 );
 

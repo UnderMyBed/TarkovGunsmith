@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   SnapshotVersionError,
@@ -35,9 +35,9 @@ afterEach(() => {
 });
 
 async function open(ammo = data) {
-  await renderRoute("/ammo", { builderData: sourceOf(ammo) });
+  const { router } = await renderRoute("/ammo", { builderData: sourceOf(ammo) });
   await screen.findByRole("searchbox", { name: "Search all rounds" });
-  return userEvent.setup();
+  return Object.assign(userEvent.setup(), { router });
 }
 const table = () => screen.getByRole("table");
 const rounds = () =>
@@ -45,7 +45,8 @@ const rounds = () =>
     .getAllByRole("rowheader")
     .map((cell) => within(cell).getByRole("button").textContent);
 const best = () => screen.getByRole("button", { name: /^Best / });
-const details = () => within(screen.getByRole("region", { name: "The round you picked" }));
+const details = () => within(screen.getByRole("region", { name: "Round details" }));
+const statuses = () => screen.getAllByRole("status").map((el) => el.textContent);
 const caliber = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Caliber" });
 
 describe("what it opens on", () => {
@@ -127,11 +128,31 @@ describe("the answer", () => {
     ).toBeInTheDocument();
   });
 
-  it("has none for grenades, whose details say why", async () => {
+  it("says there is nothing better, in the same words with no profile", async () => {
+    const user = await open();
+    await user.click(screen.getByRole("radio", { name: "No armor" }));
+    expect(screen.getByRole("heading", { name: "Nothing better" })).toBeInTheDocument();
+    expect(screen.getByText("Nothing in 5.56x45 kills in fewer.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Better/ })).not.toBeInTheDocument();
+  });
+
+  it("reads out a best buy whose price isn't known", async () => {
+    setTestProfile(LL2_PROFILE);
+    const unpriced = data.rounds.map((r) => ({
+      ...r,
+      sources: r.sources.map((s) => ({ ...s, priceRUB: null })),
+    }));
+    await open({ ...data, rounds: unpriced });
+    expect(screen.getByText(/^Best you can buy now: .* to kill, [^,]+\.$/)).toBeInTheDocument();
+  });
+
+  it("says why grenades have none", async () => {
     const user = await open();
     await user.selectOptions(caliber(), "40x46 grenades");
     expect(rounds()).toEqual(["M386"]);
     expect(screen.queryByRole("button", { name: /^Best / })).not.toBeInTheDocument();
+    // Shown, and read out.
+    expect(screen.getAllByText("These explode, so hits to kill don’t apply.")).toHaveLength(2);
     expect(details().getByText(/^It explodes/)).toBeInTheDocument();
   });
 
@@ -187,12 +208,50 @@ describe("the table", () => {
     expect(screen.getByRole("button", { name: rounds()[50]! })).toHaveFocus();
   });
 
+  it("keeps an open round on show when a sort moves it past the cut", async () => {
+    const many = Array.from({ length: 70 }, (_, i) => ({
+      ...data.rounds[0]!,
+      id: `r${String(i).padStart(2, "0")}`,
+      shortName: `R${i}`,
+      damage: 100 - i,
+      penetration: i,
+    }));
+    const user = await open({ ...data, rounds: many });
+    await user.selectOptions(caliber(), "All calibers");
+    await user.click(screen.getByRole("button", { name: /^Pen/ }));
+    await user.click(screen.getByRole("button", { name: "R69" }));
+    await user.click(screen.getByRole("button", { name: /^Damage/ }));
+    expect(screen.getByRole("button", { name: "R69" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "R9" }));
+    expect(rounds()).toHaveLength(50);
+  });
+
+  it("reads out what the switch leaves", async () => {
+    setTestProfile(LL2_PROFILE);
+    const user = await open();
+    expect(statuses()).toContain("11 rounds in 5.56x45");
+    await user.click(screen.getByRole("switch", { name: "Only ones I can buy" }));
+    expect(statuses()).toContain("5 of 11 rounds in 5.56x45");
+  });
+
+  it("can leave a search for the caliber it came from", async () => {
+    const user = await open();
+    await user.selectOptions(caliber(), "7.62x39");
+    await user.type(screen.getByRole("searchbox"), "m855");
+    expect(caliber()).toHaveValue("");
+    await user.selectOptions(caliber(), "7.62x39");
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(rounds()).toContain("PS");
+  });
+
   it("offers to show what a search found but the player can't buy", async () => {
     setTestProfile(LL2_PROFILE);
     const user = await open();
     await user.click(screen.getByRole("switch", { name: "Only ones I can buy" }));
     await user.type(screen.getByRole("searchbox"), "m995");
     expect(screen.getByText(/1 round is hidden because you can’t buy it/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "0 of 1 round matching “m995”" })).toBeVisible();
+    expect(statuses()).toContain("0 of 1 round matching “m995”");
     await user.click(screen.getByRole("button", { name: "Show it" }));
     expect(rounds()).toEqual(["M995"]);
     expect(screen.getByRole("heading", { name: "1 round matching “m995”" })).toHaveFocus();
@@ -207,7 +266,7 @@ describe("the table", () => {
     try {
       const user = await open();
       const m855 = () => screen.getByRole("button", { name: "M855" });
-      expect(screen.queryByRole("region", { name: "The round you picked" })).toBeNull();
+      expect(screen.queryByRole("region", { name: "Round details" })).toBeNull();
       expect(m855()).toHaveAttribute("aria-expanded", "false");
       await user.click(m855());
       expect(m855()).toHaveAttribute("aria-expanded", "true");
@@ -240,10 +299,70 @@ describe("the armor", () => {
     expect(screen.queryByRole("radiogroup", { name: "Armor condition" })).not.toBeInTheDocument();
   });
 
+  it("shows chances against new armor when there is none to be worn", async () => {
+    setTestProfile(LL2_PROFILE);
+    const user = await open();
+    const chances = () =>
+      within(screen.getByRole("row", { name: /^FMJ/ }))
+        .getAllByRole("cell")
+        .slice(1, 6)
+        .map((cell) => cell.textContent);
+    const fresh = chances();
+    await user.click(screen.getByRole("radio", { name: "50%" }));
+    expect(chances()).not.toEqual(fresh);
+    await user.click(screen.getByRole("radio", { name: "No armor" }));
+    expect(chances()).toEqual(fresh);
+  });
+
+  it("puts the picker away with the armor", async () => {
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "Change armor" }));
+    await user.click(screen.getByRole("radio", { name: "No armor" }));
+    await user.click(screen.getByRole("radio", { name: "Class 4" }));
+    expect(screen.queryByRole("combobox", { name: "Vest" })).not.toBeInTheDocument();
+  });
+
   it("does without a preset that isn't in the data", async () => {
     await open({ ...data, vests: [], plates: [] });
     expect(screen.getByRole("radio", { name: "No armor" })).toBeChecked();
     expect(rounds()).toHaveLength(11);
+  });
+});
+
+describe("within a visit", () => {
+  it("keeps what was picked while the player is on another page", async () => {
+    const user = await open();
+    await user.selectOptions(caliber(), "7.62x39");
+    await user.click(screen.getByRole("radio", { name: "Class 5" }));
+    await user.click(screen.getByRole("radio", { name: "75%" }));
+    await user.click(screen.getByRole("button", { name: /^Damage/ }));
+    await user.click(screen.getByRole("switch"));
+    await act(() => user.router.navigate({ to: "/profile" }));
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    await act(() => user.router.navigate({ to: "/ammo" }));
+    await screen.findByRole("table");
+    expect(caliber().selectedOptions[0]).toHaveTextContent("7.62x39");
+    expect(screen.getByRole("radio", { name: "Class 5" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "75%" })).toBeChecked();
+    expect(screen.getByRole("switch")).toBeChecked();
+    expect(screen.getByRole("columnheader", { name: "Damage" })).toHaveAttribute("aria-sort");
+  });
+
+  it("keeps the caliber when a build is saved in another tab, and opens on that one next", async () => {
+    saveTestBuild({ weaponId: M4A1, name: "Night M4" }, "m4", 1);
+    const user = await open();
+    act(() => {
+      saveTestBuild({ weaponId: PM, name: "New PM" }, "pm", 2);
+      window.dispatchEvent(new StorageEvent("storage", { key: "tg:build:pm" }));
+    });
+    const chip = (name: RegExp) => screen.getByRole("button", { name });
+    expect(chip(/^New PM/)).toHaveAttribute("aria-pressed", "false");
+    expect(chip(/^Night M4/)).toHaveAttribute("aria-pressed", "true");
+    expect(rounds()).toContain("M855");
+    await act(() => user.router.navigate({ to: "/profile" }));
+    await act(() => user.router.navigate({ to: "/ammo" }));
+    await screen.findByRole("table");
+    expect(chip(/^New PM/)).toHaveAttribute("aria-pressed", "true");
   });
 });
 
@@ -257,6 +376,7 @@ describe("data that doesn't load", () => {
     fails = false;
     await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("table")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Ammo" })).toHaveFocus();
   });
 
   it("asks for a reload when it is from another deploy", async () => {
