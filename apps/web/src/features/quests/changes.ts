@@ -146,6 +146,8 @@ export function addQuests(input: QuestInput, quests: readonly Quest[]): QuestCha
   const { next, earlier, ruledOut, failing, undo } = move(input, quests, "active");
   const them = earlier.done.length === 1 ? "it" : "them";
   const these = quests.length === 1 ? "this one" : "these";
+  const { done, failed } = input.progress;
+  const isBack = quests.every(({ slug }) => done.includes(slug) || failed.includes(slug));
   const marked =
     earlier.done.length === 0
       ? ""
@@ -153,14 +155,16 @@ export function addQuests(input: QuestInput, quests: readonly Quest[]): QuestCha
   return {
     progress: next,
     text:
-      `Added ${questNames(quests, 3)}.` +
+      (isBack
+        ? `Put ${questNames(quests, 3)} back in your quests.`
+        : `Added ${questNames(quests, 3)}.`) +
       marked +
       (ruledOut.length === 0
         ? ""
         : ` Took ${questNames(ruledOut, 3)} off your finished quests, because finishing ${ruledOut.length === 1 ? "it" : "them"} fails ${these}.`) +
       hadToFailText(earlier) +
       failsText(failing) +
-      unmarkedText({ ...input, progress: next }, quests, earlier),
+      (isBack ? "" : unmarkedText({ ...input, progress: next }, quests, earlier)),
     opened: [],
     undo,
   };

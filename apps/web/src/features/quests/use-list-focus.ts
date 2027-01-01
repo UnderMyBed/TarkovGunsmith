@@ -32,7 +32,7 @@ export function useListFocus() {
     const button = document.getElementById(request.id);
     (button ?? list.current)?.focus({ preventScroll: true });
     const { block } = request;
-    if (block !== null) button?.closest("li")?.scrollIntoView?.({ block });
+    if (block !== null) button?.parentElement?.scrollIntoView?.({ block });
   }, [request]);
 
   const pressed = useRef<readonly Place[]>([]);
@@ -52,15 +52,14 @@ export function useListFocus() {
       setRequest({ id: questRowId(quest), block }),
     /**
      * Keeps what was pressed under the finger when something above it opens, closes or goes. When
-     * its own row goes, the next one takes that place.
+     * its own row goes, the next one of its group takes that place, or else the list stays.
      */
     stay: (element: Element) => {
       const row = element.closest(`[${ROW}]`);
-      const rows = [...(list.current?.querySelectorAll(`[${ROW}]`) ?? [])];
-      const next = row === null ? undefined : rows[rows.indexOf(row) + 1];
+      const next = row?.nextElementSibling;
       pressed.current = [
         { element, top: topOf(element) },
-        ...(row !== null && next ? [{ element: next, top: topOf(row) }] : []),
+        ...(row && next ? [{ element: next, top: topOf(row) }] : []),
         ...(list.current ? [{ element: list.current, top: topOf(list.current) }] : []),
       ];
     },

@@ -304,6 +304,32 @@ test.describe("phone width", () => {
     expect(errors, `Console errors on Quests:\n${errors.join("\n")}`).toEqual([]);
   });
 
+  for (const width of [390, 768]) {
+    test(`Undo on Quests scrolls only to a row off screen, and no further, at ${width} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await openQuests(page);
+      const sweep = questRow(page, "Night Sweep");
+      const undo = whatChanged(page).getByRole("button", { name: "Undo" });
+      await sweep.tap();
+      for (const act of ["Mark done", "Remove"]) {
+        await sweep.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 300));
+        const at = (await box(sweep)).y;
+        await page.getByRole("button", { name: act }).tap();
+        await undo.tap();
+        await expect(sweep).toBeFocused();
+        expect(Math.abs((await box(sweep)).y - at), act).toBeLessThanOrEqual(2);
+      }
+
+      await page.getByRole("button", { name: "Mark done" }).tap();
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await undo.tap();
+      await expect(sweep).toBeFocused();
+      expect(Math.abs((await box(sweep)).y)).toBeLessThanOrEqual(2);
+    });
+  }
+
   test("the switch between the parts and the panel keeps the selected part", async ({ page }) => {
     await openM4A1With24Parts(page);
     await cardButton(page, "mod_magazine").tap();

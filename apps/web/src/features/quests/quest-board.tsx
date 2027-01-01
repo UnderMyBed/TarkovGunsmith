@@ -55,7 +55,7 @@ export function QuestBoardView({
   );
 
   return (
-    <div className={cn(PAGE, "text-15 leading-[1.45]")}>
+    <div data-told={change !== null} className={cn(PAGE, "group/board text-15 leading-[1.45]")}>
       <div className="flex items-center justify-between gap-4">
         <QuestsTitle ref={title} />
         {/* At 16 px on phones: an iPhone zooms in on a smaller box. */}
@@ -146,6 +146,7 @@ export function QuestBoardView({
           isStored={board.isStored}
           onAddOpened={() => board.add(...change.told.opened)}
           onUndo={() => {
+            if (list.current) stay(list.current);
             board.undo();
             goTo(change.quest, "nearest");
           }}

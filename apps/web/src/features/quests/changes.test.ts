@@ -90,6 +90,19 @@ describe("adding a quest", () => {
     );
   });
 
+  it("says it is back, with what that changes, and nothing about what came before", () => {
+    const pooled = makeQuest("q", { pools: [{ atLeast: 1, quests: ["a", "b"] }] });
+    for (const from of [{ done: ["q"] }, { failed: ["q"] }]) {
+      expect(addQuests(at([a, b, pooled], from), [pooled]).text).toBe(
+        "Put “Q” back in your quests.",
+      );
+    }
+    const rival = makeQuest("r", { failsWith: ["a"] });
+    expect(addQuests(at([a, rival], { failed: ["r"], done: ["a"] }), [rival]).text).toBe(
+      "Put “R” back in your quests. Took “A” off your finished quests, because finishing it fails this one.",
+    );
+  });
+
   it("leaves one already there where it is", () => {
     const where = at([a, b], { active: ["a", "b"], done: [] });
     expect(addQuests(where, [a]).progress.active).toEqual(["a", "b"]);
