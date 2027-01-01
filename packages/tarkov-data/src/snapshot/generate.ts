@@ -25,6 +25,7 @@ import {
   offerPriceIds,
   type UnpricedOffer,
 } from "../queries/shared/buy-for.js";
+import { opensToProfile, roundIds } from "../ammo-data/rounds.js";
 import { extractPrices, newestUpdated } from "../prices/table.js";
 import {
   BUILDER_SNAPSHOT_SCHEMA,
@@ -246,16 +247,17 @@ function slotShapeProblems(ownerId: string, raw: unknown): string[] {
  * documents.
  *
  * Strict for everything the snapshot holds or derives from: every trader and task, and their
- * names (only the tasks that gate an offer, the Gunsmith quests and the quests before those are
- * kept, and no more of them than a profile can record); every Gunsmith quest's guns, limits,
+ * names (only the tasks that gate an offer or a round a tracked trader sells, the Gunsmith
+ * quests and the quests before those are kept, and no more of them than a profile can record);
+ * every Gunsmith quest's guns, limits,
  * parts, part types and requirements; every buildable weapon; every part a weapon's slots reach, its `conflictingSlotIds`
  * and `updated`; the slots of every reached item (`id`, `nameId`, `name`, `required`,
  * `filters.allowedItems`); every preset's `baseItem`, and the `normalizedName` of each preset
  * of a snapshot item; every buildable weapon's presets, which must place into the slot graph
  * with exactly one default per weapon ({@link SELF_CONFLICTING_PRESETS} are left out instead);
  * every offer on those (cash, preset and barter: trader, quest gate,
- * loyalty level, price fields); every barter rewarding one of them, or a preset of one, and
- * each of its ingredients; and two copies of one seller's trader offer that disagree on
+ * loyalty level, price fields); every offer of a round; every barter rewarding one of them, a
+ * preset of one, or a round, and each of its ingredients; and two copies of one seller's trader offer that disagree on
  * price. Names that are still translation keys are drift too: the translation document did
  * not apply. Built from `upstream`, the categories behind every kind of part must
  * exist, and the snapshot must also meet {@link UPSTREAM_FLOORS}: a
@@ -383,10 +385,11 @@ export function buildBuilderSnapshot(
     }),
   );
 
-  // Only barters rewarding a weapon or part — or a preset of one — feed the snapshot.
+  const rounds = roundIds(items);
+  // Only barters rewarding a weapon or part, a preset of one, or a round feed the snapshot.
   const rewardsSnapshotItem = (id: unknown): boolean => {
     if (typeof id !== "string") return true; // cannot tell: treat as in scope, and report it
-    if (weaponIds.has(id) || partIds.has(id)) return true;
+    if (weaponIds.has(id) || partIds.has(id) || rounds.has(id)) return true;
     const base = presetBases.get(id);
     return base !== undefined && (weaponIds.has(base) || partIds.has(base));
   };
@@ -396,12 +399,21 @@ export function buildBuilderSnapshot(
   const offers = new Map<string, UnpricedOffer[]>();
   for (const { id } of [...weapons, ...parts]) offers.set(id, collect(items[id]));
 
-  // The quests a profile can mark done: the ones that gate an offer here, the Gunsmith quests,
-  // and whatever comes before those. Nothing else in the snapshot reads a task.
+  // The quests a profile can mark done: the ones that gate an offer here or a round its traders
+  // sell (the round itself is in the ammo data), the Gunsmith quests, and whatever comes before
+  // those. Nothing else in the snapshot reads a task.
   const gatingQuests = new Set<string>();
   for (const list of offers.values()) {
     for (const offer of list) {
       if (offer.kind !== "flea" && offer.vendor.taskUnlock !== null) {
+        gatingQuests.add(offer.vendor.taskUnlock.normalizedName);
+      }
+    }
+  }
+  for (const id of rounds) {
+    for (const offer of collect(items[id])) {
+      if (offer.kind === "flea" || offer.vendor.taskUnlock === null) continue;
+      if (opensToProfile({ kind: offer.kind, seller: offer.vendor.normalizedName })) {
         gatingQuests.add(offer.vendor.taskUnlock.normalizedName);
       }
     }

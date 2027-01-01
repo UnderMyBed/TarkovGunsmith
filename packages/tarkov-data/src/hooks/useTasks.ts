@@ -4,8 +4,8 @@ import type { TaskListItem } from "../queries/tasks.js";
 import { useBuilderData } from "../provider.js";
 
 /**
- * The quests a profile can mark done, from the Builder snapshot: the ones that gate an offer,
- * the Gunsmith quests, and the quests before those.
+ * The quests a profile can mark done, from the Builder snapshot: the ones that gate an offer
+ * or a round, the Gunsmith quests, and the quests before those.
  * Cached under `["tasks"]`.
  */
 export function useTasks(): UseQueryResult<TaskListItem[], Error> {

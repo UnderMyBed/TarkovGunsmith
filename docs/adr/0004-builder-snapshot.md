@@ -22,9 +22,8 @@ the OG card Functions repeated the whole fetch and join server-side, per isolate
 - **A build-time snapshot.** `apps/web/scripts/builder-snapshot.ts` generates
   `/data/builder-snapshot.json` on every build: buildable weapons, every part reachable through
   their slots, the slot graph, each weapon's presets placed into that graph, every offer with
-  its price left out, traders, the tasks that gate one of those offers, the Gunsmith quests with their build rules
-  and the quests before them, and
-  `dataAsOf` (the newest `updated` timestamp upstream — in effect the time the snapshot was
+  its price left out, traders, the tasks that gate one of those offers or a round a trader sells,
+  the Gunsmith quests with their build rules and the quests before them, and `dataAsOf` (the newest `updated` timestamp upstream — in effect the time the snapshot was
   taken, since upstream refreshes some item every few minutes). The Builder, Compare, and the OG cards
   read it instead of the upstream documents.
 - **Generated, not committed.** The release deploy and local dev generate it from live

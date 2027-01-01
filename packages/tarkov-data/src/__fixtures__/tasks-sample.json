@@ -3428,6 +3428,155 @@
           "lightkeeperRequired": false,
           "taskImageLink": "https://assets.tarkov.dev/59c50c8886f7745fed3193bf.webp",
           "map": "5704e5fad2720bc05b8b4567"
+        },
+        "5c0be13186f7746f016734aa": {
+          "id": "5c0be13186f7746f016734aa",
+          "name": "5c0be13186f7746f016734aa name",
+          "trader": "5a7c2eca46aef81a7ca2145d",
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Psycho_Sniper",
+          "minPlayerLevel": 40,
+          "taskRequirements": [],
+          "traderRequirements": [
+            {
+              "id": "6a3d2a5d0eb870511f3cb8d7",
+              "requirementType": "level",
+              "compareMethod": ">=",
+              "value": 4,
+              "trader": "5a7c2eca46aef81a7ca2145d"
+            }
+          ],
+          "objectives": [
+            {
+              "id": "64b67c6358b5637e2d71a655",
+              "description": "64b67c6358b5637e2d71a655",
+              "type": "shoot",
+              "count": 15,
+              "optional": false,
+              "shotType": "kill",
+              "bodyParts": [],
+              "usingWeapon": [
+                "627e14b21713922ded6f2c15",
+                "5bfd297f0db834001a669119",
+                "5ae08f0a5acfc408fb1398a1",
+                "55801eed4bdc2d89578b4588",
+                "588892092459774ac91d4b11",
+                "5de652c31b7e3716273428be",
+                "5df24cf80dee1b22f862e9bc",
+                "5bfea6e90db834001b7347f3",
+                "673cab3e03c6a20581028bc1",
+                "67c6de3ce39861860909e8e5",
+                "61f7c9e189e6fb1a5e3ea78d"
+              ],
+              "usingWeaponMods": [],
+              "distance": {
+                "value": 0,
+                "compareMethod": ">="
+              },
+              "timeFromHour": 0,
+              "timeUntilHour": 0,
+              "wearing": [],
+              "notWearing": [],
+              "enemyHealthEffect": null,
+              "targetNames": ["Any"],
+              "playerHealthEffect": null,
+              "zones": [],
+              "maps": []
+            }
+          ],
+          "failConditions": [
+            {
+              "id": "64b67fcd3e349c7dbd06bd16",
+              "description": "64b67fcd3e349c7dbd06bd16",
+              "type": "extract",
+              "count": 1,
+              "optional": false,
+              "exitStatus": ["ExpBonusKilled", "ExpBonusMissingInAction", "ExpBonusLeft"],
+              "maps": []
+            }
+          ],
+          "startRewards": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "finishRewards": {
+            "traderStanding": [
+              {
+                "standing": 1.5,
+                "trader": "5a7c2eca46aef81a7ca2145d"
+              }
+            ],
+            "items": [
+              {
+                "item": "657024cecfc010a0f5006a0a",
+                "count": 3,
+                "attributes": {}
+              },
+              {
+                "item": "5449016a4bdc2d6f028b456f",
+                "count": 400000,
+                "attributes": {}
+              }
+            ],
+            "offerUnlock": [
+              {
+                "id": "6a66a91b6d8cf168f121c700",
+                "level": 4,
+                "item": "5ba2678ad4351e44f824b344",
+                "count": 1,
+                "contains": [],
+                "attributes": [],
+                "trader": "5a7c2eca46aef81a7ca2145d"
+              }
+            ],
+            "skillLevelReward": [
+              {
+                "level": 4,
+                "skill": "TroubleShooting"
+              },
+              {
+                "level": 4,
+                "skill": "Sniper"
+              }
+            ],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "failureOutcome": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "restartable": true,
+          "experience": 65000,
+          "factionName": "Any",
+          "neededKeys": [],
+          "availableDelaySecondsMin": 0,
+          "availableDelaySecondsMax": 0,
+          "otherRequirements": [],
+          "normalizedName": "psycho-sniper",
+          "kappaRequired": false,
+          "lightkeeperRequired": false,
+          "taskImageLink": "https://assets.tarkov.dev/5c0be13186f7746f016734aa.webp",
+          "map": null
         }
       }
     },
@@ -3538,6 +3687,8 @@
     "59c50c8886f7745fed3193bf name": "The Punisher - Part 3",
     "59624d5386f77446b872d5f7": "Eliminate Scavs with 9x39 caliber weapons on Reserve",
     "5cb5e2ff86f7746ef64c979b": "Find the item in raid: Lower half-mask",
-    "59c50f1686f77412ef2c01e7": "Hand over the items"
+    "59c50f1686f77412ef2c01e7": "Hand over the items",
+    "5c0be13186f7746f016734aa name": "Psycho Sniper",
+    "64b67c6358b5637e2d71a655": "Eliminate any target with a bolt-action rifle without dying"
   }
 }

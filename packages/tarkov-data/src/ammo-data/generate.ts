@@ -18,6 +18,7 @@ import type { SnapshotSource } from "../snapshot/types.js";
 import { readArmor } from "./armor.js";
 import { AMMO_FLOORS } from "./limits.js";
 import { namedItemSchema, read, type AmmoDocuments } from "./read.js";
+import { roundIds } from "./rounds.js";
 import { sourceReader } from "./sources.js";
 import {
   AMMO_DATA_SCHEMA,
@@ -36,9 +37,6 @@ export async function fetchAmmoDocuments(client: TarkovJsonClient): Promise<Ammo
   ]);
   return { ...shared, crafts, hideout };
 }
-
-/** Signal flares: typed as ammo, and no gun fires them at anybody. */
-const FLARE_CALIBER = "Caliber26x75";
 
 const roundSchema = namedItemSchema.extend({
   properties: z.object({
@@ -80,16 +78,10 @@ export function buildAmmoData(docs: AmmoDocuments, source: SnapshotSource): Ammo
   const dataAsOf = newestUpdated(items);
   if (dataAsOf === null) fail("items: no item carries an `updated` timestamp");
 
-  const roundIds = new Set(
-    Object.keys(items).filter((id) => {
-      const raw = items[id];
-      if (propertiesTypeOf(raw) !== "ItemPropertiesAmmo") return false;
-      return (raw as { properties: { caliber?: unknown } }).properties.caliber !== FLARE_CALIBER;
-    }),
-  );
-  const { sourcesOf, toolCount } = sourceReader(docs, (id) => roundIds.has(id), fail);
+  const ids = roundIds(items);
+  const { sourcesOf, toolCount } = sourceReader(docs, (id) => ids.has(id), fail);
   const rounds: AmmoRound[] = [];
-  for (const id of roundIds) {
+  for (const id of ids) {
     const sources = sourcesOf(id);
     const round = read(roundSchema, items[id], `items/${id}`, fail);
     if (round === null) continue;

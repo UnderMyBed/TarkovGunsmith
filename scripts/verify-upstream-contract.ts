@@ -47,6 +47,7 @@ import {
   buildAmmoData,
   fetchAmmoDocuments,
 } from "../packages/tarkov-data/src/ammo-data/generate.js";
+import { opensToProfile } from "../packages/tarkov-data/src/ammo-data/rounds.js";
 import { AMMO_BUDGET } from "../packages/tarkov-data/src/ammo-data/limits.js";
 import { parseAmmoData } from "../packages/tarkov-data/src/ammo-data/load.js";
 import {
@@ -407,8 +408,7 @@ async function main(): Promise<void> {
   }
 
   await checkSelectorsAcceptLiveDocument();
-  await checkBuilderSnapshot();
-  await checkAmmoData();
+  await checkAmmoData(await checkBuilderSnapshot());
 
   report();
 }
@@ -452,7 +452,7 @@ const edgeGzip = (text: string): number =>
  * schedule finds it before a release does.
  */
 
-async function checkBuilderSnapshot(): Promise<void> {
+async function checkBuilderSnapshot(): Promise<BuilderSnapshot | null> {
   // Translations required, exactly as the release build reads them.
   const client = createTarkovClient(API_BASE, undefined, undefined, {
     requireTranslations: true,
@@ -464,7 +464,7 @@ async function checkBuilderSnapshot(): Promise<void> {
   } catch (error) {
     if (!(error instanceof SnapshotDriftError)) throw error;
     for (const problem of error.problems) check("snapshot", false, problem);
-    return;
+    return null;
   }
   const { snapshot, prices } = generated;
   // The floors are enforced inside generation, which reports them as drift above.
@@ -500,13 +500,15 @@ async function checkBuilderSnapshot(): Promise<void> {
   const presets = snapshotWeaponPresets(snapshot, prices.prices);
   checkSlotGraphBounds(documents.items, weapons, catalog, presets);
   checkRecoilFloor(snapshot, prices.prices, weapons, catalog);
+  return snapshot;
 }
 
 /**
  * `ammo.json` still generates from the live documents, above its floors (`AMMO_FLOORS`), and
- * still fits its budget: the same generator and limits the release deploy runs.
+ * still fits its budget: the same generator and limits the release deploy runs. Every quest
+ * behind a round a profile's traders sell is one the snapshot lists, so it can be marked done.
  */
-async function checkAmmoData(): Promise<void> {
+async function checkAmmoData(snapshot: BuilderSnapshot | null): Promise<void> {
   const client = createTarkovClient(API_BASE, undefined, undefined, { requireTranslations: true });
   const documents = await fetchAmmoDocuments(client);
   let data: ReturnType<typeof buildAmmoData>;
@@ -531,6 +533,21 @@ async function checkAmmoData(): Promise<void> {
     `ammo.json is over its budget: ${sizes}`,
   );
   const sources = data.rounds.flatMap((round) => round.sources);
+  if (snapshot !== null) {
+    const listed = new Set(snapshot.tasks.map((t) => t.normalizedName));
+    const gating = new Set(
+      sources.flatMap((s) => (opensToProfile(s) && s.quest ? [s.quest.normalizedName] : [])),
+    );
+    const unlisted = [...gating].filter((quest) => !listed.has(quest));
+    check(
+      "ammo/quest-gating",
+      gating.size > 0 && unlisted.length === 0,
+      `of ${gating.size} quests behind a trader's round, these are not listed: ${unlisted.join(", ")}`,
+    );
+    notes.push(
+      `ammo quests: ${gating.size} gate a trader's round, all but ${unlisted.length} listed`,
+    );
+  }
   const count = (kind: string) => sources.filter((s) => s.kind === kind).length;
   notes.push(
     `ammo data: ${data.rounds.length} rounds (${count("cash")} trader offers, ` +

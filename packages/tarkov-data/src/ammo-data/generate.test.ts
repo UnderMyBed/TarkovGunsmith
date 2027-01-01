@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { fixtureClient } from "../__fixtures__/client.js";
+import { buildBuilderSnapshot } from "../snapshot/generate.js";
 import { SnapshotDriftError } from "../snapshot/records.js";
 import { buildAmmoData, fetchAmmoDocuments } from "./generate.js";
 import { AMMO_FLOORS } from "./limits.js";
+import { opensToProfile } from "./rounds.js";
 import type { AmmoDocuments } from "./read.js";
 
 const M855 = "54527a984bdc2d4e668b4567";
@@ -253,6 +255,15 @@ describe("buildAmmoData over the captured documents", () => {
   it("is byte-identical across runs", async () => {
     const run = async () => JSON.stringify(build((await captured()).docs));
     expect(await run()).toBe(await run());
+  });
+  it("names no quest behind a trader's round that a profile cannot mark done", async () => {
+    const { docs } = await captured();
+    const quests = build(docs)
+      .rounds.flatMap((r) => r.sources)
+      .flatMap((s) => (opensToProfile(s) && s.quest !== null ? [s.quest.normalizedName] : []));
+    expect(quests).toContain("the-punisher-part-3");
+    const { snapshot } = buildBuilderSnapshot(docs, "fixtures");
+    expect(snapshot.tasks.map((t) => t.normalizedName)).toEqual(expect.arrayContaining(quests));
   });
 });
 
