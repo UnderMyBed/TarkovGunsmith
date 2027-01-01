@@ -82,8 +82,9 @@ function judgedBuilds(c: RecordsCase) {
 }
 
 describe("leastRecoil — against brute force", () => {
-  // Every build of every random weapon is judged by the Builder's own rules. The timeout is
-  // headroom for a slow runner under coverage, not a claim.
+  // Every build of every random weapon is judged by the Builder's own rules, three times over, so
+  // the weapons are kept to 2,000 builds. The timeout is headroom for a slow runner under
+  // coverage, not a claim.
   it(`finds the least recoil at ${LEVELS} random ergonomics on ${CASES} random weapons`, () => {
     const rnd = prng(343);
     const tally = {
@@ -95,7 +96,7 @@ describe("leastRecoil — against brute force", () => {
     };
     let t = 0;
     while (t < CASES) {
-      const plain = randomRecords(rnd, 20_000);
+      const plain = randomRecords(rnd, 2_000);
       if (plain === null || plain.builds.length < 2) continue;
       const even = rnd() < 0.4 ? withTies(plain) : plain;
       const base = rnd() < 0.7 ? withScarceKit(even, rnd) : even;
