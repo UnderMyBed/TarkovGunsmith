@@ -50,11 +50,12 @@ import {
 import { opensToProfile } from "../packages/tarkov-data/src/ammo-data/rounds.js";
 import { AMMO_BUDGET } from "../packages/tarkov-data/src/ammo-data/limits.js";
 import { parseAmmoData } from "../packages/tarkov-data/src/ammo-data/load.js";
+import type { AmmoDocuments } from "../packages/tarkov-data/src/ammo-data/read.js";
+import { buildBuilderSnapshot } from "../packages/tarkov-data/src/snapshot/generate.js";
 import {
-  buildBuilderSnapshot,
-  fetchSnapshotDocuments,
-} from "../packages/tarkov-data/src/snapshot/generate.js";
-import { SnapshotDriftError } from "../packages/tarkov-data/src/snapshot/records.js";
+  SnapshotDriftError,
+  type SnapshotDocuments,
+} from "../packages/tarkov-data/src/snapshot/records.js";
 import { SNAPSHOT_BUDGET, UPSTREAM_FLOORS } from "../packages/tarkov-data/src/snapshot/limits.js";
 import { parseBuilderSnapshot } from "../packages/tarkov-data/src/snapshot/load.js";
 import { packSnapshot } from "../packages/tarkov-data/src/snapshot/packed.js";
@@ -408,7 +409,10 @@ async function main(): Promise<void> {
   }
 
   await checkSelectorsAcceptLiveDocument();
-  await checkAmmoData(await checkBuilderSnapshot());
+  // Translations required, exactly as the release build reads them.
+  const client = createTarkovClient(API_BASE, undefined, undefined, { requireTranslations: true });
+  const documents = await fetchAmmoDocuments(client);
+  checkAmmoData(documents, checkBuilderSnapshot(documents));
 
   report();
 }
@@ -452,12 +456,7 @@ const edgeGzip = (text: string): number =>
  * schedule finds it before a release does.
  */
 
-async function checkBuilderSnapshot(): Promise<BuilderSnapshot | null> {
-  // Translations required, exactly as the release build reads them.
-  const client = createTarkovClient(API_BASE, undefined, undefined, {
-    requireTranslations: true,
-  });
-  const documents = await fetchSnapshotDocuments(client);
+function checkBuilderSnapshot(documents: SnapshotDocuments): BuilderSnapshot | null {
   let generated: ReturnType<typeof buildBuilderSnapshot>;
   try {
     generated = buildBuilderSnapshot(documents, "upstream");
@@ -508,9 +507,7 @@ async function checkBuilderSnapshot(): Promise<BuilderSnapshot | null> {
  * still fits its budget: the same generator and limits the release deploy runs. Every quest
  * behind a round a profile's traders sell is one the snapshot lists, so it can be marked done.
  */
-async function checkAmmoData(snapshot: BuilderSnapshot | null): Promise<void> {
-  const client = createTarkovClient(API_BASE, undefined, undefined, { requireTranslations: true });
-  const documents = await fetchAmmoDocuments(client);
+function checkAmmoData(documents: AmmoDocuments, snapshot: BuilderSnapshot | null): void {
   let data: ReturnType<typeof buildAmmoData>;
   try {
     data = buildAmmoData(documents, "upstream");
