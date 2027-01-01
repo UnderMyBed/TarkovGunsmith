@@ -28,6 +28,15 @@ type Failure = Exclude<
 export const rub = (amount: number): string => `₽${new Intl.NumberFormat("en-US").format(amount)}`;
 
 /**
+ * Which complete builds a message about them speaks of, to follow "complete build": the search
+ * only looks at those that meet the needs and have no part left out. `""` with neither asked.
+ */
+function scope(problem: Problem, everything = "everything else"): string {
+  if (problem.needs !== 0) return ` with ${everything} you asked for`;
+  return problem.excluded.size > 0 ? " without the parts you left out" : "";
+}
+
+/**
  * The cheapest build that keeps the pins, with no budget, or `null` when there is none. Every
  * stat zeroed and every key blank rates all builds alike, so price decides, and the search has
  * no objective to bound: far faster than solving for it.
@@ -56,11 +65,14 @@ export function cheapestBuild(
  *    when no build that keeps the pins has a known price, {@link unknownPriceVerdict}'s cause;
  * 2. the pins — a complete build exists once some pins are dropped (and the budget). Named are
  *    the pins the build that breaks the fewest breaks; dropping them is enough;
- * 3. the locks — a complete build exists once some are undone: {@link lockConflict};
+ * 3. what was asked for — the needs, the locks or the parts left out: {@link askedConflict};
  * 4. a required slot — even ignoring conflicts, nothing obtainable fills it on any path;
  * 5. scarce copies — every required slot has a part, but parts that come only with the gun
  *    are needed more often than any way to buy it supplies them;
  * 6. otherwise, every complete build has parts that clash.
+ *
+ * The builds 1 and 2 speak of meet the needs. The last three hold for the weapon itself, with
+ * nothing asked for.
  *
  * `cheapest` is {@link cheapestBuild}'s answer, when the caller already has it.
  */
@@ -71,7 +83,6 @@ export function diagnose(
   deadline: number,
   known?: Found | null,
 ): Failure {
-  const noPins: ReadonlyMap<string, string | null> = new Map();
   const cheapest =
     problem.budget === undefined
       ? null
@@ -81,35 +92,44 @@ export function diagnose(
   if (problem.budget !== undefined && cheapest !== null) {
     const price = cheapest.point.price;
     if (price < UNKNOWN_PRICE) {
+      // What was asked for includes the locks.
+      const locked =
+        problem.needs === 0 && problem.locks.size > 0 ? " that keeps your locked parts" : "";
+      const asked = scope(problem, "everything");
+      const which = problem.needs === 0 && asked !== "" ? `,${asked},` : asked;
       return {
         ok: false,
         reason: "infeasible-budget",
         cause: "over-budget",
-        message: `The cheapest complete build${problem.locks.size > 0 ? " that keeps your locked parts" : ""} costs ${rub(price)}, over the ${rub(problem.budget)} budget.`,
+        cheapest: price,
+        of: "build",
+        message: `The cheapest complete build${locked}${which} costs ${rub(price)}, over the ${rub(problem.budget)} budget.`,
       };
     }
     return unknownPriceVerdict(problem, tree, catalog, deadline);
   }
   const soft = problem.pins.size > 0 ? fewestBrokenPins(problem, tree, catalog, deadline) : null;
   if (soft !== null) {
-    const paths = [...problem.pins]
+    const broken = [...problem.pins]
       .filter(([path, id]) => holdsOn(tree, soft, path, id, catalog))
       .filter(([path, id]) => (soft.attachments[path] ?? null) !== id)
-      .map(([path]) => path)
-      .sort();
-    // Never an empty pin: emptying an optional slot cannot stand in a build's way, so the
-    // build that breaks the fewest pins keeps every one.
-    const names = paths.map((path) => catalog.get(problem.pins.get(path)!)!.name);
+      .sort(([a], [b]) => (a < b ? -1 : 1));
+    // A slot pinned empty is in the way only when a need has to be met there.
+    const names = broken.map(([path, id]) =>
+      id === null
+        ? `the empty ${slotAtPath(tree, soft.attachments, path)!.name} slot`
+        : catalog.get(id)!.name,
+    );
     return {
       ok: false,
       reason: "pin-conflict",
-      paths,
-      message: `No complete build keeps every pin. Unpin ${names.join(", ")} and run it again.`,
+      paths: broken.map(([path]) => path),
+      message: `No complete build${scope(problem)} keeps every pin. Unpin ${names.join(", ")} and run it again.`,
     };
   }
-  const locked = lockConflict(problem, tree, catalog, deadline, false);
-  if (locked !== null) return locked;
-  const bare = { ...problem, budget: undefined, pins: noPins, locks: new Map() };
+  const asked = askedConflict(problem, tree, catalog, deadline, false);
+  if (asked !== null) return asked;
+  const bare = { ...problem, ...NOTHING_ASKED, budget: undefined };
   const gap = requiredGap(bare);
   if (gap !== null) {
     const owner = gap.owner === "" ? tree.weaponName : catalog.get(gap.owner)!.name;
@@ -169,59 +189,117 @@ function fewestBrokenPins(
   );
 }
 
+/** A problem with no pins, needs or locks, and no part left out. */
+const NOTHING_ASKED = {
+  pins: new Map<string, string | null>(),
+  locks: new Map<string, string>(),
+  needs: 0,
+  excluded: new Set<string>(),
+} satisfies Partial<Problem>;
+
 /**
- * The failure for locks no complete build keeps, or `null` when they are not the cause: without
- * them, and without the pins, there is still no build. With `priced`, only a build of known
- * price counts. It names the locks that are each enough to undo alone; when none is, a set to
- * undo together, found by keeping each lock in turn that the ones already kept leave room for.
+ * The failure for needs, locks or left-out parts that stop every complete build, or `null` when
+ * they are not the cause. With `priced`, only a build of known price counts. Blamed is the first
+ * that a build exists without:
+ *
+ * 1. the needs, with the pins dropped;
+ * 2. the locks, with the pins dropped;
+ * 3. the needs, with the pins and the locks dropped: needs and locks each stop every build;
+ * 4. the parts left out, with the pins, needs and locks all kept or all dropped.
  */
-function lockConflict(
+function askedConflict(
   problem: Problem,
   tree: WeaponTree,
   catalog: ReadonlyMap<string, AttachablePart>,
   deadline: number,
   priced: boolean,
 ): Failure | null {
-  const { locks } = problem;
-  if (locks.size === 0) return null;
-  const works = (kept: ReadonlyMap<string, string>): boolean => {
-    const found = cheapestBuild(
-      { ...problem, pins: new Map(), locks: kept },
-      tree,
-      catalog,
-      deadline,
-    );
+  const works = (change: Partial<Problem>): boolean => {
+    const found = cheapestBuild({ ...problem, ...change }, tree, catalog, deadline);
     return found !== null && (!priced || found.point.price < UNKNOWN_PRICE);
   };
-  if (!works(new Map())) return null;
-  const all = [...locks.keys()].sort();
-  const single = all.filter((path) => works(new Map([...locks].filter(([p]) => p !== path))));
-  const alone = single.length > 0;
-  let kept: ReadonlyMap<string, string> = new Map();
-  const undo = alone
-    ? []
-    : all.filter((path) => {
-        const more = new Map([...kept, [path, locks.get(path)!]]);
-        if (!works(more)) return true;
-        kept = more;
-        return false;
-      });
-  const paths = alone ? single : undo;
-  const names = [...new Set(paths.map((p) => catalog.get(locks.get(p)!)?.name ?? locks.get(p)!))];
-  const oneOf = alone && names.length > 1 ? "one of " : "";
-  const fix = `Unlock ${oneOf}${names.join(", ")} and run it again.`;
-  return {
-    ok: false,
-    reason: "lock-conflict",
-    paths,
-    alone,
-    message: `No complete build ${priced ? "with a known price " : ""}keeps every locked part. ${fix}`,
+  const known = priced ? " with a known price" : "";
+  const { locks } = problem;
+  const { pins } = NOTHING_ASKED;
+
+  const needsConflict = (kept: Partial<Problem>, locksToo: boolean): Failure | null => {
+    const all = Array.from({ length: 32 - Math.clz32(problem.needs) }, (_, i) => i);
+    const undo = toUndo(all, (left) =>
+      works({ ...kept, pins, needs: left.reduce((bits, i) => bits | (1 << i), 0) }),
+    );
+    if (undo === null) return null;
+    return {
+      ok: false,
+      reason: "needs-conflict",
+      needs: undo.items,
+      alone: undo.alone,
+      locksToo,
+      message: `No complete build${known} has everything you asked for.`,
+    };
   };
+
+  const lockConflict = (): Failure | null => {
+    const undo = toUndo([...locks.keys()].sort(), (left) =>
+      works({ pins, locks: new Map(left.map((path) => [path, locks.get(path)!])) }),
+    );
+    if (undo === null) return null;
+    const { items: paths, alone } = undo;
+    const names = [...new Set(paths.map((p) => catalog.get(locks.get(p)!)?.name ?? locks.get(p)!))];
+    const oneOf = alone && names.length > 1 ? "one of " : "";
+    const which = priced && scope(problem) !== "" ? `${known} and` : known;
+    const fix = `Unlock ${oneOf}${names.join(", ")} and run it again.`;
+    return {
+      ok: false,
+      reason: "lock-conflict",
+      paths,
+      alone,
+      message: `No complete build${which}${scope(problem)} keeps every locked part. ${fix}`,
+    };
+  };
+
+  const excludedConflict = (): Failure | null => {
+    if (problem.excluded.size === 0) return null;
+    if (!works({ excluded: NOTHING_ASKED.excluded }) && !works(NOTHING_ASKED)) return null;
+    return {
+      ok: false,
+      reason: "excluded-conflict",
+      message: `Every complete build${known} needs a part you left out.`,
+    };
+  };
+
+  return (
+    needsConflict({}, false) ??
+    lockConflict() ??
+    (locks.size > 0 ? needsConflict({ locks: NOTHING_ASKED.locks }, true) : null) ??
+    excludedConflict()
+  );
+}
+
+/**
+ * Which of `all` to undo for a build to exist, where `works` says whether one does with only
+ * those given kept: each that is enough to undo `alone`, or, when none is, a set to undo
+ * together, found by keeping each in turn that the ones already kept leave room for. `null`
+ * when undoing them all does not help.
+ */
+function toUndo<T>(
+  all: readonly T[],
+  works: (kept: readonly T[]) => boolean,
+): { items: readonly T[]; alone: boolean } | null {
+  if (all.length === 0 || !works([])) return null;
+  const single = all.filter((item) => works(all.filter((other) => other !== item)));
+  if (single.length > 0) return { items: single, alone: true };
+  const kept: T[] = [];
+  const items = all.filter((item) => {
+    if (!works([...kept, item])) return true;
+    kept.push(item);
+    return false;
+  });
+  return { items, alone: false };
 }
 
 /** The refusal for builds that keep the pins having no known price. */
-export const KEEPS_PINS =
-  "No complete build that keeps your pins has a known price on this profile, so none can be shown to fit a budget.";
+export const keepsPins = (problem: Problem): string =>
+  `No complete build${scope(problem)} that keeps your pins has a known price on this profile, so none can be shown to fit a budget.`;
 
 /**
  * Why no build that keeps the pins has a known price, when none does, by what the user can
@@ -232,7 +310,7 @@ export const KEEPS_PINS =
  *    no obstacle and stay;
  * 2. other pins: a build of known price exists with no pins at all. Named are the pins the
  *    cheapest such build breaks — lifting them lets it stand;
- * 3. the locks, when undoing some gives a build of known price;
+ * 3. the needs, the locks or the parts left out, when lifting some gives a build of known price;
  * 4. otherwise the profile: pinned or not, no complete build has a known price.
  */
 export function unknownPriceVerdict(
@@ -264,12 +342,12 @@ export function unknownPriceVerdict(
         reason: "infeasible-budget",
         cause: "pins",
         paths: broken,
-        message: KEEPS_PINS,
+        message: keepsPins(problem),
       };
     }
   }
-  const locked = lockConflict(problem, tree, catalog, deadline, true);
-  if (locked !== null) return locked;
+  const asked = askedConflict(problem, tree, catalog, deadline, true);
+  if (asked !== null) return asked;
   return {
     ok: false,
     reason: "infeasible-budget",

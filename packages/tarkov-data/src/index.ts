@@ -213,6 +213,7 @@ export type { TaskListItem } from "./queries/tasks.js";
 export { useTraders } from "./hooks/useTraders.js";
 export { useTasks } from "./hooks/useTasks.js";
 export { useGunsmith } from "./hooks/useGunsmith.js";
+export { usePartKinds } from "./hooks/usePartKinds.js";
 export type {
   GunsmithQuest,
   QuestBuild,

@@ -5,7 +5,7 @@ import type { OptimizationResult } from "@tarkov/optimizer";
 import { connectTracking, resetTrackingForTests } from "../../../observability/track.js";
 import type { AutoBuildReply, AutoBuildRequest } from "./auto-build-protocol.js";
 import type { AutoBuildWorker } from "./auto-build-worker.js";
-import { AUTO_GOALS, type AutoBuildInput } from "./goals.js";
+import type { AutoBuildInput, AutoGoal } from "./goals.js";
 import { useAutoBuild } from "./use-auto-build.js";
 
 afterEach(() => {
@@ -30,9 +30,13 @@ function fakeWorker(post: (request: AutoBuildRequest) => void = () => {}) {
 
 const inputOf = (timeoutMs: number) => ({ timeoutMs }) as unknown as AutoBuildInput;
 const timeout: OptimizationResult = { ok: false, reason: "timeout" };
+const GOALS: readonly AutoGoal[] = [
+  { type: "blend", recoilWeight: 0.9995 },
+  { type: "level", minErgonomics: 20 },
+];
 const answer = (at: number): AutoBuildReply => ({
   type: "answer",
-  goal: AUTO_GOALS[at]!,
+  goal: GOALS[at]!,
   result: timeout,
 });
 
@@ -49,14 +53,14 @@ function setup(...workers: ReturnType<typeof fakeWorker>[]) {
 }
 
 describe("useAutoBuild", () => {
-  it("asks for every goal, and shows each answer as it comes", () => {
+  it("sends the input, and shows each answer as it comes", () => {
     const worker = fakeWorker();
     const { result, first } = setup(worker);
-    expect(worker.postMessage).toHaveBeenCalledWith({ input: first, goals: AUTO_GOALS });
+    expect(worker.postMessage).toHaveBeenCalledWith({ input: first, answered: [] });
     expect(result.current).toMatchObject({ answers: [], done: false });
     act(() => worker.reply(answer(0)));
     act(() => worker.reply(answer(1)));
-    expect(result.current.answers.map((a) => a.goal)).toEqual(AUTO_GOALS.slice(0, 2));
+    expect(result.current.answers.map((a) => a.goal)).toEqual(GOALS);
     expect(result.current.done).toBe(false);
     act(() => worker.reply({ type: "done" }));
     expect(result.current).toMatchObject({ done: true, error: null });
@@ -79,16 +83,19 @@ describe("useAutoBuild", () => {
     expect(result.current.answers).toEqual([]);
   });
 
-  it("asks only for what is missing when it is closed part way and opened again", () => {
+  it("hands over what it has when it is closed part way and opened again", () => {
     const [first, second] = [fakeWorker(), fakeWorker()];
     const { result, rerender, first: input } = setup(first, second);
     act(() => first.reply(answer(0)));
     rerender({ input, open: false });
     rerender({ input, open: true });
     expect(result.current.answers).toHaveLength(1);
-    expect(second.postMessage).toHaveBeenCalledWith({ input, goals: AUTO_GOALS.slice(1) });
+    expect(second.postMessage).toHaveBeenCalledWith({
+      input,
+      answered: [{ goal: GOALS[0], result: timeout }],
+    });
     act(() => second.reply(answer(1)));
-    expect(result.current.answers.map((a) => a.goal)).toEqual(AUTO_GOALS.slice(0, 2));
+    expect(result.current.answers.map((a) => a.goal)).toEqual(GOALS);
   });
 
   it("stops for new limits, ignoring what the old worker still says", () => {

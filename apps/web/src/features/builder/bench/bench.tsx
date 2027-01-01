@@ -2,11 +2,6 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 import { itemAvailability, planRefit, resolveBuild, useGunsmith, visibleSlots } from "@tarkov/data";
 import type { WeaponSpec } from "@tarkov/ballistics";
 import { Button, cn, focusRing } from "@tarkov/ui";
-import { dataDate } from "../../nav/data-date.js";
-import { AutoPanel } from "../auto-build/auto-panel.js";
-import type { AutoPoint } from "../auto-build/curve.js";
-import { useAutoPanel } from "../auto-build/use-auto-panel.js";
-import { PricesLine } from "../prices-line.js";
 import { useQuestName } from "../quest-names.js";
 import type { UseBuilderStateResult } from "../useBuilderState.js";
 import { useNarrowLayout } from "../use-narrow-layout.js";
@@ -26,20 +21,12 @@ import { QuestPanel } from "../quest/quest-panel.js";
 import { SwapPanel } from "./swap-panel.js";
 import { swapQuestion, type PendingSwap } from "./swap-question.js";
 import { WarningBar } from "./warning-bar.js";
-import {
-  benchWarnings,
-  lacksBarrel,
-  missingBarrel,
-  nearestSlot,
-  type BenchWarning,
-} from "./warnings.js";
+import { benchWarnings, lacksBarrel, nearestSlot, type BenchWarning } from "./warnings.js";
 
 export interface BenchProps {
   builder: UseBuilderStateResult;
   bench: BenchParts;
   spec: WeaponSpec;
-  /** Compare the build with another one for the same gun, called `name`. */
-  onCompare: (attachments: Readonly<Record<string, string>>, name: string) => void;
   /** Open these parts as a new build called `name`. `false` when the browser won't store it. */
   onNewBuild: (attachments: Readonly<Record<string, string>>, name: string) => boolean;
 }
@@ -59,7 +46,7 @@ interface AskedSwap {
  * selected part. With room for one column only, the parts and the panel take turns: selecting a
  * part opens the panel, and leaving it comes back to that part.
  */
-export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProps) {
+export function Bench({ builder, bench, spec, onNewBuild }: BenchProps) {
   const questName = useQuestName();
   const narrow = useNarrowLayout();
   const boardId = useId();
@@ -79,7 +66,6 @@ export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProp
   const [view, setView] = useState<"parts" | "panel">("parts");
   const [tab, setTab] = useState<PanelTab>("swap");
   const [quest, setQuest] = useState<string | null>(null);
-  const auto = useAutoPanel(builder, bench, tab === "auto" && (!narrow || view === "panel"));
   const [filter, setFilter] = useState<SwapFilter>({ search: "", sort: "recoil", buyable: false });
   const [said, setSaid] = useState("");
   const [focus, setFocus] = useState<FocusTarget | null>(null);
@@ -253,33 +239,6 @@ export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProp
     </div>
   );
 
-  const applyAuto = (point: AutoPoint) => {
-    dispatch({ type: "replaceAll", attachments: point.attachments });
-    auto.setSelected(null);
-    setSaid("Your build is now the one you picked. Undo takes it back.");
-    setFocus({ to: "panel" });
-  };
-
-  const autoPanel = (
-    <AutoPanel
-      ref={panelRef}
-      builder={builder}
-      bench={bench}
-      spec={spec}
-      auto={auto}
-      nameOf={nameOf}
-      onUse={applyAuto}
-      onCompare={(point, name) => onCompare(point.attachments, name)}
-      onEscape={() => backToCard(slot.path)}
-      onActed={() => setFocus({ to: "panel" })}
-      works={
-        resolved.missingRequired.length === 0 &&
-        resolved.conflicts.length === 0 &&
-        missingBarrel(tree, resolved.attachments) === null
-      }
-    />
-  );
-
   const sidePanel = () =>
     tab === "buy" ? (
       <BuyPanel
@@ -366,7 +325,7 @@ export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProp
             All parts
           </ViewButton>
           <ViewButton on={view === "panel"} onClick={() => setView("panel")}>
-            Swap, auto, buy
+            {asks.length === 0 ? "Swap, buy" : "Swap, buy, quest"}
           </ViewButton>
         </div>
       )}
@@ -382,18 +341,10 @@ export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProp
                 setTab(next);
               }}
             >
-              {tab === "swap" ? swapPanel : tab === "auto" ? autoPanel : sidePanel()}
+              {tab === "swap" ? swapPanel : sidePanel()}
             </PanelTabs>
           </div>
         )}
-      </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1">
-        {builder.dataAsOf !== null && (
-          <p className="text-11 text-[var(--color-muted-foreground)]">
-            Data as of <time dateTime={builder.dataAsOf}>{dataDate(builder.dataAsOf)}</time>
-          </p>
-        )}
-        <PricesLine prices={builder.prices} />
       </div>
     </>
   );
@@ -425,11 +376,10 @@ function ViewButton({
   );
 }
 
-type PanelTab = "swap" | "auto" | "buy" | "quest";
+type PanelTab = "swap" | "buy" | "quest";
 
 const TABS: readonly { readonly id: PanelTab; readonly label: string }[] = [
   { id: "swap", label: "Swap part" },
-  { id: "auto", label: "Auto build" },
   { id: "buy", label: "Buy list" },
   { id: "quest", label: "Quest" },
 ];

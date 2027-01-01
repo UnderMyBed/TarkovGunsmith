@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { snapshotPartSchema } from "../queries/parts.js";
+import type { PartKind, snapshotPartSchema } from "../queries/parts.js";
 import type { snapshotWeaponSchema } from "../queries/weaponList.js";
 import type { SlotOwner } from "../queries/slot-graph.js";
 import type { UnpricedOffer } from "../queries/shared/buy-for.js";
@@ -14,7 +14,7 @@ import type { WeaponPreset } from "../queries/presets.js";
  * `PackedSnapshot` or {@link BuilderPrices}: the snapshot ships in the same deploy as the code that reads it, so
  * the only reader that can ever see a different version is a tab opened before a deploy.
  */
-export const BUILDER_SNAPSHOT_SCHEMA = 7;
+export const BUILDER_SNAPSHOT_SCHEMA = 8;
 
 /** Where a snapshot's documents came from: live `json.tarkov.dev`, or the committed captures. */
 export type SnapshotSource = "upstream" | "fixtures";
@@ -80,6 +80,8 @@ export interface BuilderSnapshot {
     readonly quests: readonly GunsmithQuest[];
     readonly partTypes: Readonly<Record<string, QuestPartType>>;
   };
+  /** The ids of the parts above of each kind, sorted. */
+  readonly kinds: Readonly<Record<PartKind, readonly string[]>>;
 }
 
 /**

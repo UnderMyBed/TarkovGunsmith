@@ -225,24 +225,49 @@ export async function renameBuild(page: Page, name: string): Promise<void> {
   await expect(buildName(page, name)).toBeVisible();
 }
 
-/** The Auto build panel. */
-export function autoPanel(page: Page) {
-  return page.getByRole("region", { name: "Auto build", exact: true });
+/** One of the panels of the Auto build page, by its name. */
+export function autoPanel(page: Page, name: keyof typeof AUTO_PANELS) {
+  return page.getByRole("region", { name: AUTO_PANELS[name], exact: true });
+}
+const AUTO_PANELS = {
+  options: "What you want",
+  builds: "Best builds",
+  result: "The build you picked",
+  parts: "Parts in this build",
+} as const;
+
+/** One of the builds Auto build offers by name: the button that picks it. */
+export function autoPick(page: Page, name: string) {
+  return autoPanel(page, "builds")
+    .getByRole("group", { name: "Builds to start from" })
+    .getByRole("button", { name: new RegExp(`^${name}`) });
 }
 
-/** One of the builds Auto build offers by name: the button that opens it. */
-export function autoPick(page: Page, name: string) {
-  return autoPanel(page)
-    .getByRole("listitem")
-    .getByRole("button", { name: new RegExp(`^${name}`) });
+/** What the build Auto build has picked has for a stat. */
+export function autoFigure(page: Page, label: string) {
+  return autoPanel(page, "result")
+    .getByRole("row", { name: new RegExp(`^${label}`) })
+    .getByRole("cell")
+    .last();
+}
+
+/** Wait for Auto build to have found its builds. */
+export async function expectAutoBuilds(page: Page): Promise<void> {
+  await expect(
+    autoPanel(page, "builds").getByRole("heading", { name: /best builds, from|best at both/ }),
+  ).toBeVisible({ timeout: 15_000 });
 }
 
 /** Open Auto build on the current gun and wait for its builds. */
 export async function openAutoBuild(page: Page): Promise<void> {
-  await page.getByRole("tab", { name: "Auto build" }).click();
-  await expect(autoPanel(page).getByRole("list", { name: "Builds to pick from" })).toBeVisible({
-    timeout: 15_000,
-  });
+  await page.getByRole("button", { name: "Auto build", exact: true }).click();
+  await expectAutoBuilds(page);
+}
+
+/** Make the picked build the build, which goes back to it. */
+export async function applyAutoBuild(page: Page): Promise<void> {
+  await autoPanel(page, "result").getByRole("button", { name: "Use this build" }).click();
+  await expect(allParts(page)).toBeVisible();
 }
 
 /** Open the Share dialog and make the link; waits for it to be copied. */

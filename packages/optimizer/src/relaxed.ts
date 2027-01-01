@@ -1,6 +1,6 @@
 import type { SlotDef } from "@tarkov/data";
 import { combine, fits, prune, type FrontierContext, type Point } from "./frontier.js";
-import { UNKNOWN_PRICE, type Problem } from "./problem.js";
+import { paying, UNKNOWN_PRICE, type Problem } from "./problem.js";
 
 /**
  * What one node of the search rules out, on top of the problem itself. Each set only grows
@@ -32,6 +32,10 @@ export interface GraphIndex {
    * have for every lock below it to hold.
    */
   readonly lockNeeds: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Slot id → the needs that some part in it, at any depth, can meet. */
+  readonly within: ReadonlyMap<string, number>;
+  /** Part id (`""` is the weapon) → the needs that can be met somewhere outside it. */
+  readonly outside: ReadonlyMap<string, number>;
 }
 
 /** Values already computed, by `p:<id>` (a part) or `s:<id>` (a slot). */
@@ -65,6 +69,8 @@ export function indexGraph(problem: Problem): GraphIndex {
     pathSensitive: new Set<string>(),
     pinPrefixes: new Set<string>(),
     lockNeeds: new Map<string, Set<string>>(),
+    within: new Map<string, number>(),
+    outside: new Map<string, number>([["", 0]]),
   };
   const covered = new Set<string>();
   for (const path of problem.paths) for (const id of path.covers.keys()) covered.add(id);
@@ -81,6 +87,35 @@ export function indexGraph(problem: Problem): GraphIndex {
       const needs = index.lockNeeds.get(above) ?? new Set();
       index.lockNeeds.set(above, needs.add(nameId));
     });
+  }
+  for (let bit = 1; bit <= problem.needs; bit *= 2) {
+    if ((problem.needs & bit) === 0) continue;
+    const meeting = [...problem.parts.values()].filter((p) => (p.needs & bit) !== 0);
+    const above = ancestorsOf(
+      index,
+      meeting.map((p) => p.id),
+      [],
+    );
+    for (const id of above) index.within.set(id, (index.within.get(id) ?? 0) | bit);
+  }
+  // Each part is looked at again whenever more is found outside it, until nothing changes.
+  const queue = [""];
+  while (queue.length > 0) {
+    const owner = queue.pop()!;
+    const part = problem.parts.get(owner);
+    const slots = part?.slots ?? problem.rootSlots;
+    for (const slot of slots) {
+      let outside = index.outside.get(owner)! | (part?.needs ?? 0);
+      for (const other of slots) {
+        if (other !== slot) outside |= index.within.get(other.id) ?? 0;
+      }
+      for (const id of slot.allowedItemIds) {
+        const had = index.outside.get(id);
+        if (!problem.parts.has(id) || (had !== undefined && (had | outside) === had)) continue;
+        index.outside.set(id, (had ?? 0) | outside);
+        queue.push(id);
+      }
+    }
   }
   return index;
 }
@@ -170,6 +205,7 @@ export function relaxedBest(
   const ctx: FrontierContext = {
     budget: problem.budget,
     priceWeight: problem.priceWeight ?? 0,
+    priceInStat: problem.priceInStat,
     path,
     limited: cons.limited,
     parts: problem.parts,
@@ -181,6 +217,16 @@ export function relaxedBest(
   /** Whether an owner's slots include every one the locks below it need. */
   const holdsLocks = (slots: readonly SlotDef[], at: string): boolean =>
     [...(index.lockNeeds.get(at) ?? [])].every((nameId) => slots.some((s) => s.nameId === nameId));
+
+  /**
+   * The needs that `owner` (a part, or `""` for the weapon) has to have met once its slots before
+   * `from` are filled: those that nothing in its other slots, or outside it, can meet.
+   */
+  const due = (owner: string, slots: readonly SlotDef[], from: number): number => {
+    let open = index.outside.get(owner)!;
+    for (let i = from; i < slots.length; i++) open |= index.within.get(slots[i]!.id) ?? 0;
+    return problem.needs & ~open;
+  };
 
   const partValue = (id: string, at: string, held: Held): Point[] => {
     const own = index.pinPrefixes.has(at);
@@ -197,11 +243,12 @@ export function relaxedBest(
     // those go to the parts that need one.
     const unpaid = held === "lock" && part.price >= UNKNOWN_PRICE;
     const counted = cons.limited.has(id) || (cons.tracked.has(id) && covered(id) && !unpaid);
+    const paid = paying(problem, covered(id) || unpaid ? 0 : part.price);
     const self: Point = {
-      stat: part.stat,
-      price: covered(id) || unpaid ? 0 : part.price,
+      stat: part.stat + paid.stat,
+      price: paid.price + (part.instead ?? 0),
       count: 1,
-      needs: part.needs ?? 0,
+      needs: part.needs,
       key: part.key,
       counts: counted
         ? new Map([
@@ -211,10 +258,17 @@ export function relaxedBest(
         : null,
       how: { t: "none" },
     };
-    let value: Point[] = fits(self.price, problem.budget) ? [self] : [];
-    for (const slot of part.slots) {
+    const possible =
+      fits(self.price, problem.budget) && (due(id, part.slots, 0) & ~part.needs) === 0;
+    let value: Point[] = possible ? [self] : [];
+    for (const [i, slot] of part.slots.entries()) {
       if (value.length === 0) break;
-      value = combine(value, slotValue(slot, `${at}/${slot.nameId}`), ctx);
+      value = combine(
+        value,
+        slotValue(slot, `${at}/${slot.nameId}`),
+        ctx,
+        due(id, part.slots, i + 1),
+      );
     }
     inProgress.delete(id);
     if (!own) table(id).set(`p:${id}`, value);
@@ -253,6 +307,7 @@ export function relaxedBest(
         const part = problem.parts.get(id);
         if (id === pin || part === undefined) continue;
         if (!(part.available || covered(id)) || !allowed(id)) continue;
+        if (problem.excluded.has(id)) continue;
         take(id, null);
       }
       // Soft pins: every choice that breaks the pin costs one.
@@ -268,8 +323,7 @@ export function relaxedBest(
   };
 
   const root: Point = {
-    stat: 0,
-    price: path.price,
+    ...paying(problem, path.price),
     count: 0,
     needs: 0,
     key: "",
@@ -278,9 +332,9 @@ export function relaxedBest(
   };
   let value: Point[] =
     fits(root.price, problem.budget) && holdsLocks(problem.rootSlots, "") ? [root] : [];
-  for (const slot of problem.rootSlots) {
+  for (const [i, slot] of problem.rootSlots.entries()) {
     if (value.length === 0) break;
-    value = combine(value, slotValue(slot, slot.nameId), ctx);
+    value = combine(value, slotValue(slot, slot.nameId), ctx, due("", problem.rootSlots, i + 1));
   }
   return value;
 }

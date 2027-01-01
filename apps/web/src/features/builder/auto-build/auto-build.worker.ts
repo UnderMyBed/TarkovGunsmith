@@ -1,5 +1,5 @@
 /**
- * The Auto build Web Worker: solves every goal off the main thread, so the page stays responsive
+ * The Auto build Web Worker: finds every build off the main thread, so the page stays responsive
  * and a change of limits can stop it by terminating the worker.
  *
  * The main thread posts the whole input it already holds, so the worker fetches and parses

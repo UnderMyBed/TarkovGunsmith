@@ -14,6 +14,7 @@ export function useWeaponTree(weaponId: string): UseQueryResult<WeaponTree, Erro
     queryKey: ["weapon-tree", weaponId],
     queryFn: async () => snapshotWeaponTree(await source.snapshot(), weaponId),
     enabled: weaponId.length > 0,
+    staleTime: Infinity,
     // The tree holds the whole shared slot graph by reference. Structural sharing would deep-walk
     // it on every refetch to preserve references nothing compares.
     structuralSharing: false,

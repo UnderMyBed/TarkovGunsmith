@@ -47,6 +47,10 @@ export interface OptimizationConstraints {
    * result names it in `unpricedLocks`. A pin a lock contradicts is ignored.
    */
   readonly lockedSlots?: ReadonlyMap<string, string>;
+  /** The build has at least one part from each of these. At most 31. */
+  readonly needs?: readonly ReadonlySet<string>[];
+  /** Parts on no build, unless locked at that slot. A pin of one is ignored. */
+  readonly excluded?: ReadonlySet<string>;
 }
 
 export interface OptimizationInput {
@@ -129,7 +133,10 @@ export type OptimizationResult =
       readonly message: string;
     }
   | {
-      /** Complete builds exist, but none that keeps every pin. */
+      /**
+       * Complete builds that meet the needs, with no part left out, exist, but none that keeps
+       * every pin.
+       */
       readonly ok: false;
       readonly reason: "pin-conflict";
       readonly paths: readonly string[];
@@ -137,9 +144,9 @@ export type OptimizationResult =
     }
   | {
       /**
-       * Complete builds exist, but none keeps every locked part (or, under a budget, none that
-       * does has a known price). With `alone`, unlocking any one of `paths` is enough;
-       * otherwise `paths` are to be unlocked together.
+       * Complete builds that meet the needs, with no part left out, exist, but none keeps every
+       * locked part (or, under a budget, none that does has a known price). With `alone`,
+       * unlocking any one of `paths` is enough; otherwise `paths` are to be unlocked together.
        */
       readonly ok: false;
       readonly reason: "lock-conflict";
@@ -149,19 +156,47 @@ export type OptimizationResult =
     }
   | {
       /**
-       * No complete build fits the budget: the cheapest one, or the gun alone, costs more.
-       * Only a larger budget, or none, helps.
+       * Complete builds with no part left out exist, but none has a part from each of the needs
+       * (or, under a budget, none that does has a known price). `needs` are indexes
+       * into the constraint's. With `alone`, dropping any one of them is enough; otherwise they
+       * are to be dropped together. With `locksToo`, the locks stop every such build as well, so
+       * after that some of them have to be undone too.
        */
       readonly ok: false;
-      readonly reason: "infeasible-budget";
-      readonly cause: "over-budget";
+      readonly reason: "needs-conflict";
+      readonly needs: readonly number[];
+      readonly alone: boolean;
+      readonly locksToo: boolean;
       readonly message: string;
     }
   | {
       /**
-       * No complete build that keeps the pins has a known price, so none can be shown to fit
-       * the budget. Lifting the pins at `paths` gives one that does — or, when the run ran
-       * out of time finding out, `paths` are pins every build that keeps them leaves unpriced.
+       * Complete builds exist (or, under a budget, ones of known price), but each has a part
+       * from `excluded`.
+       */
+      readonly ok: false;
+      readonly reason: "excluded-conflict";
+      readonly message: string;
+    }
+  | {
+      /**
+       * No complete build fits the budget: the gun alone costs more, or the cheapest build that
+       * keeps the pins and locks, meets the needs and has no part left out does. `cheapest` is
+       * that price in roubles, the one `message` names, and `of` says which of the two it is for.
+       */
+      readonly ok: false;
+      readonly reason: "infeasible-budget";
+      readonly cause: "over-budget";
+      readonly cheapest: number;
+      readonly of: "gun" | "build";
+      readonly message: string;
+    }
+  | {
+      /**
+       * No complete build that keeps the pins, meets the needs and has no part left out has a
+       * known price, so none can be shown to fit the budget. Lifting the pins at `paths` gives
+       * one that does — or, when the run ran out of time finding out, `paths` are pins every
+       * build that keeps them leaves unpriced.
        */
       readonly ok: false;
       readonly reason: "infeasible-budget";
@@ -194,6 +229,21 @@ export type OptimizationResult =
       readonly ok: false;
       readonly reason: "no-valid-combinations";
       readonly message: string;
+    };
+
+/** `timeoutMs` is for each ergonomics asked about, not for all of them together. */
+export type LeastRecoilInput = Omit<OptimizationInput, "objective" | "onProgress">;
+
+export type LeastRecoilResult =
+  | { readonly ok: true; readonly build: BuildV6; readonly stats: WeaponSpec }
+  | {
+      readonly ok: false;
+      /**
+       * `none`: no build reaches the ergonomics and keeps the constraints. `over-budget`: the one
+       * with the least recoil costs more than the budget, or its price is not known; a cheaper
+       * one may still fit. `timeout`: the safety net fired first.
+       */
+      readonly reason: "none" | "over-budget" | "timeout";
     };
 
 export type OptimizationReason = Extract<OptimizationResult, { ok: false }>["reason"];

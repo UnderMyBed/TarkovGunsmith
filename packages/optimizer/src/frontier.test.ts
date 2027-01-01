@@ -29,6 +29,7 @@ const solverPart = (id: string, price: number, available: boolean): SolverPart =
   key: "",
   price,
   available,
+  needs: 0,
   conflictingItems: [],
   conflictingSlotIds: [],
 });

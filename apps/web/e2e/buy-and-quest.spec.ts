@@ -47,7 +47,6 @@ test.describe("the Buy list", () => {
     await openM4A1With24Parts(page);
     await page.getByRole("tab", { name: "Swap part" }).focus();
     await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("tab", { name: "Buy list" })).toBeFocused();
     const first = buyList(page).getByRole("checkbox").first();
     for (let i = 0; i < 4 && !(await first.evaluate((el) => el === document.activeElement)); i++) {

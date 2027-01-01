@@ -2,8 +2,8 @@ import type { OptimizationResult } from "@tarkov/optimizer";
 
 /**
  * How an Auto build ended. `infeasible-*` is the solver's typed reason for no build; `error` is a
- * worker that crashed or could not be reached; `abandoned` is a run its panel or its limits left
- * before it finished.
+ * worker that crashed or could not be reached; `abandoned` is one left by closing the page or
+ * changing the options before it finished.
  */
 export type AutoBuildOutcome = "ok" | "timeout" | "abandoned" | "error" | `infeasible-${string}`;
 
@@ -84,7 +84,7 @@ export function resetTrackingForTests(): void {
  * is `ok` when any goal found a build, and `timeout` when every one ran out of time.
  */
 export function autoBuildRunAttrs(
-  results: readonly OptimizationResult[],
+  results: readonly ({ readonly ok: true } | Extract<OptimizationResult, { readonly ok: false }>)[],
   ending: "done" | "abandoned" | "error",
   ms: number,
 ): AutoBuildRunAttrs {

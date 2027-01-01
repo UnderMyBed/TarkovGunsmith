@@ -130,7 +130,7 @@ How `weaponSpec` combines them:
 - **Fire rate and effective distance** come from the weapon alone; no part carries either field.
 - **Magazine** stats are those of the part in the weapon's own `mod_magazine` slot. Upstream reports `capacity` 0 for the M32A1's cylinder. `loadModifier` is shown signed, as upstream reports it. **Which direction is faster loading is not verified.**
 
-`pnpm verify:upstream` checks each scale and scope above, two properties over every weapon's slot graph (at most one barrel, and a build's summed `accuracyModifier` inside (−1, 1)), and every preset's MOA against upstream's `moa` × (1 − Σ`accuracyModifier`) to within 0.006.
+`pnpm verify:upstream` checks each scale and scope above, three properties over every weapon's slot graph (at most one barrel, a build's summed `accuracyModifier` inside (−1, 1), and no more parts, recoil or roubles than `leastRecoil` can rank), and every preset's MOA against upstream's `moa` × (1 − Σ`accuracyModifier`) to within 0.006.
 
 ---
 

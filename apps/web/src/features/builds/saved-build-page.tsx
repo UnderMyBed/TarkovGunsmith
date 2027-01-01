@@ -9,8 +9,11 @@ import { PAGE } from "../nav/page.js";
 import { openBuild } from "./open-build.js";
 import { isStored, onChangedElsewhere, readSavedBuild } from "./saved-builds.js";
 
-/** `/builds/:id`: the editor over one of the player's builds, read from this browser. */
-export function SavedBuildPage({ id }: { id: string }) {
+/**
+ * `/builds/:id`: the editor over one of the player's builds, read from this browser. With `auto`
+ * it is open at Auto build.
+ */
+export function SavedBuildPage({ id, auto }: { id: string; auto: boolean }) {
   const snapshot = useBuilderSnapshot();
   // Another tab's change to this build starts the editor again from what is stored, so the next
   // edit here builds on that one instead of undoing it.
@@ -24,7 +27,8 @@ export function SavedBuildPage({ id }: { id: string }) {
   useTrackOnce(opened !== null, "build_loaded", { source: "saved" });
 
   if (saved.build === null) return <NoSuchBuild unreadable={isStored(id)} />;
-  if (opened !== null) return <BuilderPage key={saved.generation} id={id} initial={opened} />;
+  if (opened !== null)
+    return <BuilderPage key={saved.generation} id={id} initial={opened} auto={auto} />;
   return (
     <div className={PAGE}>
       {snapshot.error ? (
