@@ -101,6 +101,8 @@ export function diagnose(
         ok: false,
         reason: "infeasible-budget",
         cause: "over-budget",
+        cheapest: price,
+        of: "build",
         message: `The cheapest complete build${locked}${which} costs ${rub(price)}, over the ${rub(problem.budget)} budget.`,
       };
     }

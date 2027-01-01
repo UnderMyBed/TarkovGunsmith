@@ -61,6 +61,8 @@ function refuseBudget(
         ok: false,
         reason: "infeasible-budget",
         cause: "over-budget",
+        cheapest,
+        of: "gun",
         message: `The cheapest ${name} you can get costs ${rub(cheapest)}, over the ${rub(budgetRub)} budget.`,
       },
     };
