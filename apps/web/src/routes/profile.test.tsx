@@ -14,7 +14,7 @@ import {
 } from "@tarkov/data";
 import { readBackup, writeBackup } from "../features/builds/backup.js";
 import { readSavedBuilds } from "../features/builds/saved-builds.js";
-import { capturedBuilderData } from "../test/captured-data.js";
+import { capturedBuilderData, capturedQuestData } from "../test/captured-data.js";
 import { LL2_PROFILE, M4A1 } from "../test/m4a1-24.js";
 import { renderRoute } from "../test/render-route.js";
 import { saveTestBuild, setTestProfile } from "../test/saved-build.js";
@@ -22,7 +22,7 @@ import { saveTestBuild, setTestProfile } from "../test/saved-build.js";
 let builderData: BuilderDataSource;
 beforeAll(async () => {
   const { snapshot, prices } = await capturedBuilderData();
-  builderData = staticBuilderDataSource(snapshot, prices);
+  builderData = staticBuilderDataSource(snapshot, prices, undefined, await capturedQuestData());
 });
 afterEach(() => {
   cleanup();
@@ -122,7 +122,7 @@ describe("the profile", () => {
     const box = await quests.findByRole("checkbox", { name: "Gunsmith - M4A1" });
     await user.click(box);
     expect(stored()).toMatchObject({ mode: "advanced", completedQuests: ["gunsmith-m4a1-usec"] });
-    expect(quests.getByText(/You’ve finished 1 of \d+\./)).toBeInTheDocument();
+    expect(quests.getByText(/You’ve finished 1 of these \d+\./)).toBeInTheDocument();
 
     await user.type(quests.getByRole("searchbox"), "gunsmith - m4");
     expect(quests.getAllByRole("listitem")).toHaveLength(1);
@@ -131,6 +131,21 @@ describe("the profile", () => {
     await user.click(quests.getByRole("checkbox", { name: "Hide finished" }));
     await user.click(quests.getByRole("checkbox", { name: "Gunsmith - M4A1" }));
     expect(stored()).toMatchObject({ completedQuests: [] });
+  });
+
+  it("leaves the other side's quests out of the list and its count", async () => {
+    setTestProfile({ ...LL2_PROFILE, mode: "advanced" });
+    const user = await open();
+    const quests = within(screen.getByRole("region", { name: "Quests you’ve finished" }));
+    await quests.findByRole("checkbox", { name: "Gunsmith - M4A1" });
+    const all = quests.getAllByRole("listitem").length;
+    await user.click(group("Faction").getByRole("radio", { name: "BEAR" }));
+    expect(quests.queryByRole("checkbox", { name: "Gunsmith - M4A1" })).toBeNull();
+    expect(
+      quests.getByText(`You’ve finished 0 of these ${all - 1}.`, { exact: false }),
+    ).toBeInTheDocument();
+    await user.click(group("Faction").getByRole("radio", { name: "USEC" }));
+    expect(quests.getAllByRole("listitem")).toHaveLength(all);
   });
 
   it("sets a faction and unsets it, and makes no profile for it", async () => {
@@ -176,10 +191,10 @@ describe("the profile", () => {
 
   it("takes a quest ticked here off the player's list, and links to all of them", async () => {
     setPlayerProfile({ ...LL2_PROFILE, mode: "advanced" });
-    setQuestProgress({ ...QUESTS, active: ["gunsmith-m4a1-usec", "crisis"] });
+    setQuestProgress({ ...QUESTS, active: ["i-need-more-power", "crisis"] });
     const user = await open();
-    await user.click(await screen.findByRole("checkbox", { name: "Gunsmith - M4A1" }));
-    expect(quests()).toMatchObject({ active: ["crisis"], done: ["debut", "gunsmith-m4a1-usec"] });
+    await user.click(await screen.findByRole("checkbox", { name: "I Need More Power" }));
+    expect(quests()).toMatchObject({ active: ["crisis"], done: ["debut", "i-need-more-power"] });
     expect(screen.getByRole("link", { name: "See all your quests" })).toHaveAttribute(
       "href",
       "/quests",
@@ -246,7 +261,7 @@ describe("importing from TarkovTracker", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Import" })).toBeDisabled());
     await importWith(user);
     expect(
-      await screen.findByText("Imported: level 31, 1 finished quest and 0 in progress."),
+      await screen.findByText("Imported: level 31, 1 of 108 quests finished and 0 in progress."),
     ).toBeVisible();
     expect(stored()).toMatchObject({
       level: 31,
@@ -260,6 +275,38 @@ describe("importing from TarkovTracker", () => {
     await user.tab();
     expect(screen.getByLabelText("TarkovTracker token")).toHaveFocus();
     expect(stored()).toMatchObject({ level: 31 });
+  });
+
+  it("brings in quests the Builder has no use for, and loads them only for an import", async () => {
+    const load = vi.spyOn(builderData, "quests");
+    answer(200, {
+      data: {
+        tasksProgress: [
+          { id: "597a171586f77405ba6887d3", complete: true },
+          { id: "597a0f5686f774273b74f676", complete: true, failed: true },
+        ],
+        taskObjectivesProgress: [{ id: "60f028ca86abc00cdc03ab89", complete: false, count: 9 }],
+        playerLevel: 31,
+        pmcFaction: "BEAR",
+      },
+      meta: { self: "x" },
+    });
+    const user = await open();
+    await screen.findByText("Import from TarkovTracker");
+    expect(load).not.toHaveBeenCalled();
+    await importWith(user);
+    expect(
+      await screen.findByText(
+        "Imported: level 31, 1 of 107 quests finished, 1 in progress and 1 failed.",
+      ),
+    ).toBeVisible();
+    expect(quests()).toEqual({
+      faction: "BEAR",
+      done: ["big-customer"],
+      failed: ["chemical-part-4"],
+      active: ["crisis"],
+      progress: { "60f028f85caf08029e0d6277": 9 },
+    });
   });
 
   it("keeps what the player changed while it was on its way", async () => {

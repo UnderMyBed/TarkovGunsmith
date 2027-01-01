@@ -5,6 +5,7 @@ import {
   NetworkError,
   RateLimitedError,
   readPlayerProfile,
+  readQuestProgress,
   ShapeMismatchError,
   TokenInvalidError,
   type ImportedProgress,
@@ -39,10 +40,12 @@ export type SyncState =
   | {
       state: "synced";
       lastSyncedAt: number;
-      /** Finished quests, of every one the quest data has. */
+      /** Every quest but the other side's. The counts are of these. */
+      questCount: number;
       doneCount: number;
       /** Quests with something done that are neither finished nor failed. */
       startedCount: number;
+      failedCount: number;
       playerLevel: number;
     }
   | { state: "error"; kind: SyncErrorKind; message: string };
@@ -153,11 +156,18 @@ export function useTarkovTrackerSync(args: UseTarkovTrackerSyncArgs): UseTarkovT
       }
       const imported = mapProgression(raw, quests);
       propsRef.current.onImport(imported, cause);
+      const side = readQuestProgress().progress.faction ?? imported.faction;
+      const mine = new Set(
+        quests.filter((q) => q.faction === null || q.faction === side).map((q) => q.slug),
+      );
+      const count = (slugs: readonly string[]) => slugs.filter((slug) => mine.has(slug)).length;
       setSyncState({
         state: "synced",
         lastSyncedAt: Date.now(),
-        doneCount: imported.done.length,
-        startedCount: imported.started.length,
+        questCount: mine.size,
+        doneCount: count(imported.done),
+        startedCount: count(imported.started),
+        failedCount: count(imported.failed),
         playerLevel: imported.level,
       });
     },

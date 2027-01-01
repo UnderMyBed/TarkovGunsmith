@@ -11,15 +11,22 @@ const CRISIS = "60e71c48c1bfa3050473b8e5";
 const CHEMICAL = "597a0f5686f774273b74f676";
 const TEXTILE_BEAR = "5e381b0286f77420e3417a74";
 const QUESTS: readonly ImportQuest[] = [
-  { id: DEBUT, slug: "debut", steps: [{ ids: ["5967379186f77463860dadd6"], count: 5 }] },
+  {
+    id: DEBUT,
+    slug: "debut",
+    faction: null,
+    steps: [{ ids: ["5967379186f77463860dadd6"], count: 5 }],
+  },
   {
     id: SHORTAGE,
     slug: "shortage",
+    faction: null,
     steps: [{ ids: ["5968edc086f77420d2328014", "59689eb886f7740d137ebfc3"], count: 3 }],
   },
   {
     id: CRISIS,
     slug: "crisis",
+    faction: null,
     steps: [
       { ids: ["60e8658571035f300c301ac6", "60e866c50cef122b414a156c"], count: 3 },
       { ids: ["60f028ca86abc00cdc03ab89", "60f028f85caf08029e0d6277"], count: 20 },
@@ -28,6 +35,7 @@ const QUESTS: readonly ImportQuest[] = [
   {
     id: CHEMICAL,
     slug: "chemical-part-4",
+    faction: null,
     steps: [
       { ids: ["5a3fbc9586f77459d52a16c4"], count: 1 },
       { ids: ["59b242ea86f7741e6e0e7a86"], count: 1 },
@@ -36,6 +44,7 @@ const QUESTS: readonly ImportQuest[] = [
   {
     id: TEXTILE_BEAR,
     slug: "textile-part-1-bear",
+    faction: "BEAR",
     steps: [{ ids: ["5e38261886f77429853af26c", "5e382fef86f7741e53790d40"], count: 5 }],
   },
 ];

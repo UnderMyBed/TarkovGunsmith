@@ -20,9 +20,11 @@ export function QuestList() {
   const tasks = useTasks();
   const [search, setSearch] = useState("");
   const [hideDone, setHideDone] = useState(false);
-  const finished = useQuestProgress().progress.done;
+  const { done: finished, faction } = useQuestProgress().progress;
   const done = useMemo(() => new Set(finished), [finished]);
-  const all = tasks.data ?? [];
+  const all = (tasks.data ?? []).filter(
+    (t) => faction === null || t.factionName === "Any" || t.factionName === faction,
+  );
   const words = search.trim().toLowerCase();
   const shown = all.filter(
     (t) => !(hideDone && done.has(t.normalizedName)) && t.name.toLowerCase().includes(words),
@@ -34,7 +36,7 @@ export function QuestList() {
     <Panel title="Quests you’ve finished">
       <p className="text-sm text-[var(--color-foreground-2)]">
         Only the quests that unlock guns, parts or ammo, or ask for a gun.{" "}
-        {all.length > 0 && `You’ve finished ${count} of ${all.length}.`}{" "}
+        {all.length > 0 && `You’ve finished ${count} of these ${all.length}.`}{" "}
         <a href="/quests" className="text-[var(--color-primary-text)] underline underline-offset-2">
           See all your quests
         </a>

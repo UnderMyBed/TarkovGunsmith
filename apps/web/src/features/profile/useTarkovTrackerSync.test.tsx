@@ -5,7 +5,9 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import {
   clearPlayerProfile,
   DEFAULT_PROFILE,
+  readQuestProgress,
   setPlayerProfile,
+  setQuestProgress,
   type ImportQuest,
 } from "@tarkov/data";
 import { useTarkovTrackerSync } from "./useTarkovTrackerSync.js";
@@ -68,7 +70,7 @@ describe("useTarkovTrackerSync — the quest list loads after the progression", 
     pmcFaction: "USEC",
   };
   const quests: ImportQuest[] = [
-    { id: "5a03296886f774569778596a", slug: "i-need-more-power", steps: [] },
+    { id: "5a03296886f774569778596a", slug: "i-need-more-power", faction: null, steps: [] },
   ];
 
   afterEach(() => vi.unstubAllGlobals());
@@ -98,6 +100,8 @@ describe("useTarkovTrackerSync — the quest list loads after the progression", 
       state: "synced",
       doneCount: 1,
       startedCount: 0,
+      failedCount: 0,
+      questCount: 1,
       playerLevel: 30,
     });
     expect(onImport).toHaveBeenCalledTimes(1);
@@ -126,6 +130,27 @@ describe("useTarkovTrackerSync — the quest list loads after the progression", 
     );
     return { onImport, ...rendered };
   }
+
+  it("counts every quest but the other side's, by the side the player set here first", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => Promise.resolve(ok())),
+    );
+    const { result } = renderWith({
+      list: [
+        ...quests,
+        { id: "5b478eca86f7744642012254", slug: "vitamins-bear", faction: "BEAR", steps: [] },
+        { id: "639135c3744e452011470807", slug: "house-arrest-usec", faction: "USEC", steps: [] },
+        { id: "5ac244eb86f7741356335af1", slug: "gunsmith-m4a1-usec", faction: "USEC", steps: [] },
+      ],
+    });
+    await act(() => result.current.connect("tt-token"));
+    expect(result.current.detail).toMatchObject({ doneCount: 1, questCount: 3 });
+
+    setQuestProgress({ ...readQuestProgress().progress, faction: "BEAR" });
+    await act(() => result.current.reSync());
+    expect(result.current.detail).toMatchObject({ doneCount: 1, questCount: 2 });
+  });
 
   it("says a sync was a connect or a re-sync, so only a connect is applied as a choice", async () => {
     vi.stubGlobal(

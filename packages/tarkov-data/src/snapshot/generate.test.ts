@@ -69,8 +69,8 @@ describe("buildBuilderSnapshot over the captured documents", () => {
       .map((i) => i.updated ?? "")
       .sort()
       .at(-1);
-    expect(snapshot).toMatchObject({ schema: 8, source: "fixtures", dataAsOf: newest });
-    expect(prices).toMatchObject({ schema: 8, source: "fixtures", dataAsOf: newest });
+    expect(snapshot).toMatchObject({ schema: 9, source: "fixtures", dataAsOf: newest });
+    expect(prices).toMatchObject({ schema: 9, source: "fixtures", dataAsOf: newest });
   });
 
   it("keeps buildable weapons only, sorted by id", async () => {
@@ -164,6 +164,9 @@ describe("buildBuilderSnapshot over the captured documents", () => {
       ["the-punisher-part-3", "prapor"], // gates Prapor's PS
       ["worst-job-in-the-world", "peacekeeper"], // gates Peacekeeper's M386
     ]);
+    expect(
+      snapshot.tasks.filter((t) => t.factionName !== "Any").map((t) => [t.name, t.factionName]),
+    ).toEqual([["Gunsmith - M4A1", "USEC"]]);
     expect(snapshot.traders.map((t) => t.normalizedName)).toEqual(
       expect.arrayContaining(["prapor", "ref", "fence"]),
     );

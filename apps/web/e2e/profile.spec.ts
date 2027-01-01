@@ -191,16 +191,71 @@ test("importing from TarkovTracker sets the level and ticks the quests", async (
   await page.getByLabel("TarkovTracker token").fill("fake-token");
   await page.getByRole("button", { name: "Import", exact: true }).click();
 
-  // The progression completes "I Need More Power", one of the captures' 15 quests, plus two the
-  // snapshot does not hold.
+  // The progression completes "I Need More Power", plus two quests the captures don't hold. The
+  // captures hold 110, two of them BEAR's alone.
   await expect(
-    page.getByText("Imported: level 25, 1 finished quest and 0 in progress."),
+    page.getByText("Imported: level 25, 1 of 108 quests finished and 0 in progress."),
   ).toBeVisible();
   await expect(setting(page, "Faction").getByRole("radio", { name: "USEC" })).toBeChecked();
   await expect(level(page)).toHaveValue("25");
   await expect(page.getByLabel("I Need More Power")).toBeChecked();
-  await expect(page.getByText("You’ve finished 1 of 15.")).toBeVisible();
+  await expect(page.getByText("You’ve finished 1 of these 15.")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("importing brings in steps, quests under way and failed ones, and loads the quests only then", async ({
+  page,
+}) => {
+  await page.route("https://tarkovtracker.io/api/v2/progress", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          tasksProgress: [
+            // Big Customer, and the two quests finishing it fails.
+            { id: "597a171586f77405ba6887d3", complete: true },
+            { id: "597a0f5686f774273b74f676", complete: true, failed: true },
+            { id: "597a160786f77477531d39d2", complete: true, failed: true },
+            // The BEAR version of Vitamins, which a USEC player isn't given.
+            { id: "5b478eca86f7744642012254", complete: false, invalid: true },
+          ],
+          taskObjectivesProgress: [
+            // Crisis: 9 of 20 found, none handed over. House Arrest: one place visited.
+            { id: "60f028ca86abc00cdc03ab89", complete: false, count: 9 },
+            { id: "60f028f85caf08029e0d6277", complete: false, count: 0 },
+            { id: "63a7d767f32fa1316250c3da", complete: true },
+          ],
+          playerLevel: 42,
+          pmcFaction: "USEC",
+        },
+        meta: { self: "smoke" },
+      },
+    }),
+  );
+  let loads = 0;
+  page.on("request", (r) => {
+    if (r.url().endsWith("/data/quests.json")) loads++;
+  });
+  await page.goto("/profile", { waitUntil: "networkidle" });
+  expect(loads).toBe(0);
+  await page.getByLabel("TarkovTracker token").fill("fake-token");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(
+    page.getByText("Imported: level 42, 1 of 108 quests finished, 2 in progress and 2 failed."),
+  ).toBeVisible();
+  expect(loads).toBe(1);
+
+  await page.reload({ waitUntil: "networkidle" });
+  expect(await entry(page, "tg:player-profile")).toMatchObject({
+    completedQuests: ["big-customer"],
+  });
+  expect(await entry(page, "tg:quest-log")).toEqual({
+    version: 1,
+    faction: "USEC",
+    active: expect.arrayContaining(["crisis", "house-arrest-usec"]) as unknown,
+    failed: expect.arrayContaining(["chemical-part-4", "out-of-curiosity"]) as unknown,
+    progress: { "60f028f85caf08029e0d6277": 9, "63a7d767f32fa1316250c3da": 1 },
+    heldDone: [],
+  });
 });
 
 test("a backup file takes the profile and builds to another browser", async ({ page, browser }) => {

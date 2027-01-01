@@ -63,10 +63,10 @@ test.describe("quest gating", () => {
       .click();
     // The captures' quests: four that gate gear, two that gate a round, the Gunsmith ones,
     // and those before them.
-    await expect(page.getByText("You’ve finished 0 of 15.")).toBeVisible();
+    await expect(page.getByText("You’ve finished 0 of these 15.")).toBeVisible();
     await expect(page.getByRole("list", { name: "Quests" }).getByRole("checkbox")).toHaveCount(15);
     await page.getByLabel("I Need More Power").check();
-    await expect(page.getByText("You’ve finished 1 of 15.")).toBeVisible();
+    await expect(page.getByText("You’ve finished 1 of these 15.")).toBeVisible();
 
     await page.goBack();
     await expect(page).toHaveURL(EDITOR);

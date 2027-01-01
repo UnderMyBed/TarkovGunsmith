@@ -8,6 +8,8 @@ export interface ImportQuest {
   /** Upstream's id, which TarkovTracker uses too. */
   readonly id: string;
   readonly slug: string;
+  /** Set when only that side is given the quest. */
+  readonly faction: Faction | null;
   /** `ids` are the objectives a step stands for; its progress is stored under the last. */
   readonly steps: readonly { readonly ids: readonly string[]; readonly count: number }[];
 }

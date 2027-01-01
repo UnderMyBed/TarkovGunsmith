@@ -194,6 +194,19 @@ describe("Builder hooks", () => {
     expect(await rejectBuilderHook(() => useQuestData())).toBe("quest data down");
   });
 
+  it("useQuestData fetches nothing until it is enabled", async () => {
+    const quests = vi.fn(fixtureQuestData);
+    const data = { ...(await fixtureBuilderData()), quests };
+    const { result, rerender } = renderHook(({ enabled }) => useQuestData({ enabled }), {
+      wrapper: withTarkovProvider(fixtureClient(), data),
+      initialProps: { enabled: false },
+    });
+    expect(result.current.fetchStatus).toBe("idle");
+    expect(quests).not.toHaveBeenCalled();
+    rerender({ enabled: true });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  });
+
   it("usePartCatalog prices the snapshot's parts once live prices arrive", async () => {
     const { snapshot, prices } = await fixtureSnapshot();
     const { result } = renderHook(() => usePartCatalog(), {

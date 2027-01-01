@@ -5,17 +5,13 @@ import {
   readQuestProgress,
   setPlayerProfile,
   setQuestProgress,
+  useQuestData,
   type ImportedProgress,
   type SyncCause,
 } from "@tarkov/data";
 import { Button, Input } from "@tarkov/ui";
-import {
-  useTarkovTrackerSync,
-  type SyncErrorKind,
-  type UseTarkovTrackerSyncResult,
-} from "./useTarkovTrackerSync.js";
+import { useTarkovTrackerSync, type SyncErrorKind } from "./useTarkovTrackerSync.js";
 import { Panel } from "./panel.js";
-import { useImportQuests } from "./use-import-quests.js";
 import { useKeptFocus } from "./use-kept-focus.js";
 
 const ERRORS: Record<SyncErrorKind, string> = {
@@ -43,8 +39,22 @@ function applyImport(imported: ImportedProgress, cause: SyncCause): void {
  * up with it, and keeps what the player has done here.
  */
 export function TarkovTrackerCard() {
-  const { quests, error } = useImportQuests();
-  const sync = useTarkovTrackerSync({ onImport: applyImport, quests, questsError: error });
+  // The quest data is a large file, so it's loaded beside the first import and not with the page.
+  const [asked, setAsked] = useState(false);
+  const { data, error } = useQuestData({ enabled: asked });
+  const sync = useTarkovTrackerSync({
+    onImport: applyImport,
+    quests: data?.quests,
+    questsError: error,
+  });
+  const connect = (token: string) => {
+    setAsked(true);
+    void sync.connect(token);
+  };
+  const again = () => {
+    setAsked(true);
+    void sync.reSync();
+  };
   const { detail } = sync;
   const rest = useKeptFocus<HTMLDivElement>(detail.state);
   return (
@@ -58,38 +68,54 @@ export function TarkovTrackerCard() {
         {/* Always here, so what it comes to say is announced. */}
         <p role="status" className="text-sm empty:hidden">
           {detail.state === "synced" &&
-            `Imported: level ${detail.playerLevel}, ${detail.doneCount} finished ${detail.doneCount === 1 ? "quest" : "quests"} and ${detail.startedCount} in progress.`}
+            `Imported: level ${detail.playerLevel}, ${detail.doneCount} of ${detail.questCount} quests finished${
+              detail.failedCount === 0
+                ? ` and ${detail.startedCount} in progress`
+                : `, ${detail.startedCount} in progress and ${detail.failedCount} failed`
+            }.`}
           {detail.state === "connected" &&
             "Your token is saved in this browser. Import again to catch up with your progress."}
         </p>
         {detail.state === "disconnected" || detail.state === "syncing" ? (
-          <TokenForm busy={detail.state === "syncing"} onImport={(t) => void sync.connect(t)} />
+          <TokenForm busy={detail.state === "syncing"} onImport={connect} />
         ) : detail.state === "error" ? (
           <>
             <p role="alert" className="text-sm text-[var(--color-destructive)]">
               {ERRORS[detail.kind]}
             </p>
             {detail.kind === "token-invalid" ? (
-              <TokenForm busy={false} onImport={(t) => void sync.connect(t)} />
+              <TokenForm busy={false} onImport={connect} />
             ) : (
-              <Again sync={sync}>Try again</Again>
+              <Again onAgain={again} onForget={() => sync.disconnect()}>
+                Try again
+              </Again>
             )}
           </>
         ) : (
-          <Again sync={sync}>Import again</Again>
+          <Again onAgain={again} onForget={() => sync.disconnect()}>
+            Import again
+          </Again>
         )}
       </div>
     </Panel>
   );
 }
 
-function Again({ sync, children }: { sync: UseTarkovTrackerSyncResult; children: ReactNode }) {
+function Again({
+  onAgain,
+  onForget,
+  children,
+}: {
+  onAgain: () => void;
+  onForget: () => void;
+  children: ReactNode;
+}) {
   return (
     <div className="flex flex-wrap gap-2">
-      <Button className="h-11" onClick={() => void sync.reSync()}>
+      <Button className="h-11" onClick={onAgain}>
         {children}
       </Button>
-      <Button variant="secondary" className="h-11" onClick={() => sync.disconnect()}>
+      <Button variant="secondary" className="h-11" onClick={onForget}>
         Forget the token
       </Button>
     </div>
