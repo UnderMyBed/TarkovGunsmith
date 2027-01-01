@@ -3,7 +3,14 @@ import type { Quest, QuestProgress, QuestStatus } from "@tarkov/data";
 import { profileAt } from "../../test/ammo.js";
 import { capturedQuestData } from "../../test/captured-data.js";
 import { questBook, type QuestBook } from "./book.js";
-import { addQuests, dropQuest, finishQuest, undoChange, type QuestChange } from "./changes.js";
+import {
+  addQuests,
+  dropQuest,
+  failExcluded,
+  finishQuest,
+  undoChange,
+  type QuestChange,
+} from "./changes.js";
 import { setStepCount } from "./steps.js";
 import { afterDone, at, makeQuest, makeStep, named, progressOf } from "./testing.js";
 import { questView } from "./view.js";
@@ -19,6 +26,34 @@ const names = (quests: readonly Quest[]) => quests.map((quest) => quest.name);
 const a = makeQuest("a");
 const b = makeQuest("b", { after: afterDone("a") });
 const c = makeQuest("c", { after: afterDone("b") });
+
+describe("a log changed where quests exclude nothing", () => {
+  const rival = makeQuest("r", { failsWith: ["a"] });
+
+  it("has the active quest fail that a finished one excludes", () => {
+    const { book, progress } = at([a, b, rival], { active: ["r", "b", "gone"], done: ["a"] });
+    expect(lists(failExcluded(book, progress))).toEqual({
+      active: ["b", "gone"],
+      failed: ["r"],
+      done: ["a"],
+    });
+  });
+
+  it("is left as it is when there is none", () => {
+    const { book, progress } = at([a, rival], { active: ["r"], failed: ["a"] });
+    expect(failExcluded(book, progress)).toBe(progress);
+  });
+
+  it("isn't made by adding a quest: what would have failed it can't be done", () => {
+    const where = at([a, b, rival], { done: ["a", "b"] });
+    const change = addQuests(where, [rival]);
+    expect(lists(change.progress)).toEqual({ active: ["r"], failed: [], done: ["b"] });
+    expect(change.text).toBe(
+      "Added “R”. Took “A” off your finished quests, because finishing it fails this one.",
+    );
+    expect(lists(undoChange(change.progress, change.undo))).toEqual(lists(where.progress));
+  });
+});
 
 describe("adding a quest", () => {
   it("puts it last on the player's list, and says so", () => {
@@ -210,6 +245,13 @@ describe("finishing a quest", () => {
     const change = finishQuest(at([a, x, y], { active: ["a", "x"] }), a);
     expect(lists(change.progress)).toEqual({ active: [], failed: ["x", "y"], done: ["a"] });
     expect(change.text).toBe("“A” is done. That fails “X” and “Y”.");
+  });
+
+  it("doesn't say so of one that had failed already", () => {
+    const x = makeQuest("x", { failsWith: ["a"] });
+    const change = finishQuest(at([a, x], { active: ["a"], failed: ["x"] }), a);
+    expect(lists(change.progress)).toEqual({ active: [], failed: ["x"], done: ["a"] });
+    expect(change.text).toBe("“A” is done.");
   });
 
   it("takes back a finished one only when each excludes the other", () => {

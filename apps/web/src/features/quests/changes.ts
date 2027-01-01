@@ -1,5 +1,5 @@
 import { traderOfferGate, type Quest, type QuestProgress } from "@tarkov/data";
-import { shortItemName, traderName } from "./book.js";
+import { shortItemName, traderName, type QuestBook } from "./book.js";
 import { earlierQuests, places, type Earlier, type QuestLists } from "./earlier.js";
 import { isOtherSide, poolNeeds, questPlayer, type QuestInput } from "./needs.js";
 import { questState } from "./view.js";
@@ -26,17 +26,48 @@ function movedBetween(before: QuestLists, after: QuestLists): Set<string> {
   return new Set([...was.keys(), ...is.keys()].filter((slug) => was.get(slug) !== is.get(slug)));
 }
 
+/** The finished quests that would have failed one of these. */
+const doneRivals = (quests: readonly Quest[], done: ReadonlySet<string>): string[] => [
+  ...new Set(quests.flatMap(({ failsWith }) => failsWith.filter((slug) => done.has(slug)))),
+];
+
+/**
+ * The player's quests with the active ones failed that a finished one excludes, as when it was
+ * marked done on the profile page, which doesn't know.
+ */
+export function failExcluded({ bySlug }: QuestBook, progress: QuestProgress): QuestProgress {
+  const done = new Set(progress.done);
+  const out = new Set(
+    progress.active.filter((slug) => {
+      const quest = bySlug.get(slug);
+      return quest !== undefined && !done.has(slug) && doneRivals([quest], done).length > 0;
+    }),
+  );
+  if (out.size === 0) return progress;
+  return {
+    ...progress,
+    active: progress.active.filter((slug) => !out.has(slug)),
+    failed: [...progress.failed.filter((slug) => !out.has(slug)), ...out],
+  };
+}
+
 /**
  * Puts `quests` on the player's list, or among the finished ones. The quests before them go where
- * they must have gone. Whatever a newly finished quest excludes fails, but for a finished one that
+ * they must have gone, and one that would have failed an active one isn't done. Whatever a newly finished quest excludes fails, but for a finished one that
  * doesn't exclude it in turn: that can have come first.
  */
 function move(input: QuestInput, quests: readonly Quest[], to: "active" | "done") {
   const { book, progress } = input;
   const earlier = earlierQuests(input, quests);
-  const finished = to === "done" ? [...earlier.done, ...quests] : earlier.done;
-  const moving = new Set([...earlier.done, ...earlier.failed, ...quests].map(({ slug }) => slug));
   const was = places(progress);
+  const ruledOut =
+    to === "done"
+      ? []
+      : doneRivals(quests, new Set(progress.done)).flatMap((slug) => book.bySlug.get(slug) ?? []);
+  const finished = to === "done" ? [...earlier.done, ...quests] : earlier.done;
+  const moving = new Set(
+    [...earlier.done, ...earlier.failed, ...quests, ...ruledOut].map(({ slug }) => slug),
+  );
   const failing = new Set(
     finished.flatMap(({ slug, failsWith }) =>
       (book.failing.get(slug) ?? []).filter(
@@ -66,6 +97,7 @@ function move(input: QuestInput, quests: readonly Quest[], to: "active" | "done"
   return {
     next,
     earlier,
+    ruledOut,
     failing: [...failing].filter((quest) => !isOtherSide(progress, quest)),
     undo: { before: progress, moved: movedBetween(progress, next) },
   };
@@ -111,7 +143,7 @@ const failsText = (failing: readonly Quest[]): string =>
   failing.length === 0 ? "" : ` That fails ${questNames(failing, 3)}.`;
 
 export function addQuests(input: QuestInput, quests: readonly Quest[]): QuestChange {
-  const { next, earlier, failing, undo } = move(input, quests, "active");
+  const { next, earlier, ruledOut, failing, undo } = move(input, quests, "active");
   const them = earlier.done.length === 1 ? "it" : "them";
   const these = quests.length === 1 ? "this one" : "these";
   const marked =
@@ -123,6 +155,9 @@ export function addQuests(input: QuestInput, quests: readonly Quest[]): QuestCha
     text:
       `Added ${questNames(quests, 3)}.` +
       marked +
+      (ruledOut.length === 0
+        ? ""
+        : ` Took ${questNames(ruledOut, 3)} off your finished quests, because finishing ${ruledOut.length === 1 ? "it" : "them"} fails ${these}.`) +
       hadToFailText(earlier) +
       failsText(failing) +
       unmarkedText({ ...input, progress: next }, quests, earlier),

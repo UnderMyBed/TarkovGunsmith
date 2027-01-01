@@ -140,6 +140,16 @@ describe("searching", () => {
     expect(find("petswont")).toEqual(["Pets Won't Need It"]);
   });
 
+  it("finds a name by some of its words, with the first letters of each", () => {
+    expect(find("punisher 2")).toEqual(["The Punisher - Part 2"]);
+    expect(find("chemical 4")).toEqual(["Chemical - Part 4"]);
+    expect(find("tarkov shooter 3")).toEqual(["The Tarkov Shooter - Part 3"]);
+    expect(find("shooter born heaven")).toEqual(["Shooter Born in Heaven"]);
+    expect(find("4 chem")).toEqual(["Chemical - Part 4"]);
+    expect(find("chemical 4 (.*")).toEqual(["Chemical - Part 4"]);
+    expect(find("chemical 44")).toEqual([]);
+  });
+
   it("finds nothing for one letter and signs, which would be nearly everything", () => {
     for (const query of ["c++", "a-", "(b)"]) expect(find(query)).toEqual([]);
     expect(find("c").length).toBeGreaterThan(20);
