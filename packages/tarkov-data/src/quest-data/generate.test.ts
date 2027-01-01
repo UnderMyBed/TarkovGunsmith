@@ -19,6 +19,7 @@ const SETUP_STEP = "5c1fa9c986f7740de474cb3d";
 const TOUGH_GUY = "5d25cf2686f77443e75488d4";
 const BAD_HABIT = "5ac3475486f7741d6224abd3";
 const WAGER = "61e6e60223374d168a4576a6";
+const EASY_MONEY = "66058cb22cee99303f1ba067";
 const PSYCHO_SNIPER = "5c0be13186f7746f016734aa";
 
 interface RawStep extends Record<string, unknown> {
@@ -151,6 +152,20 @@ describe("buildQuestData over the captured documents", () => {
     expect(questIn(docs, PSYCHO_SNIPER).rewards.other).toEqual([
       "Troubleshooting skill +4",
       "Bolt-action rifles skill +4",
+    ]);
+  });
+
+  it("says which trader a quest opens", async () => {
+    const raw = await captured();
+    expect(questIn(raw.docs, EASY_MONEY)).toMatchObject({
+      opensTrader: "ref",
+      rewards: { other: ["Ref starts trading with you"] },
+    });
+    expect(questIn(raw.docs, SETUP).opensTrader).toBeNull();
+    expect(questCounts(build(raw.docs).quests).opensTrader).toBe(1);
+    (raw.task(EASY_MONEY).finishRewards.traderUnlock as unknown[]).push(raw.task(SETUP).trader);
+    expect(driftOf(() => build(raw.docs))).toEqual([
+      `tasks/${EASY_MONEY}: opens 2 traders, and only one can be held`,
     ]);
   });
 

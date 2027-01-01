@@ -90,6 +90,8 @@ export interface Quest {
   readonly failsIf: string | null;
   readonly rewards: QuestRewards;
   readonly unlocks: readonly QuestUnlock[];
+  /** The trader who has no quests for the player until this one is done. */
+  readonly opensTrader: string | null;
   /** Handed over when the quest is accepted. */
   readonly given: readonly QuestItems[];
 }

@@ -66,6 +66,7 @@ const USUAL_QUEST = {
   failsIf: null,
   rewards: {},
   unlocks: [],
+  opensTrader: null,
   given: [],
 } as const;
 

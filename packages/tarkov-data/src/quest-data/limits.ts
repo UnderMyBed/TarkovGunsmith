@@ -54,6 +54,8 @@ export const QUEST_FLOORS = {
   otherRewards: 30, // 60
   offerUnlocks: 102, // 205
   craftUnlocks: 18, // 36
+  /** Jaeger and Ref. Without these the page would call their quests open to everyone. */
+  opensTrader: 1, // 2
   /** Quests that hand something over when accepted. */
   given: 32, // 64
 } as const;

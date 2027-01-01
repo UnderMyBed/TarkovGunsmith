@@ -237,6 +237,10 @@ export function buildQuestData(
       trader: names.trader(need.trader, at).slug,
     }));
     const hidden = raw.otherRequirements.map((other) => other.type);
+    const [opensTrader, ...otherTraders] = new Set(raw.finishRewards.traderUnlock);
+    if (otherTraders.length > 0) {
+      fail(`${at}: opens ${otherTraders.length + 1} traders, and only one can be held`);
+    }
     quests.push({
       id,
       slug: raw.normalizedName,
@@ -270,6 +274,7 @@ export function buildQuestData(
       failsIf: failsIfOf(raw, at),
       rewards,
       unlocks: unlocksOf(raw, at),
+      opensTrader: opensTrader === undefined ? null : names.trader(opensTrader, at).slug,
       given,
     });
   }
@@ -367,6 +372,7 @@ export function questCounts(quests: readonly Quest[]) {
     otherRewards: count(quests, (q) => q.rewards.other.length > 0),
     offerUnlocks: count(unlocks, (u) => "trader" in u),
     craftUnlocks: count(unlocks, (u) => "station" in u),
+    opensTrader: count(quests, (q) => q.opensTrader !== null),
     given: count(quests, (q) => q.given.length > 0),
   };
 }

@@ -23,6 +23,7 @@ export const makeQuest = (slug: string, over: Partial<Quest> = {}): Quest => ({
   rewards: { experience: 0, money: [], standing: [], items: [], other: [] },
   unlocks: [],
   given: [],
+  opensTrader: null,
   ...over,
 });
 
