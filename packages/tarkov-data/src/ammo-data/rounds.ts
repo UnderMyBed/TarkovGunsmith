@@ -4,6 +4,21 @@ import { propertiesTypeOf } from "../snapshot/records.js";
 /** Signal flares: typed as ammo, and no gun fires them at anybody. */
 const FLARE_CALIBER = "Caliber26x75";
 
+/** The RShG-2's rocket: the one ammo item upstream publishes without figures. */
+const UNPUBLISHED_ROUND = "67446fdd752be02c220f27b3";
+
+/**
+ * The ids of ammo that should have figures and has no `properties`. {@link roundIds} cannot tell
+ * such an item is a round, so it would go missing unsaid. Ammo boxes never have any.
+ */
+export function ammoWithoutFigures(items: Readonly<Record<string, unknown>>): string[] {
+  return Object.keys(items).filter((id) => {
+    const { types, properties } = (items[id] ?? {}) as { types?: unknown; properties?: unknown };
+    if (id === UNPUBLISHED_ROUND || (properties ?? null) !== null) return false;
+    return Array.isArray(types) && types.includes("ammo") && !types.includes("ammoBox");
+  });
+}
+
 /** The ids of every round the site shows: all ammo but the signal flares. */
 export function roundIds(items: Readonly<Record<string, unknown>>): Set<string> {
   return new Set(

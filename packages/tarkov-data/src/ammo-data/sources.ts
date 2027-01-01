@@ -22,6 +22,10 @@ const ingredientSchema = namedItemSchema.extend({
   buyFromTrader: z.array(z.object({ priceRUB: z.number() })),
 });
 
+/** Upstream's price, or `null` for none: nothing costs 0. */
+const priceOrNull = (price: number | null | undefined): number | null =>
+  price != null && price > 0 ? price : null;
+
 interface Ingredient {
   readonly shortName: string;
   /** The cheaper of its trader offers and its flea price, or `null` with neither. */
@@ -37,9 +41,12 @@ function ingredientReader(items: Readonly<Record<string, unknown>>, fail: Fail) 
     checkItemNames(item, fail);
     // The day's average, where the live prices use the lowest listing: this price stands for a
     // whole release, so one cheap listing must not set it.
-    const flea = item.types.includes("noFlea") ? null : (item.avg24hPrice ?? item.lastLowPrice);
-    const prices = item.buyFromTrader.map((offer) => offer.priceRUB);
-    if (flea !== null) prices.push(flea);
+    const flea = item.types.includes("noFlea")
+      ? null
+      : (priceOrNull(item.avg24hPrice) ?? priceOrNull(item.lastLowPrice));
+    const prices = [...item.buyFromTrader.map((offer) => priceOrNull(offer.priceRUB)), flea].filter(
+      (price) => price !== null,
+    );
     return {
       shortName: item.shortName,
       valueRUB: prices.length === 0 ? null : Math.min(...prices),
@@ -89,9 +96,11 @@ export function sourceReader(
   const questOf = (id: string | null): AmmoSource["quest"] => {
     const task = id === null ? undefined : taskById.get(id);
     // Undefined for an id that leads nowhere too, which is reported and fails the build.
-    return task === undefined
-      ? null
-      : { id: id!, name: task.name, normalizedName: task.normalizedName };
+    if (task === undefined) return null;
+    const { name, normalizedName } = task;
+    if (name === "") fail(`tasks/${id}: name is empty`);
+    if (normalizedName === "") fail(`tasks/${id}: normalizedName is empty`);
+    return { id: id!, name, normalizedName };
   };
   const ingredient = ingredientReader(items, fail);
   // An id that is not a string cannot be told apart, so its record is read and reported.
@@ -147,6 +156,7 @@ export function sourceReader(
   const sourcesOf = (id: string): AmmoSource[] => {
     const { table, conflicts } = extractPrices((key) => items[key], [id]);
     for (const key of conflicts) fail(`prices: trader offers under key ${key} disagree on price`);
+    const listed = new Set<string>();
     const offers = collect(items[id]).flatMap((offer): AmmoSource[] => {
       if (offer.kind === "flea") return [];
       const { normalizedName, minTraderLevel, taskUnlock } = offer.vendor;
@@ -158,7 +168,11 @@ export function sourceReader(
         quest: questOf(taskUnlock === null ? null : taskUnlock.id),
       };
       if (offer.kind === "cash") {
-        return [{ ...from, priceRUB: table.trader[offer.priceKey]!, gives: 1, needs: null }];
+        // Upstream sends some offers twice. The key tells any two others apart.
+        if (listed.has(offer.priceKey)) return [];
+        listed.add(offer.priceKey);
+        const priceRUB = priceOrNull(table.trader[offer.priceKey]);
+        return [{ ...from, priceRUB, gives: 1, needs: null }];
       }
       const { barterId, offeredCount, requiredItems } = offer.vendor;
       const required = requiredItems.map((r) => ({ ...r, item: r.itemId }));

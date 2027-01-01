@@ -27,11 +27,14 @@ const plateSchema = namedItemSchema.extend({
   }),
 });
 
-/** The vests that protect the chest and every plate they take. Vests alike in all of it are one. */
+/**
+ * The vests that protect the chest, how many of them are rigs, and every plate they take. Vests
+ * alike in all of it are one.
+ */
 export function readArmor(
   docs: AmmoDocuments,
   fail: Fail,
-): { vests: AmmoVest[]; plates: AmmoPlate[] } {
+): { vests: AmmoVest[]; rigCount: number; plates: AmmoPlate[] } {
   const items = docs.items.items;
   const materials = docs.items.armorMaterials ?? {};
   const layer = (
@@ -64,6 +67,7 @@ export function readArmor(
   });
 
   const vests = new Map<string, AmmoVest>();
+  let rigCount = 0;
   for (const id of Object.keys(items).sort()) {
     const raw = items[id];
     const type = propertiesTypeOf(raw);
@@ -102,7 +106,9 @@ export function readArmor(
       plates: [...(takes?.allowedPlates ?? [])].sort(),
     };
     const key = JSON.stringify([shortName, held]);
-    if (!vests.has(key)) vests.set(key, { id, shortName, name, ...held });
+    if (vests.has(key)) continue;
+    vests.set(key, { id, shortName, name, ...held });
+    if (type === "ItemPropertiesChestRig") rigCount++;
   }
-  return { vests: [...vests.values()], plates: plates.sort(byId) };
+  return { vests: [...vests.values()], rigCount, plates: plates.sort(byId) };
 }

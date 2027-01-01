@@ -18,7 +18,7 @@ import type { SnapshotSource } from "../snapshot/types.js";
 import { readArmor } from "./armor.js";
 import { AMMO_FLOORS } from "./limits.js";
 import { namedItemSchema, read, type AmmoDocuments } from "./read.js";
-import { roundIds } from "./rounds.js";
+import { ammoWithoutFigures, roundIds } from "./rounds.js";
 import { sourceReader } from "./sources.js";
 import {
   AMMO_DATA_SCHEMA,
@@ -78,6 +78,7 @@ export function buildAmmoData(docs: AmmoDocuments, source: SnapshotSource): Ammo
   const dataAsOf = newestUpdated(items);
   if (dataAsOf === null) fail("items: no item carries an `updated` timestamp");
 
+  for (const id of ammoWithoutFigures(items)) fail(`items/${id}: is ammo and has no properties`);
   const ids = roundIds(items);
   const { sourcesOf, toolCount } = sourceReader(docs, (id) => ids.has(id), fail);
   const rounds: AmmoRound[] = [];
@@ -107,7 +108,7 @@ export function buildAmmoData(docs: AmmoDocuments, source: SnapshotSource): Ammo
     });
   }
 
-  const { vests, plates } = readArmor(docs, fail);
+  const { vests, rigCount, plates } = readArmor(docs, fail);
 
   // A gun's caliber is its default ammo's: upstream files the PP-9 Klin under a caliber that no
   // round has. The RShG-2 is left out, because upstream publishes no figures for its rocket.
@@ -130,16 +131,23 @@ export function buildAmmoData(docs: AmmoDocuments, source: SnapshotSource): Ammo
 
   if (source === "upstream") {
     const sources = rounds.flatMap((r) => r.sources);
-    const ofKind = (kind: AmmoSource["kind"]) => sources.filter((s) => s.kind === kind).length;
+    const count = (matches: (source: AmmoSource) => boolean) => sources.filter(matches).length;
+    const ofKind = (kind: AmmoSource["kind"]) => count((s) => s.kind === kind);
+    const priced = (kind: AmmoSource["kind"]) =>
+      count((s) => s.kind === kind && s.priceRUB !== null && s.priceRUB > 0);
     const counts = {
       rounds: rounds.length,
-      cashSources: ofKind("cash"),
+      cashSources: priced("cash"),
       barterSources: ofKind("barter"),
       craftSources: ofKind("craft"),
-      questSources: sources.filter((s) => s.quest !== null).length,
+      pricedCrafts: priced("craft"),
+      traderQuests: count((s) => s.kind !== "craft" && s.quest !== null),
+      craftQuests: count((s) => s.kind === "craft" && s.quest !== null),
       craftTools: toolCount,
       softVests: vests.filter((v) => v.soft !== null).length,
       plateVests: vests.filter((v) => v.plates.length > 0).length,
+      rigs: rigCount,
+      bodyArmor: vests.length - rigCount,
       plates: plates.length,
       guns: guns.length,
     };

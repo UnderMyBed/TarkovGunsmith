@@ -20,8 +20,8 @@ export interface AmmoSource {
     readonly normalizedName: string;
   } | null;
   /**
-   * Whole roubles per round. An estimate for a barter or craft, from what its items cost;
-   * `null` when one of them has no price.
+   * Whole roubles per round, or `null` when upstream gives no price. An estimate for a barter or
+   * craft, from what its items cost: `null` when one of them has no price.
    */
   readonly priceRUB: number | null;
   /** Rounds per trade or craft; 1 for cash. */
