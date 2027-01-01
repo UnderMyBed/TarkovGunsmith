@@ -1,15 +1,17 @@
+import { armorResistance } from "./armorResistance.js";
+
 /**
  * Probability that a single shot penetrates the armor, in the range [0, 1].
  *
- * Formula derived from the EFT community wiki + WishGranter behavior. Effective
- * resistance scales linearly from 50% at 0 durability to 100% at full durability;
- * penetration probability ramps from 0 to 1 across a 15-point delta window.
+ * Ported from `PenetrationChance` in the original's `Ballistics.cs`. A round weaker than the
+ * armor's resistance climbs a curve from 0 (15 points short) to 0.9; a stronger one climbs
+ * from 0.9 towards 1. Only broken armor gives exactly 1.
  *
  * @example
- *   penetrationChance(40, 4, 80, 80); // 1.0 — overwhelms class 4 fresh
- *   penetrationChance(22.5, 4, 40, 80); // 0.5 — middle of the ramp
+ *   penetrationChance(31, 4, 80, 80); // 0.13, M855 against fresh class 4
+ *   penetrationChance(31, 4, 40, 80); // 0.52, the same armor at half durability
  *
- * @see https://escapefromtarkov.fandom.com/wiki/Ballistics
+ * @see https://github.com/Xerxes-17/TarkovGunsmith
  */
 export function penetrationChance(
   penetrationPower: number,
@@ -17,11 +19,12 @@ export function penetrationChance(
   currentDurability: number,
   maxDurability: number,
 ): number {
-  if (currentDurability <= 0) return 1.0;
-  const durabilityPercent = Math.min(1, currentDurability / maxDurability);
-  const effectiveResistance = armorClass * 10 * (0.5 + 0.5 * durabilityPercent);
-  const delta = penetrationPower - effectiveResistance;
-  if (delta >= 0) return 1.0;
-  if (delta <= -15) return 0.0;
-  return 1.0 + delta / 15;
+  if (currentDurability <= 0) return 1;
+  const durabilityPercent = Math.min(1, currentDurability / maxDurability) * 100;
+  const resistance = armorResistance(armorClass, durabilityPercent);
+  if (resistance <= penetrationPower) {
+    return (100 + penetrationPower / (0.9 * resistance - penetrationPower)) / 100;
+  }
+  const shortfall = resistance - penetrationPower;
+  return shortfall < 15 ? (0.4 * (shortfall - 15) ** 2) / 100 : 0;
 }

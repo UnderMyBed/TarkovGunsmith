@@ -147,7 +147,7 @@ How `weaponSpec` combines them:
 The JSON API exposes considerably more than the GraphQL selections did. None of this is a defect; it is the option list for future work.
 
 - **Weapon presets are read but not yet shown.** Upstream ships **497 `ItemPropertiesPreset` items** (2026-10-16): 399 on the 164 buildable weapons, every one of which has exactly one default, and the rest on armor, rigs, helmets and a dogtag. A preset is `properties.baseItem` plus a flat `containsItems` list with no slot positions; `selectWeaponPresets` places all 399 into the slot graph (`preset-placement.ts`). Two upstream conventions matter: a part listed with `count: 2` or `3` is that many physical parts (rails, mostly; 35 entries on 26 presets), and the preset's own `ergonomics` / `recoilVertical` / `recoilHorizontal` count each distinct part **once**, so those 26 presets read differently from a per-part sum. Loaded rounds (24 entries, all in the weapon's `allowedAmmo`) are listed too and sit in no slot; the RShG-2's rocket is one, with `properties: null`, so cartridges are recognised by `types` containing `"ammo"`.
-- **Ammo fields we ignore:** `penetrationChance`, `fragmentationChance`, `ricochetChance`, `durabilityBurnFactor`, `lightBleedModifier`, `heavyBleedModifier`, `ballisticCoeficient`, `bulletMassGrams`, plus ammo's own `recoilModifier` and `accuracyModifier`. `initialSpeed` is read only for each weapon's default ammo (§C). Several deferred M2 items (bleed, probabilistic mode) have upstream data waiting. Note upstream ships its own `penetrationChance` (live range 0–0.92) where we compute our own from a wiki-derived formula.
+- **Ammo fields we ignore:** `penetrationChance`, `ricochetChance`, `durabilityBurnFactor`, `ballisticCoeficient`, `bulletMassGrams`. Note upstream ships its own `penetrationChance` (live range 0–0.92) where we compute our own from the original's formula.
 - **Weapon fields we ignore:** `fireModes`, `recoilAngle`, `recoilDispersion`, `cameraSnap`, `allowedAmmo`, and the weapon's own `deviationMax` (upstream's MOA reads the barrel's).
 - **83 `ItemPropertiesArmorAttachment` items** — armor plates and face shields, classes 1–6 — are absent from `/calc`'s armor list, which only reads the 47 `ItemPropertiesArmor` vests. 109 helmets are also excluded (a known deferred item).
 
@@ -229,11 +229,8 @@ four reference pairs above:
    than the modulating term it reads as. The rails are kept, commented, and covered by a test —
    they go live the moment the precedence reading changes.
 
-Residual known gap: `penetrationChance` is still ours (a linear ramp), not the original's
-`factor_a` curve, per this section's own instruction to fix it independently. Measured cost
-against ground truth across the live matrix: **1.75% mean relative error, 25% worst case**;
-on the four reference pairs, at most 4.8%. `groundTruth.test.ts` pins both the exact matches
-and that bound.
+`penetrationChance` is the original's `factor_a` curve too, so all four reference pairs match exactly.
+`groundTruth.test.ts` pins them with no tolerance.
 
 One further defect found while porting, not previously recorded: `/matrix` capped simulation
 at 500 shots while the highest live vest durability is **510**. Since the min-1 floor bounds
@@ -262,10 +259,6 @@ Current suite: 66/66 green. The defect is baked into the fixtures, so this is no
 - **The precedence ambiguity: unresolved.** Not guessed.
 
 **What would raise confidence:** 5–10 in-game measured pairs (known armor, known ammo, count the hits) would discriminate the two precedence readings decisively and validate the fit against the current patch. Failing that, stored `BallisticTest` records from the original's DB layer would be real expected values.
-
-### Adjacent, quantified so it is not conflated
-
-`penetrationChance` also diverges from the original (ours is a linear ramp; the original uses `factor_a = (121 − 5000/(45 + durPerc×2)) × class × 0.1`). Mean absolute difference 0.052, but the binary `didPenetrate` verdict flips on only **5.6%** of live cells. That model is roughly right; the durability defect dominates and should be fixed independently.
 
 ## How to re-run this audit
 

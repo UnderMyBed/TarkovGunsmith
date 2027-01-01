@@ -70,6 +70,7 @@ Each folder's own comments explain how it works. This is where things are, and t
 | Quest check                  | `builder/quest/`                | It says no build can pass only when the solver proved it.                                                               |
 | Shared build, `/builder/:id` | `builder/shared-build-page.tsx` | Read-only. Checked against the reader's profile, or the author's when the reader has none.                              |
 | Compare, `/builder/compare`  | `builder/compare/`              | Read-only.                                                                                                              |
+| Ammo, `/ammo`                | `ammo/`                         | The `.ts` files hold the rules. `use-ammo-board.ts` simulates only when the armor or profile changes.                   |
 | Profile, `/profile`          | `profile/`                      | With none set, everything counts as unlocked and pages say so.                                                          |
 
 ## E2E tests (Playwright)
@@ -87,7 +88,7 @@ Each server writes wrangler's full debug log (every level, unlike its terminal o
 **No spec may depend on a live third party.** Game data is served from the captures in `packages/tarkov-data/src/__fixtures__/`, not from `json.tarkov.dev`:
 
 - Import `test` / `expect` from `./upstream.js`, never from `@playwright/test`. That module intercepts the browser's upstream calls, stubs the `assets.tarkov.dev` image CDN, and **fails the test** on any other live host the page reaches, naming the URL.
-- The build generates the Builder snapshot (`/data/builder-snapshot.json`, `/data/builder-prices.json`) from the same captures — `scripts/builder-snapshot.ts`, `TARKOV_SNAPSHOT_SOURCE` defaulting to `fixtures`. The SPA and the OG Pages Functions read it, so neither reaches upstream for it. See `docs/operations/builder-snapshot.md`.
+- The build generates the Builder snapshot (`/data/builder-snapshot.json`, `/data/builder-prices.json`) and the ammo data (`/data/ammo.json`) from the same captures — `scripts/builder-snapshot.ts`, `TARKOV_SNAPSHOT_SOURCE` defaulting to `fixtures`. The SPA and the OG Pages Functions read it, so neither reaches upstream for it. See `docs/operations/builder-snapshot.md`.
 - Google Fonts is the one allowed live host — the font tests below assert the real `<link>` resolves.
 - Because the data is fixed, assertions are exact. `expect(rows).toBeGreaterThan(50)` against whatever upstream shipped that morning is not a contract; derive the number from the capture (`fixtureItemCount`) or from the shared constants in `upstream.ts`.
 

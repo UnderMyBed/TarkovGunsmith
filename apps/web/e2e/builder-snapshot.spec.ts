@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
+import { parseAmmoData } from "@tarkov/data";
 import { test, expect } from "./upstream.js";
+import { fixtureItemCount } from "./upstream-fixtures.js";
 import { openShared, problems, sharedNames, startBuild } from "./builder-helpers.js";
 
 /**
@@ -18,6 +20,15 @@ const BOGUS_PART = "000000000000000000000000";
 test.describe("Builder snapshot", () => {
   test("is the fixture snapshot outside the release deploy", () => {
     expect(SNAPSHOT.source).toBe("fixtures");
+  });
+
+  test("is served with the ammo data, built from the same captures", async ({ request }) => {
+    const response = await request.get("/data/ammo.json");
+    expect(response.status()).toBe(200);
+    const ammo = parseAmmoData(await response.json());
+    expect(ammo).toMatchObject({ source: "fixtures", dataAsOf: SNAPSHOT.dataAsOf });
+    // Every captured round but the one signal flare.
+    expect(ammo.rounds).toHaveLength(fixtureItemCount("ItemPropertiesAmmo") - 1);
   });
 
   test("says when its data was taken and asks upstream for prices only", async ({ page }) => {

@@ -13,6 +13,9 @@ export const TARKOV_JSON_API_BASE = "https://json.tarkov.dev/regular/";
 /** Where the build-time Builder snapshot is served (`apps/web/scripts/builder-snapshot.ts`). */
 export const BUILDER_SNAPSHOT_URL = "/data/builder-snapshot.json";
 
+/** Where the Ammo page's data is served, written by the same script. */
+export const AMMO_DATA_URL = "/data/ammo.json";
+
 export const tarkovClient: TarkovJsonClient = createTarkovClient(TARKOV_JSON_API_BASE);
 
 const FETCHED_AT_KEY = "tarkov:prices-fetched-at";
@@ -46,12 +49,13 @@ export function localFetchedAtStore(): FetchedAtStore {
 }
 
 /**
- * The Builder's game data from the snapshot, priced from upstream's live items document in a
- * Web Worker (`prices.worker.ts`). Where `Worker` does not exist — Node, the unit tests — the
- * prices are fetched on the calling thread instead.
+ * The site's game data: the ammo data, and the Builder's from the snapshot, priced from
+ * upstream's live items document in a Web Worker (`prices.worker.ts`). Where `Worker` does not
+ * exist — Node, the unit tests — the prices are fetched on the calling thread instead.
  */
 export const builderData: BuilderDataSource = createBuilderDataSource({
   snapshotUrl: BUILDER_SNAPSHOT_URL,
+  ammoUrl: AMMO_DATA_URL,
   itemsUrl: `${TARKOV_JSON_API_BASE}items`,
   fetchedAtStore: localFetchedAtStore(),
   ...(typeof Worker === "undefined"

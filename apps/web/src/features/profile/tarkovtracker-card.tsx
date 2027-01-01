@@ -46,7 +46,7 @@ export function TarkovTrackerCard() {
         {/* Always here, so what it comes to say is announced. */}
         <p role="status" className="text-sm empty:hidden">
           {detail.state === "synced" &&
-            `Imported: level ${detail.playerLevel}, and ${detail.questCount} of the ${detail.questTotal} quests that matter to a build.`}
+            `Imported: level ${detail.playerLevel}, and ${detail.questCount} of the ${detail.questTotal} quests listed here.`}
           {detail.state === "connected" &&
             "Your token is saved in this browser. Import again to catch up with your progress."}
         </p>

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 /**
  * Below Tailwind's `lg` breakpoint (64rem), spelled exactly as the built stylesheet spells
@@ -7,29 +7,39 @@ import { useSyncExternalStore } from "react";
  */
 export const NARROW_QUERY = "not all and (min-width: 64rem)";
 
-function queryList(): MediaQueryList | null {
+function queryList(query: string): MediaQueryList | null {
   // jsdom has no matchMedia; the desktop layout renders.
   return typeof window === "undefined" || typeof window.matchMedia !== "function"
     ? null
-    : window.matchMedia(NARROW_QUERY);
+    : window.matchMedia(query);
 }
 
-function subscribe(onChange: () => void): () => void {
-  const list = queryList();
-  if (list === null) return () => {};
-  list.addEventListener("change", onChange);
-  return () => list.removeEventListener("change", onChange);
+/**
+ * Whether a media query matches, following it as the window changes. Read synchronously on the
+ * first render, so the desktop layout never flashes on a phone.
+ */
+export function useMediaQuery(query: string): boolean {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const list = queryList(query);
+      if (list === null) return () => {};
+      list.addEventListener("change", onChange);
+      return () => list.removeEventListener("change", onChange);
+    },
+    [query],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => queryList(query)?.matches ?? false,
+    () => false,
+  );
 }
-
-const snapshot = (): boolean => queryList()?.matches ?? false;
 
 /**
  * Whether the build page has room for one column only, so the parts and the swap panel take
  * turns. It decides what renders, not how anything looks: styling stays in `max-lg:` / `lg:`
  * classes.
- *
- * Read synchronously on the first render, so the desktop layout never flashes on a phone.
  */
 export function useNarrowLayout(): boolean {
-  return useSyncExternalStore(subscribe, snapshot, () => false);
+  return useMediaQuery(NARROW_QUERY);
 }

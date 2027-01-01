@@ -21,30 +21,9 @@ const GROUND_TRUTH = [
   { label: "5.45 BT → Zabralo-Sh", ammo: BT_545, armor: ZABRALO_C6, shots: 161 },
 ] as const;
 
-/**
- * Our `penetrationChance` is a linear ramp; the original derives a `factor_a`
- * curve. Audit §G measured that divergence and scoped it to a separate change,
- * so it remains the one source of residual error here. Measured across the full
- * live matrix it is 1.75% mean relative error; on these four pairs it is at
- * most 4.8%. The 6% band asserts the durability port is faithful while leaving
- * exactly that known gap — it is not slack for a future regression.
- */
-const PEN_CHANCE_TOLERANCE = 0.06;
-
 describe("armor durability vs WishGranter ground truth", () => {
-  it.each(GROUND_TRUTH)("breaks $label in ~$shots shots", ({ ammo, armor, shots }) => {
-    const actual = armorEffectiveness([ammo], [armor])[0]![0]!;
-    expect(Number.isFinite(actual)).toBe(true);
-    expect(Math.abs(actual - shots) / shots).toBeLessThanOrEqual(PEN_CHANCE_TOLERANCE);
-  });
-
-  it("matches ground truth exactly where penetrationChance agrees", () => {
-    // These two pairs sit where the linear ramp and factor_a curve coincide, so
-    // no tolerance is needed and none is given.
-    const vs6B13: number = armorEffectiveness([M995], [SIX_B13_C4])[0]![0]!;
-    const vsPaca: number = armorEffectiveness([M995], [PACA_C2])[0]![0]!;
-    expect(vs6B13).toBe(44);
-    expect(vsPaca).toBe(22);
+  it.each(GROUND_TRUTH)("breaks $label in exactly $shots shots", ({ ammo, armor, shots }) => {
+    expect(armorEffectiveness([ammo], [armor])[0]![0]).toBe(shots);
   });
 
   it("no longer reports any live-shaped pair as unbreakable", () => {

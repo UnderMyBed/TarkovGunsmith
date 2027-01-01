@@ -8,6 +8,8 @@ const NAMES: Readonly<Record<string, string>> = {
   "20g": "20 gauge",
   "20x1mm": "20x1",
   "366TKM": ".366 TKM",
+  "40mmRU": "40 mm VOG",
+  "40x46": "40x46 grenades",
   "46x30": "4.6x30",
   "545x39": "5.45x39",
   "556x45NATO": "5.56x45",

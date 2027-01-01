@@ -327,11 +327,17 @@ test.describe("smoke — header", () => {
     const { errors } = captureConsoleErrors(page);
     await page.goto("/", { waitUntil: "networkidle" });
     const nav = page.getByRole("navigation", { name: "Pages" });
-    await expect(nav.getByRole("link")).toHaveText(["Builds"]);
-    await expect(nav.getByRole("link")).not.toHaveAttribute("aria-current");
-    await nav.getByRole("link", { name: "Builds" }).click();
-    await expect(page).toHaveURL(/\/builds$/);
-    await expect(nav.getByRole("link")).toHaveAttribute("aria-current", "page");
+    await expect(nav.getByRole("link")).toHaveText(["Builds", "Ammo"]);
+    const current = nav.locator('[aria-current="page"]');
+    await expect(current).toHaveCount(0);
+    for (const [name, url] of [
+      ["Ammo", /\/ammo$/],
+      ["Builds", /\/builds$/],
+    ] as const) {
+      await nav.getByRole("link", { name }).click();
+      await expect(page).toHaveURL(url);
+      await expect(current).toHaveText([name]);
+    }
     await page
       .getByRole("banner")
       .getByRole("link", { name: /^Level 40/ })

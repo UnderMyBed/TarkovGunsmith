@@ -35,18 +35,23 @@ function RootLayout() {
         Skip to content
       </a>
       <header className="border-b border-[var(--color-border)] bg-[var(--color-muted)]">
-        <div className="mx-auto flex min-h-[66px] w-full max-w-[1520px] items-center gap-x-4 px-4 sm:gap-x-9 sm:px-6 xl:px-8">
+        <div className="mx-auto flex min-h-[66px] w-full max-w-[1520px] items-center gap-x-2 px-4 max-[24rem]:gap-x-1 max-[24rem]:px-3 sm:gap-x-6 sm:px-6 md:gap-x-9 xl:px-8">
           <Link
             to="/"
             className={cn(
-              "rounded-[var(--radius)] py-2 font-display text-sm leading-none sm:text-lg",
+              "rounded-[var(--radius)] py-2 font-display text-sm leading-none max-[22rem]:text-12 sm:text-lg",
               focusRing,
             )}
           >
             TarkovGunsmith
           </Link>
-          <nav aria-label="Pages" className="self-stretch">
-            <BuildsLink />
+          <nav aria-label="Pages" className="flex self-stretch sm:gap-2">
+            <PageLink to="/builds" under={/^\/(builds|builder)(\/|$)/}>
+              Builds
+            </PageLink>
+            <PageLink to="/ammo" under={/^\/ammo(\/|$)/}>
+              Ammo
+            </PageLink>
           </nav>
           <ProfileLink />
         </div>
@@ -81,24 +86,31 @@ function RootLayout() {
  * Active state is computed from the pathname rather than the router's own `activeOptions`: a
  * shared build and a comparison live under `/builder`, and are builds too.
  */
-function BuildsLink() {
-  const active = useRouterState({
-    select: (st) => /^\/(builds|builder)(\/|$)/.test(st.location.pathname),
-  });
+function PageLink({
+  to,
+  under,
+  children,
+}: {
+  to: "/builds" | "/ammo";
+  /** The pathnames it counts as the current page on. */
+  under: RegExp;
+  children: string;
+}) {
+  const active = useRouterState({ select: (st) => under.test(st.location.pathname) });
   return (
     <Link
-      to="/builds"
+      to={to}
       activeOptions={{ exact: true }}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-full items-center border-b-2 px-1 text-15 sm:px-3",
+        "flex h-full items-center border-b-2 px-1.5 text-15 max-[24rem]:px-1 max-[22rem]:px-0.5 max-[22rem]:text-13 sm:px-3",
         active
           ? "border-[var(--color-primary)] font-semibold"
           : "border-transparent text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]",
         focusRing,
       )}
     >
-      Builds
+      {children}
     </Link>
   );
 }
@@ -109,7 +121,10 @@ function ProfileLink() {
   return (
     <Link
       to="/profile"
-      className={cn(buttonVariants({ variant: "secondary" }), "ml-auto h-11 px-3 sm:px-4")}
+      className={cn(
+        buttonVariants({ variant: "secondary" }),
+        "ml-auto h-11 px-3 max-[22rem]:px-2 sm:px-4",
+      )}
     >
       {hasProfile ? (
         <span>
@@ -117,7 +132,9 @@ function ProfileLink() {
           <span className="max-sm:hidden">, {tradersText(profile)}</span>
         </span>
       ) : (
-        "Set your level"
+        <span>
+          Set <span className="max-sm:hidden">your</span> level
+        </span>
       )}
     </Link>
   );

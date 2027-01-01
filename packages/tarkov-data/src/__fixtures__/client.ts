@@ -4,6 +4,8 @@ import itemsFixture from "./items-sample.json" with { type: "json" };
 import tasksFixture from "./tasks-sample.json" with { type: "json" };
 import tradersFixture from "./traders-sample.json" with { type: "json" };
 import bartersFixture from "./barters-sample.json" with { type: "json" };
+import craftsFixture from "./crafts-sample.json" with { type: "json" };
+import hideoutFixture from "./hideout-sample.json" with { type: "json" };
 
 export interface Capture {
   document: unknown;
@@ -15,6 +17,8 @@ const FIXTURES: Record<string, Capture> = {
   tasks: tasksFixture,
   traders: tradersFixture,
   barters: bartersFixture,
+  crafts: craftsFixture,
+  hideout: hideoutFixture,
 };
 
 /**

@@ -1,6 +1,8 @@
 export type {
   BallisticAmmo,
   BallisticArmor,
+  ArmorLayer,
+  KillSimulation,
   ShotResult,
   BallisticWeapon,
   BallisticMod,
@@ -11,6 +13,7 @@ export { armorDamage } from "./armor/armorDamage.js";
 export { effectiveDamage } from "./armor/effectiveDamage.js";
 export { simulateShot } from "./shot/simulateShot.js";
 export { simulateBurst } from "./shot/simulateBurst.js";
+export { simulateKill, type KillScenario } from "./shot/simulateKill.js";
 export { armorEffectiveness } from "./armor/armorEffectiveness.js";
 export { weaponSpec, CM_PER_MOA_AT_100M } from "./weapon/weaponSpec.js";
 export { barrelDeviation } from "./weapon/barrelDeviation.js";

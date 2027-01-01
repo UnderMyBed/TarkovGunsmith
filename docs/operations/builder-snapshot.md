@@ -1,15 +1,16 @@
-# Builder snapshot
+# Builder snapshot and ammo data
 
-The Builder reads its game data from two files generated on every build of `apps/web`, not
-from `json.tarkov.dev` at runtime. The decision and its reasons are in
+The site reads its game data from files generated on every build of `apps/web`, not from
+`json.tarkov.dev` at runtime. The decision and its reasons are in
 [ADR-0004](../adr/0004-builder-snapshot.md).
 
 | File                          | Holds                                                                                                                                                                                                                                                                                     | Read by                                              |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | `/data/builder-snapshot.json` | Buildable weapons, every part a weapon's slots reach, the slot graph, each weapon's presets, every offer without its price, traders, the quests a profile can mark done, the Gunsmith quests' build rules, which parts are suppressors, foregrips, lights and iron sights, and `dataAsOf` | The SPA (Builder, Compare) and the OG card Functions |
 | `/data/builder-prices.json`   | The prices of those offers, as of the same documents                                                                                                                                                                                                                                      | The OG card Functions only                           |
+| `/data/ammo.json`             | Every round but the signal flares, each way to get one with its price, the vests that protect the chest and the plates they take, and each buildable gun's caliber                                                                                                                        | The SPA, when a page asks for it (`useAmmoData`)     |
 
-The SPA prices offers from live data: a Web Worker fetches the raw `items` document (no
+The SPA prices the Builder's offers from live data: a Web Worker fetches the raw `items` document (no
 translations) and posts back only the price fields of the snapshot's ids, so the parse never
 runs on the main thread. Prices load when a Builder page first needs them. They are fetched
 again only once they are more than an hour old and the window regains focus or a page that
@@ -25,7 +26,7 @@ changed. The Builder's pages show the date.
 
 ## Where the data comes from
 
-`apps/web/scripts/builder-snapshot.ts` writes both files into `apps/web/public/data/`
+`apps/web/scripts/builder-snapshot.ts` writes the files into `apps/web/public/data/`
 (gitignored), which Vite copies into `dist/`. It runs first in `pnpm --filter @tarkov/web build`
 and `pnpm --filter @tarkov/web dev`. `TARKOV_SNAPSHOT_SOURCE` picks the documents; when it is
 unset, each script has its own default:
@@ -35,8 +36,8 @@ unset, each script has its own default:
 | `fixtures` | The captures in `packages/tarkov-data/src/__fixtures__/` | `build` (CI, the e2e suite) | Offline local dev                 |
 | `upstream` | Live `json.tarkov.dev`                                   | `dev` (`pnpm dev`)          | The release deploy (`deploy.yml`) |
 
-Each file records its `source`. The deploy asserts `"source": "upstream"` on both files before
-deploying; the post-deploy smoke job asserts the source again on the served snapshot. Against
+Each file records its `source`. The deploy asserts `"source": "upstream"` on all three files before
+deploying; the post-deploy smoke job asserts it again on the served snapshot and ammo data. Against
 upstream, each request times out after 60 s, and a failure to connect or a 5xx response is
 retried once; a failure while reading a response body is not. Every translation document
 upstream lists paths for is required, and must be a non-empty `data` object: without
@@ -56,11 +57,12 @@ and says so. Use the `fixtures` override to work offline.
 
 ## When generation fails
 
-Generation is strict for everything the snapshot holds or derives from:
+Generation is strict for everything a file holds. For the ammo data, see [below](#ammo-data).
+For the snapshot, that is everything it holds or derives from:
 
 - every trader and task, and their names (the snapshot keeps only the tasks that gate one of its
-  offers, the Gunsmith quests and the quests before those, and fails when that is more than a
-  profile can record, 1024);
+  offers or a round that a trader the profile tracks sells or barters, the Gunsmith quests and the
+  quests before those, and fails when that is more than a profile can record, 1024);
 - every Gunsmith quest: its guns, limits, parts, part types, level, traders and earlier quests;
 - every buildable weapon, with its MOA, velocity, range and fire-rate fields, and its default
   ammo resolved to that cartridge's `shortName` and `initialSpeed` (a weapon whose default ammo
@@ -73,7 +75,8 @@ Generation is strict for everything the snapshot holds or derives from:
 - every buildable weapon's presets: each must place into the slot graph, and a weapon with
   presets must have exactly one default;
 - every offer on those: trader, quest gate, loyalty level and price fields;
-- every barter rewarding one of them or a preset of one, and each of its ingredients.
+- every barter rewarding one of them or a preset of one, and each of its ingredients;
+- every trader offer of a round, and every barter rewarding one, for the quests they need.
 
 Every item a weapon's slots reach must be a part, two copies of one seller's trader offer must
 agree on price, and no name may still be a translation key. Records the Builder never reads
@@ -104,7 +107,7 @@ Any failure stops the build and lists every problem, one line each (the error me
 first 50):
 
 ```
-upstream data no longer matches the Builder's schemas (2 problems):
+upstream data no longer matches the site's schemas (2 problems):
   - items/<id> (ItemPropertiesBarrel): conflictingSlotIds: Invalid input: expected array, received undefined
   - items/<id>: buyFromTrader[0]: taskUnlock <id> is not in the tasks document
 ```
@@ -113,7 +116,7 @@ In the release deploy this fails the `pages` job's build step, before anything d
 `builds-api` job waits on `pages`, so the Worker stays on the previous release too. To handle
 it:
 
-1. Run `pnpm verify:upstream` locally. It runs the same generation, floors and size budget
+1. Run `pnpm verify:upstream` locally. It runs the same generation, floors and size budgets
    against live data, and prints the same problems.
 2. Decide per problem whether upstream changed shape or sent a bad record.
    - **Upstream sent a bad record** and has since corrected it: re-run the failed Deploy
@@ -154,10 +157,33 @@ it through `parseBuilderSnapshot`, which returns it unpacked.
 
 ## Version
 
-Both files carry `schema`, which `BUILDER_SNAPSHOT_SCHEMA` in
-`packages/tarkov-data/src/snapshot/types.ts` must match. Bump it with any change to the file
+The snapshot and its prices carry `schema`, which `BUILDER_SNAPSHOT_SCHEMA` in
+`packages/tarkov-data/src/snapshot/types.ts` must match. `ammo.json` has its own,
+`AMMO_DATA_SCHEMA` in `packages/tarkov-data/src/ammo-data/types.ts`. Bump it with any change to the file
 shape. A tab opened before a deploy that changed it gets "Game data was updated. Reload the
 page." rather than misreading the new file.
+
+## Ammo data
+
+`packages/tarkov-data/src/ammo-data/` builds `/data/ammo.json` from the same documents plus
+`crafts` and `hideout`.
+
+- A round's sources are its trader offers, barters and crafts. Prices are roubles per round at
+  the time of the build; nothing refreshes them, so show them with `dataAsOf`.
+- A barter or craft is priced from what it takes: each item at the cheaper of its trader offers
+  and its flea price (unless it is banned from the flea). That is the day's average, or the lowest
+  listing when there is none: a price that stands for a whole release must not follow one cheap
+  listing. If an item has neither, as GP coins have not, the price is `null`. A craft's tools are
+  handed back, so they are not counted. A price of 0 upstream is no price.
+- Vests with the same short name, soft armor and plates are listed once, under the lowest id.
+- A gun's caliber is that of its default ammo. A gun whose ammo upstream publishes no figures for
+  (the RShG-2) is left out.
+
+Strict for: every trader and task; every round held, and any ammo but a box or the RShG-2's rocket
+that has no properties; every offer, barter and craft that gives one, with its seller, quest and
+ingredients; every chest vest, its front slots and their materials; every plate those take; every
+buildable gun's default ammo. Built from upstream it must also meet the floors and
+size budget in [`limits.ts`](../../packages/tarkov-data/src/ammo-data/limits.ts).
 
 ## Presets
 

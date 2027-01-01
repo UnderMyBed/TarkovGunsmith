@@ -1,4 +1,5 @@
 import type { ConsoleMessage, Locator, Page } from "@playwright/test";
+import { LL2_PROFILE } from "../src/test/m4a1-24.js";
 import { test, expect } from "./upstream.js";
 import { ROUTES } from "./routes.js";
 import {
@@ -177,6 +178,56 @@ test.describe("phone width", () => {
     }
   });
 
+  test("Ammo opens a round under its row, and everything fits and can be pressed", async ({
+    page,
+  }) => {
+    const errors = captureConsoleErrors(page);
+    await openM4A1With24Parts(page);
+    await page.getByRole("navigation").getByRole("link", { name: "Ammo" }).tap();
+    const table = page.getByRole("table");
+    await expect(table).toBeVisible();
+    const details = page.getByRole("heading", { name: "Where to get it" });
+    await expect(details).toHaveCount(0);
+    await page.getByRole("button", { name: "Change armor" }).tap();
+    await table.getByRole("row").filter({ hasText: "Needs Peacekeeper LL3" }).tap();
+    const m855 = table.getByRole("button", { name: "M855", exact: true });
+    await expect(m855).toHaveAttribute("aria-expanded", "true");
+    await expect(details).toBeVisible();
+    await expectFits(page, "Ammo with a round open");
+
+    // What a thumb presses is 44 px or taller; for a round, that is its row.
+    const pressed = page.locator("main button:visible, main select:visible, main input:visible");
+    for (const control of await pressed.all()) {
+      const { height, which } = await control.evaluate((el) => ({
+        height: (el.closest('[role="rowheader"]')?.parentElement ?? el).getBoundingClientRect()
+          .height,
+        which: el.outerHTML.slice(0, 80),
+      }));
+      expect(Math.round(height), which).toBeGreaterThanOrEqual(44);
+    }
+
+    await m855.tap();
+    await expect(details).toHaveCount(0);
+    // A round named above opens its own row, and goes to it.
+    await page.getByRole("button", { name: /^Best you can buy now FMJ/ }).tap();
+    const fmj = table.getByRole("button", { name: "FMJ", exact: true });
+    await expect(fmj).toBeFocused();
+    await expect(fmj).toBeInViewport();
+    await expect(details).toBeVisible();
+
+    await page.getByRole("combobox", { name: "Caliber" }).selectOption("all");
+    await expectFits(page, "Ammo with every caliber");
+    const cutOff = await table
+      .getByRole("rowheader")
+      .evaluateAll((cells) =>
+        cells.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent),
+      );
+    expect(cutOff, "names that run under the figures").toEqual([]);
+    await page.getByRole("searchbox").fill("grizzly");
+    await expectFits(page, "a search on Ammo");
+    expect(errors, `Console errors on Ammo:\n${errors.join("\n")}`).toEqual([]);
+  });
+
   test("the switch between the parts and the panel keeps the selected part", async ({ page }) => {
     await openM4A1With24Parts(page);
     await cardButton(page, "mod_magazine").tap();
@@ -245,4 +296,42 @@ test.describe("phone width", () => {
     await expect(page.getByRole("status").getByText("This build passes")).toBeVisible();
     await expectFits(page, "the Quest check");
   });
+});
+
+test.describe("other narrow widths", () => {
+  test.use({ playerProfile: "fresh" });
+
+  // The header is at its widest with traders at different levels, and on a phone with no profile.
+  const mixed = {
+    ...LL2_PROFILE,
+    level: 31,
+    traders: { ...LL2_PROFILE.traders, prapor: 4, therapist: 1 },
+  };
+  for (const [width, profile] of [
+    [320, null],
+    [320, mixed],
+    [360, null],
+    [640, null],
+    [640, mixed],
+  ] as const) {
+    test(`the header and the Ammo page fit ${width} px ${profile ? "with a" : "without a"} profile`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      if (profile) {
+        await page.addInitScript(
+          (stored) => localStorage.setItem("tg:player-profile", stored),
+          JSON.stringify(profile),
+        );
+      }
+      await page.goto("/ammo");
+      await expect(page.getByRole("table")).toBeVisible();
+      await expect(
+        page
+          .getByRole("banner")
+          .getByRole("link", { name: profile ? /^Level 31/ : /^Set .*level/ }),
+      ).toBeVisible();
+      expect(await contentWidth(page)).toBeLessThanOrEqual(width);
+    });
+  }
 });

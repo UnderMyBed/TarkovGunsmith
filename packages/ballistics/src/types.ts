@@ -36,6 +36,38 @@ export interface BallisticArmor {
 }
 
 /**
+ * One layer of armor on the chest: a plate, or the soft vest behind it.
+ */
+export interface ArmorLayer {
+  /** Armor class 1–6 (Tarkov scale). */
+  readonly armorClass: number;
+  readonly maxDurability: number;
+  readonly currentDurability: number;
+  /** Upstream `armorMaterials[material].destructibility`. */
+  readonly materialDestructibility: number;
+  /** Share of a stopped round's damage that reaches the body, before resistance (0–1). */
+  readonly bluntThroughput: number;
+}
+
+/**
+ * What repeated chest hits do to a target, as chances rather than one fixed outcome.
+ */
+export interface KillSimulation {
+  /**
+   * `curve[i]` is the chance the target is dead after shot `i + 1`. It ends at the first shot
+   * that reaches 0.9999, or at shot 40.
+   */
+  readonly curve: readonly number[];
+  /** The first shot after which the target is more likely dead than not; `null` within 40. */
+  readonly hitsToKill: number | null;
+  /**
+   * The shot that wears the plate out; `null` if the plate is absent or already broken, or still
+   * holds when the curve ends.
+   */
+  readonly plateBrokenAfter: number | null;
+}
+
+/**
  * Result of a single shot.
  */
 export interface ShotResult {

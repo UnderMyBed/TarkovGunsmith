@@ -31,7 +31,7 @@ function panelOf(trigger: HTMLElement): HTMLElement {
 }
 
 /**
- * The dropdown is parked (the header nav is flat while the site is Builder-only) but the
+ * The dropdown is parked (the header nav is flat) but the
  * component stays in the repo for when grouped navigation returns. These are the
  * disclosure-semantics and keyboard contracts from issue #174 that used to be asserted
  * through the `__root` header.

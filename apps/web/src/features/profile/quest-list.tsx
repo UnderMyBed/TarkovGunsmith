@@ -33,7 +33,7 @@ export function QuestList({
   return (
     <Panel title="Quests you’ve finished">
       <p className="text-sm text-[var(--color-foreground-2)]">
-        Only the quests that unlock something for a gun, or ask for one.{" "}
+        Only the quests that unlock guns, parts or ammo, or ask for a gun.{" "}
         {all.length > 0 && `You’ve finished ${count} of ${all.length}.`}
       </p>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">

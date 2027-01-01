@@ -14,12 +14,12 @@ afterEach(() => {
 });
 
 describe("__root shell (header, footer)", () => {
-  it("has the wordmark, Builds, and where the player stands", async () => {
+  it("has the wordmark, the pages, and where the player stands", async () => {
     await renderRoute("/");
 
     expect(screen.getByRole("link", { name: "TarkovGunsmith" })).toHaveAttribute("href", "/");
     const nav = within(screen.getByRole("navigation"));
-    expect(nav.getAllByRole("link").map((el) => el.textContent)).toEqual(["Builds"]);
+    expect(nav.getAllByRole("link").map((el) => el.textContent)).toEqual(["Builds", "Ammo"]);
     expect(nav.getByRole("link", { name: "Builds" })).toHaveAttribute("href", "/builds");
     expect(screen.getByRole("link", { name: "Set your level" })).toHaveAttribute(
       "href",
@@ -51,6 +51,14 @@ describe("__root shell (header, footer)", () => {
       ).toHaveAttribute("aria-current", "page");
     },
   );
+
+  it("marks Ammo as the current page on /ammo", async () => {
+    await renderRoute("/ammo");
+    const current = within(screen.getByRole("navigation"))
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("aria-current") === "page");
+    expect(current.map((link) => link.textContent)).toEqual(["Ammo"]);
+  });
 
   it.each(["/", "/profile"])("marks nothing as current on %s", async (path) => {
     await renderRoute(path);

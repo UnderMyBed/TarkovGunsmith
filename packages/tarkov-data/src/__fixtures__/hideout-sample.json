@@ -1,0 +1,213 @@
+{
+  "document": {
+    "data": {
+      "5d484fda654e7600681d9315": {
+        "id": "5d484fda654e7600681d9315",
+        "name": "hideout_area_10_name",
+        "normalizedName": "workbench",
+        "areaType": 10,
+        "levels": [
+          {
+            "id": "5d484fda654e7600681d9315-1",
+            "level": 1,
+            "constructionTime": 0,
+            "traderRequirements": [],
+            "stationLevelRequirements": [],
+            "itemRequirements": [
+              {
+                "id": "5d484fda654e7600681d9315-1-0",
+                "item": "57347c77245977448d35f6e2",
+                "count": 2,
+                "attributes": {
+                  "foundInRaid": false
+                }
+              },
+              {
+                "id": "5d484fda654e7600681d9315-1-1",
+                "item": "57347c5b245977448d35f6e1",
+                "count": 2,
+                "attributes": {
+                  "foundInRaid": false
+                }
+              },
+              {
+                "id": "5d484fda654e7600681d9315-1-2",
+                "item": "544fb5454bdc2df8738b456a",
+                "count": 1,
+                "attributes": {
+                  "foundInRaid": false
+                }
+              }
+            ],
+            "skillRequirements": [],
+            "bonuses": [
+              {
+                "type": "UnlockWeaponRepair",
+                "name": "hideout_UnlockWeaponRepair",
+                "value": 1,
+                "passive": true,
+                "production": false
+              }
+            ],
+            "description": "hideout_area_10_stage_1_description"
+          },
+          {
+            "id": "5d484fda654e7600681d9315-2",
+            "level": 2,
+            "constructionTime": 3600,
+            "traderRequirements": [],
+            "stationLevelRequirements": [
+              {
+                "id": "5d484fda654e7600681d9315-2-0",
+                "station": "5d494a205b56502f18c98a06",
+                "level": 1
+              },
+              {
+                "id": "5d484fda654e7600681d9315-2-4",
+                "station": "5d484fda654e7600681d9315",
+                "level": 1
+              }
+            ],
+            "itemRequirements": [
+              {
+                "id": "5d484fda654e7600681d9315-2-1",
+                "item": "590c2e1186f77425357b6124",
+                "count": 3,
+                "attributes": {
+                  "foundInRaid": false
+                }
+              },
+              {
+                "id": "5d484fda654e7600681d9315-2-2",
+                "item": "59e35de086f7741778269d84",
+                "count": 2,
+                "attributes": {
+                  "foundInRaid": false
+                }
+              },
+              {
+                "id": "5d484fda654e7600681d9315-2-3",
+                "item": "57347c5b245977448d35f6e1",
+                "count": 10,
+                "attributes": {
+                  "foundInRaid": false
+                }
+              },
+              {
+                "id": "5d484fda654e7600681d9315-2-5",
+                "item": "5d1c819a86f774771b0acd6c",
+                "count": 3,
+                "attributes": {
+                  "foundInRaid": false
+                }
+              },
+              {
+                "id": "5d484fda654e7600681d9315-2-6",
+                "item": "62a0a0bb621468534a797ad5",
+                "count": 1,
+                "attributes": {
+                  "foundInRaid": false
+                }
+              }
+            ],
+            "skillRequirements": [],
+            "bonuses": [
+              {
+                "type": "RepairWeaponBonus",
+                "name": "hideout_RepairWeaponBonus",
+                "value": 0.03,
+                "passive": true,
+                "production": false
+              }
+            ],
+            "description": "hideout_area_10_stage_2_description"
+          },
+          {
+            "id": "5d484fda654e7600681d9315-3",
+            "level": 3,
+            "constructionTime": 39604,
+            "traderRequirements": [],
+            "stationLevelRequirements": [
+              {
+                "id": "5d484fda654e7600681d9315-3-0",
+                "station": "5d3b396e33c48f02b81cd9f3",
+                "level": 2
+              },
+              {
+                "id": "5d484fda654e7600681d9315-3-1",
+                "station": "5d484fc0654e76006657e0ab",
+                "level": 2
+              },
+              {
+                "id": "5d484fda654e7600681d9315-3-3",
+                "station": "5d484fda654e7600681d9315",
+                "level": 2
+              }
+            ],
+            "itemRequirements": [
+              {
+                "id": "5d484fda654e7600681d9315-3-2",
+                "item": "5449016a4bdc2d6f028b456f",
+                "count": 395000,
+                "attributes": {
+                  "foundInRaid": false
+                }
+              },
+              {
+                "id": "5d484fda654e7600681d9315-3-4",
+                "item": "5af04b6486f774195a3ebb49",
+                "count": 2,
+                "attributes": {
+                  "foundInRaid": true
+                }
+              },
+              {
+                "id": "5d484fda654e7600681d9315-3-5",
+                "item": "5bc9b355d4351e6d1509862a",
+                "count": 1,
+                "attributes": {
+                  "foundInRaid": true
+                }
+              },
+              {
+                "id": "5d484fda654e7600681d9315-3-6",
+                "item": "60391a8b3364dc22b04d0ce5",
+                "count": 5,
+                "attributes": {
+                  "foundInRaid": false
+                }
+              }
+            ],
+            "skillRequirements": [],
+            "bonuses": [
+              {
+                "type": "RepairWeaponBonus",
+                "name": "hideout_RepairWeaponBonus",
+                "value": 0.06,
+                "passive": true,
+                "production": false
+              }
+            ],
+            "description": "hideout_area_10_stage_3_description"
+          }
+        ],
+        "imageLink": "https://assets.tarkov.dev/station-workbench.png"
+      }
+    },
+    "translations": [
+      "$.data.*.name",
+      "$.data.*.levels[*].description",
+      "$.data.*.levels[*].skillRequirements[*].skill",
+      "$.data.*.levels[*].bonuses[*].name",
+      "$.data.*.levels[*].bonuses[*].skill"
+    ]
+  },
+  "lang": {
+    "hideout_area_10_name": "Workbench",
+    "hideout_UnlockWeaponRepair": "Unlocks weapon repair via repair kits",
+    "hideout_area_10_stage_1_description": "Everybody needs a place to work with their tools. A simple workbench allows you to do the basic modifications of your weapon and disassembling various technical parts.",
+    "hideout_RepairWeaponBonus": "Reduces weapon repair cost using repair kits",
+    "hideout_area_10_stage_2_description": "A workplace equipped with everything necessary for the production of simple ammunition and more complex technical tasks required to improve your hideout.",
+    "hideout_area_10_stage_3_description": "A full-fledged table of the gunsmithing master. It allows you to produce more advanced cartridges and engage in high-tech tasks, assembly and disassembly of complex electronic devices and mechanical systems."
+  }
+}

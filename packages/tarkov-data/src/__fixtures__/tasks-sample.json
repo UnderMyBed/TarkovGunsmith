@@ -2612,6 +2612,971 @@
           "lightkeeperRequired": false,
           "taskImageLink": "https://assets.tarkov.dev/5b47825886f77468074618d3.webp",
           "map": null
+        },
+        "63a9b229813bba58a50c9ee5": {
+          "id": "63a9b229813bba58a50c9ee5",
+          "name": "63a9b229813bba58a50c9ee5 name",
+          "trader": "5935c25fb3acc3127c3d8cd9",
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Worst_Job_in_the_World",
+          "minPlayerLevel": 37,
+          "taskRequirements": [],
+          "traderRequirements": [
+            {
+              "id": "6a5cd69e8fdc18585e3a8bc0",
+              "requirementType": "level",
+              "compareMethod": ">=",
+              "value": 4,
+              "trader": "5935c25fb3acc3127c3d8cd9"
+            }
+          ],
+          "objectives": [
+            {
+              "id": "63a9b229813bba58a50c9ee6",
+              "description": "63a9b229813bba58a50c9ee6",
+              "type": "shoot",
+              "count": 30,
+              "optional": false,
+              "shotType": "kill",
+              "bodyParts": [],
+              "usingWeapon": [
+                "5447a9cd4bdc2dbd208b4567",
+                "5c07c60e0db834002330051f",
+                "5d43021ca4b9362eab4b5e25",
+                "6895bb82c4519957df062f82",
+                "68a639748e1fe612970728e9",
+                "68a6399922b1e0bd360afe56"
+              ],
+              "usingWeaponMods": [],
+              "distance": {
+                "value": 100,
+                "compareMethod": ">="
+              },
+              "timeFromHour": 0,
+              "timeUntilHour": 0,
+              "wearing": [],
+              "notWearing": [],
+              "enemyHealthEffect": null,
+              "targetNames": ["Any"],
+              "playerHealthEffect": null,
+              "zones": [],
+              "maps": [
+                "5704e5fad2720bc05b8b4567",
+                "5704e4dad2720bb55b8b4567",
+                "5704e554d2720bac5b8b456e",
+                "65b8d6f5cdde2479cb2a3125",
+                "653e6760052c01c1c805532f"
+              ]
+            }
+          ],
+          "failConditions": [],
+          "startRewards": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "finishRewards": {
+            "traderStanding": [
+              {
+                "standing": 1.5,
+                "trader": "5935c25fb3acc3127c3d8cd9"
+              }
+            ],
+            "items": [
+              {
+                "item": "5696686a4bdc2da3298b456a",
+                "count": 2750,
+                "attributes": {}
+              },
+              {
+                "item": "619bdfd4c9546643a67df6fa",
+                "count": 1,
+                "attributes": {}
+              }
+            ],
+            "offerUnlock": [
+              {
+                "id": "63a9f767ad5cc12f22162055",
+                "level": 3,
+                "item": "6357c98711fb55120211f7e1",
+                "count": 1,
+                "contains": [],
+                "attributes": [],
+                "trader": "5935c25fb3acc3127c3d8cd9"
+              },
+              {
+                "id": "63a9f76dda7999196148ba82",
+                "level": 3,
+                "item": "5ede475b549eed7c6d5c18fb",
+                "count": 1,
+                "contains": [],
+                "attributes": [],
+                "trader": "5935c25fb3acc3127c3d8cd9"
+              },
+              {
+                "id": "6a70721d0da5e5d60a894e35",
+                "level": 4,
+                "item": "5e00c1ad86f774747333222c",
+                "count": 1,
+                "contains": [],
+                "attributes": [],
+                "trader": "5935c25fb3acc3127c3d8cd9"
+              }
+            ],
+            "skillLevelReward": [
+              {
+                "level": 4,
+                "skill": "DMR"
+              },
+              {
+                "level": 2,
+                "skill": "AimDrills"
+              }
+            ],
+            "traderUnlock": [],
+            "craftUnlock": [
+              {
+                "level": 3,
+                "station": "5d484fda654e7600681d9315",
+                "item": "5fd20ff893a8961fc660a954",
+                "count": 50
+              }
+            ],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "failureOutcome": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "restartable": false,
+          "experience": 65000,
+          "factionName": "Any",
+          "neededKeys": [],
+          "availableDelaySecondsMin": 0,
+          "availableDelaySecondsMax": 0,
+          "otherRequirements": [],
+          "normalizedName": "worst-job-in-the-world",
+          "kappaRequired": false,
+          "lightkeeperRequired": false,
+          "taskImageLink": "https://assets.tarkov.dev/63a9b229813bba58a50c9ee5.webp",
+          "map": null
+        },
+        "60e71ce009d7c801eb0c0ec6": {
+          "id": "60e71ce009d7c801eb0c0ec6",
+          "name": "60e71ce009d7c801eb0c0ec6 name",
+          "trader": "5935c25fb3acc3127c3d8cd9",
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Special_Equipment",
+          "minPlayerLevel": 0,
+          "taskRequirements": [],
+          "traderRequirements": [],
+          "objectives": [
+            {
+              "id": "60e7434ed1a062318d3d2260",
+              "description": "60e7434ed1a062318d3d2260",
+              "type": "findItem",
+              "count": 5,
+              "optional": false,
+              "items": ["5c05300686f7746dce784e5d"],
+              "dogTagLevel": 0,
+              "maxDurability": 100,
+              "minDurability": 0,
+              "foundInRaid": true,
+              "zones": [],
+              "maps": []
+            },
+            {
+              "id": "60e74302d1a062318d3d225f",
+              "description": "60e74302d1a062318d3d225f",
+              "type": "giveItem",
+              "count": 5,
+              "optional": false,
+              "items": ["5c05300686f7746dce784e5d"],
+              "dogTagLevel": 0,
+              "maxDurability": 100,
+              "minDurability": 0,
+              "foundInRaid": true
+            },
+            {
+              "id": "60e7436675131b4e61703b7b",
+              "description": "60e7436675131b4e61703b7b",
+              "type": "findItem",
+              "count": 5,
+              "optional": false,
+              "items": ["5c052fb986f7746b2101e909"],
+              "dogTagLevel": 0,
+              "maxDurability": 100,
+              "minDurability": 0,
+              "foundInRaid": true,
+              "zones": [],
+              "maps": []
+            },
+            {
+              "id": "60e7432875131b4e61703b7a",
+              "description": "60e7432875131b4e61703b7a",
+              "type": "giveItem",
+              "count": 5,
+              "optional": false,
+              "items": ["5c052fb986f7746b2101e909"],
+              "dogTagLevel": 0,
+              "maxDurability": 100,
+              "minDurability": 0,
+              "foundInRaid": true
+            },
+            {
+              "id": "60e7439975131b4e61703b7c",
+              "description": "60e7439975131b4e61703b7c",
+              "type": "findItem",
+              "count": 5,
+              "optional": false,
+              "items": ["5c05308086f7746b2101e90b"],
+              "dogTagLevel": 0,
+              "maxDurability": 100,
+              "minDurability": 0,
+              "foundInRaid": true,
+              "zones": [],
+              "maps": []
+            },
+            {
+              "id": "60e7449875131b4e61703b7e",
+              "description": "60e7449875131b4e61703b7e",
+              "type": "giveItem",
+              "count": 5,
+              "optional": false,
+              "items": ["5c05308086f7746b2101e90b"],
+              "dogTagLevel": 0,
+              "maxDurability": 100,
+              "minDurability": 0,
+              "foundInRaid": true
+            },
+            {
+              "id": "60e743cd0367e10a450f780e",
+              "description": "60e743cd0367e10a450f780e",
+              "type": "findItem",
+              "count": 5,
+              "optional": false,
+              "items": ["5c052f6886f7746b1e3db148"],
+              "dogTagLevel": 0,
+              "maxDurability": 100,
+              "minDurability": 0,
+              "foundInRaid": true,
+              "zones": [],
+              "maps": []
+            },
+            {
+              "id": "60e744c9d1a062318d3d2262",
+              "description": "60e744c9d1a062318d3d2262",
+              "type": "giveItem",
+              "count": 5,
+              "optional": false,
+              "items": ["5c052f6886f7746b1e3db148"],
+              "dogTagLevel": 0,
+              "maxDurability": 100,
+              "minDurability": 0,
+              "foundInRaid": true
+            },
+            {
+              "id": "62a70191a9a0ea77981b57d9",
+              "description": "62a70191a9a0ea77981b57d9",
+              "type": "findItem",
+              "count": 4,
+              "optional": false,
+              "items": ["62a0a16d0b9d3c46de5b6e97"],
+              "dogTagLevel": 0,
+              "maxDurability": 100,
+              "minDurability": 0,
+              "foundInRaid": true,
+              "zones": [],
+              "maps": []
+            },
+            {
+              "id": "62a7019ea9a0ea77981b57da",
+              "description": "62a7019ea9a0ea77981b57da",
+              "type": "giveItem",
+              "count": 4,
+              "optional": false,
+              "items": ["62a0a16d0b9d3c46de5b6e97"],
+              "dogTagLevel": 0,
+              "maxDurability": 100,
+              "minDurability": 0,
+              "foundInRaid": true
+            }
+          ],
+          "failConditions": [],
+          "startRewards": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "finishRewards": {
+            "traderStanding": [
+              {
+                "standing": 1.5,
+                "trader": "5935c25fb3acc3127c3d8cd9"
+              }
+            ],
+            "items": [
+              {
+                "item": "5696686a4bdc2da3298b456a",
+                "count": 2750,
+                "attributes": {}
+              }
+            ],
+            "offerUnlock": [
+              {
+                "id": "63a1d61fab6bb51044344bf6",
+                "level": 4,
+                "item": "5c0a840b86f7742ffa4f2482",
+                "count": 1,
+                "contains": [],
+                "attributes": [],
+                "trader": "5935c25fb3acc3127c3d8cd9"
+              }
+            ],
+            "skillLevelReward": [
+              {
+                "level": 4,
+                "skill": "Pistol"
+              },
+              {
+                "level": 4,
+                "skill": "Revolver"
+              }
+            ],
+            "traderUnlock": [],
+            "craftUnlock": [
+              {
+                "level": 3,
+                "station": "5d484fda654e7600681d9315",
+                "item": "54527ac44bdc2d36668b4567",
+                "count": 90
+              }
+            ],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "failureOutcome": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "restartable": false,
+          "experience": 65000,
+          "factionName": "Any",
+          "neededKeys": [],
+          "availableDelaySecondsMin": 0,
+          "availableDelaySecondsMax": 0,
+          "otherRequirements": [
+            {
+              "id": "6a62912d9709ae6226d37e53",
+              "type": "globalVariable",
+              "variableId": "6a5ba4c57cbb93b629051591",
+              "compareMethod": ">=",
+              "value": 3
+            }
+          ],
+          "normalizedName": "special-equipment",
+          "kappaRequired": false,
+          "lightkeeperRequired": false,
+          "taskImageLink": "https://assets.tarkov.dev/60e71ce009d7c801eb0c0ec6.webp",
+          "map": null
+        },
+        "5d25d2c186f77443e35162e5": {
+          "id": "5d25d2c186f77443e35162e5",
+          "name": "5d25d2c186f77443e35162e5 name",
+          "trader": "5c0647fdd443bc2504c2d371",
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/The_Survivalist_Path_-_Cold_Blooded",
+          "minPlayerLevel": 17,
+          "taskRequirements": [
+            {
+              "task": "5d25e2d886f77442734d335e",
+              "status": ["complete"]
+            }
+          ],
+          "traderRequirements": [],
+          "objectives": [
+            {
+              "id": "5d25d4e786f77442734d335d",
+              "description": "5d25d4e786f77442734d335d",
+              "type": "shoot",
+              "count": 2,
+              "optional": false,
+              "bodyParts": ["QuestCondition/Elimination/Kill/BodyPart/Head"],
+              "effects": ["Tremor"],
+              "shotType": "kill",
+              "usingWeapon": [],
+              "usingWeaponMods": [],
+              "distance": {
+                "value": 0,
+                "compareMethod": ">="
+              },
+              "timeFromHour": 0,
+              "timeUntilHour": 0,
+              "wearing": [],
+              "notWearing": [],
+              "enemyHealthEffect": null,
+              "targetNames": ["AnyPmc"],
+              "playerHealthEffect": {
+                "bodyParts": [
+                  "QuestCondition/Elimination/Kill/BodyPart/Head",
+                  "QuestCondition/Elimination/Kill/BodyPart/Chest",
+                  "QuestCondition/Elimination/Kill/BodyPart/Stomach",
+                  "QuestCondition/Elimination/Kill/BodyPart/LeftArm",
+                  "QuestCondition/Elimination/Kill/BodyPart/RightArm",
+                  "QuestCondition/Elimination/Kill/BodyPart/LeftLeg",
+                  "QuestCondition/Elimination/Kill/BodyPart/RightLeg"
+                ],
+                "effects": ["Tremor"],
+                "time": {
+                  "value": 0,
+                  "compareMethod": ">="
+                }
+              },
+              "zones": [],
+              "maps": []
+            }
+          ],
+          "failConditions": [],
+          "startRewards": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "finishRewards": {
+            "traderStanding": [],
+            "items": [
+              {
+                "item": "64898838d5b4df6140000a20",
+                "count": 2,
+                "attributes": {}
+              },
+              {
+                "item": "6764089eba9ecbb20a0052f4",
+                "count": 1,
+                "attributes": {}
+              }
+            ],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [
+              {
+                "level": 3,
+                "station": "5d484fda654e7600681d9315",
+                "item": "5d6e68a8a4b9360b6c0d54e2",
+                "count": 50
+              }
+            ],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "failureOutcome": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "restartable": false,
+          "experience": 28000,
+          "factionName": "Any",
+          "neededKeys": [],
+          "availableDelaySecondsMin": 0,
+          "availableDelaySecondsMax": 0,
+          "otherRequirements": [],
+          "normalizedName": "the-survivalist-path-cold-blooded",
+          "kappaRequired": false,
+          "lightkeeperRequired": false,
+          "taskImageLink": "https://assets.tarkov.dev/5d25d2c186f77443e35162e5.webp",
+          "map": null
+        },
+        "60e71bb4e456d449cd47ca75": {
+          "id": "60e71bb4e456d449cd47ca75",
+          "name": "60e71bb4e456d449cd47ca75 name",
+          "trader": "54cb50c76803fa8b248b4571",
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Intimidator",
+          "minPlayerLevel": 0,
+          "taskRequirements": [],
+          "traderRequirements": [],
+          "objectives": [
+            {
+              "id": "60e8650e5d67b234af3d3926",
+              "description": "60e8650e5d67b234af3d3926",
+              "type": "shoot",
+              "count": 40,
+              "optional": false,
+              "shotType": "kill",
+              "bodyParts": ["QuestCondition/Elimination/Kill/BodyPart/Head"],
+              "usingWeapon": [],
+              "usingWeaponMods": [],
+              "distance": {
+                "value": 0,
+                "compareMethod": ">="
+              },
+              "timeFromHour": 0,
+              "timeUntilHour": 0,
+              "wearing": [],
+              "notWearing": [],
+              "enemyHealthEffect": null,
+              "targetNames": ["assaultGroup", "Savage", "Marksman"],
+              "playerHealthEffect": null,
+              "zones": [],
+              "maps": [
+                "69af492a4819ea4ba10a69c5",
+                "5714dbc024597771384a510d",
+                "5704e4dad2720bb55b8b4567",
+                "5704e5fad2720bc05b8b4567",
+                "68236e8153654e8c1200798a",
+                "5704e554d2720bac5b8b456e",
+                "5714dc692459777137212e12",
+                "5704e3c2d2720bac5b8b4567",
+                "56f40101d2720b2a4d8b45d6",
+                "55f2d3fd4bdc2d5f408b4567",
+                "59fc81d786f774390775787e"
+              ]
+            }
+          ],
+          "failConditions": [],
+          "startRewards": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "finishRewards": {
+            "traderStanding": [
+              {
+                "standing": 1.5,
+                "trader": "54cb50c76803fa8b248b4571"
+              }
+            ],
+            "items": [
+              {
+                "item": "64acea16c4eda9354b0226b0",
+                "count": 5,
+                "attributes": {}
+              },
+              {
+                "item": "5449016a4bdc2d6f028b456f",
+                "count": 400000,
+                "attributes": {}
+              }
+            ],
+            "offerUnlock": [],
+            "skillLevelReward": [
+              {
+                "level": 2,
+                "skill": "MagDrills"
+              },
+              {
+                "level": 4,
+                "skill": "SMG"
+              }
+            ],
+            "traderUnlock": [],
+            "craftUnlock": [
+              {
+                "level": 3,
+                "station": "5d484fda654e7600681d9315",
+                "item": "59e0d99486f7744a32234762",
+                "count": 60
+              }
+            ],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "failureOutcome": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "restartable": false,
+          "experience": 65000,
+          "factionName": "Any",
+          "neededKeys": [],
+          "availableDelaySecondsMin": 0,
+          "availableDelaySecondsMax": 0,
+          "otherRequirements": [
+            {
+              "id": "6a3319b26e99b8bc4b9ba19d",
+              "type": "globalVariable",
+              "variableId": "6a326525789ae12ecb0b2807",
+              "compareMethod": ">=",
+              "value": 1
+            }
+          ],
+          "normalizedName": "intimidator",
+          "kappaRequired": false,
+          "lightkeeperRequired": false,
+          "taskImageLink": "https://assets.tarkov.dev/60e71bb4e456d449cd47ca75.webp",
+          "map": null
+        },
+        "59c50c8886f7745fed3193bf": {
+          "id": "59c50c8886f7745fed3193bf",
+          "name": "59c50c8886f7745fed3193bf name",
+          "trader": "54cb50c76803fa8b248b4571",
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/The_Punisher_-_Part_3",
+          "minPlayerLevel": 21,
+          "taskRequirements": [
+            {
+              "task": "59c50a9e86f7745fef66f4ff",
+              "status": ["complete"]
+            }
+          ],
+          "traderRequirements": [
+            {
+              "id": "6a70899e66497c811decb758",
+              "requirementType": "level",
+              "compareMethod": ">=",
+              "value": 3,
+              "trader": "54cb50c76803fa8b248b4571"
+            }
+          ],
+          "objectives": [
+            {
+              "id": "59624d5386f77446b872d5f7",
+              "description": "59624d5386f77446b872d5f7",
+              "type": "shoot",
+              "count": 12,
+              "optional": false,
+              "shotType": "kill",
+              "bodyParts": [],
+              "usingWeapon": [
+                "644674a13d52156624001fbc",
+                "645e0c6b3b381ede770e1cc9",
+                "651450ce0e00edc794068371",
+                "57c44b372459772d2b39b8ce",
+                "6871284e9a353bb50606f3ed",
+                "57838ad32459774a17445cd2"
+              ],
+              "usingWeaponMods": [],
+              "distance": {
+                "value": 0,
+                "compareMethod": ">="
+              },
+              "timeFromHour": 0,
+              "timeUntilHour": 0,
+              "wearing": [],
+              "notWearing": [],
+              "enemyHealthEffect": null,
+              "targetNames": ["assaultGroup", "Savage", "Marksman"],
+              "playerHealthEffect": null,
+              "zones": [],
+              "maps": ["5704e5fad2720bc05b8b4567"]
+            },
+            {
+              "id": "5cb5e2ff86f7746ef64c979b",
+              "description": "5cb5e2ff86f7746ef64c979b",
+              "type": "findItem",
+              "count": 7,
+              "optional": false,
+              "items": ["572b7fa524597762b747ce82"],
+              "dogTagLevel": 0,
+              "maxDurability": 100,
+              "minDurability": 0,
+              "foundInRaid": true,
+              "zones": [],
+              "maps": []
+            },
+            {
+              "id": "59c50f1686f77412ef2c01e7",
+              "description": "59c50f1686f77412ef2c01e7",
+              "type": "giveItem",
+              "count": 7,
+              "optional": false,
+              "items": ["572b7fa524597762b747ce82"],
+              "dogTagLevel": 0,
+              "maxDurability": 100,
+              "minDurability": 0,
+              "foundInRaid": true
+            }
+          ],
+          "failConditions": [],
+          "startRewards": {
+            "traderStanding": [],
+            "items": [
+              {
+                "item": "657eb1fa2ce80354b8259889",
+                "count": 1,
+                "attributes": {}
+              }
+            ],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "finishRewards": {
+            "traderStanding": [],
+            "items": [
+              {
+                "item": "5449016a4bdc2d6f028b456f",
+                "count": 275000,
+                "attributes": {}
+              },
+              {
+                "item": "5649ed104bdc2d3d1c8b458b",
+                "count": 5,
+                "attributes": {}
+              }
+            ],
+            "offerUnlock": [
+              {
+                "id": "6a7089f937e22ebf27a56c48",
+                "level": 3,
+                "item": "5656d7c34bdc2d9d198b4587",
+                "count": 1,
+                "contains": [],
+                "attributes": [],
+                "trader": "54cb50c76803fa8b248b4571"
+              }
+            ],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "failureOutcome": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "restartable": false,
+          "experience": 28000,
+          "factionName": "Any",
+          "neededKeys": [],
+          "availableDelaySecondsMin": 0,
+          "availableDelaySecondsMax": 0,
+          "otherRequirements": [],
+          "normalizedName": "the-punisher-part-3",
+          "kappaRequired": false,
+          "lightkeeperRequired": false,
+          "taskImageLink": "https://assets.tarkov.dev/59c50c8886f7745fed3193bf.webp",
+          "map": "5704e5fad2720bc05b8b4567"
+        },
+        "5c0be13186f7746f016734aa": {
+          "id": "5c0be13186f7746f016734aa",
+          "name": "5c0be13186f7746f016734aa name",
+          "trader": "5a7c2eca46aef81a7ca2145d",
+          "wikiLink": "https://escapefromtarkov.fandom.com/wiki/Psycho_Sniper",
+          "minPlayerLevel": 40,
+          "taskRequirements": [],
+          "traderRequirements": [
+            {
+              "id": "6a3d2a5d0eb870511f3cb8d7",
+              "requirementType": "level",
+              "compareMethod": ">=",
+              "value": 4,
+              "trader": "5a7c2eca46aef81a7ca2145d"
+            }
+          ],
+          "objectives": [
+            {
+              "id": "64b67c6358b5637e2d71a655",
+              "description": "64b67c6358b5637e2d71a655",
+              "type": "shoot",
+              "count": 15,
+              "optional": false,
+              "shotType": "kill",
+              "bodyParts": [],
+              "usingWeapon": [
+                "627e14b21713922ded6f2c15",
+                "5bfd297f0db834001a669119",
+                "5ae08f0a5acfc408fb1398a1",
+                "55801eed4bdc2d89578b4588",
+                "588892092459774ac91d4b11",
+                "5de652c31b7e3716273428be",
+                "5df24cf80dee1b22f862e9bc",
+                "5bfea6e90db834001b7347f3",
+                "673cab3e03c6a20581028bc1",
+                "67c6de3ce39861860909e8e5",
+                "61f7c9e189e6fb1a5e3ea78d"
+              ],
+              "usingWeaponMods": [],
+              "distance": {
+                "value": 0,
+                "compareMethod": ">="
+              },
+              "timeFromHour": 0,
+              "timeUntilHour": 0,
+              "wearing": [],
+              "notWearing": [],
+              "enemyHealthEffect": null,
+              "targetNames": ["Any"],
+              "playerHealthEffect": null,
+              "zones": [],
+              "maps": []
+            }
+          ],
+          "failConditions": [
+            {
+              "id": "64b67fcd3e349c7dbd06bd16",
+              "description": "64b67fcd3e349c7dbd06bd16",
+              "type": "extract",
+              "count": 1,
+              "optional": false,
+              "exitStatus": ["ExpBonusKilled", "ExpBonusMissingInAction", "ExpBonusLeft"],
+              "maps": []
+            }
+          ],
+          "startRewards": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "finishRewards": {
+            "traderStanding": [
+              {
+                "standing": 1.5,
+                "trader": "5a7c2eca46aef81a7ca2145d"
+              }
+            ],
+            "items": [
+              {
+                "item": "657024cecfc010a0f5006a0a",
+                "count": 3,
+                "attributes": {}
+              },
+              {
+                "item": "5449016a4bdc2d6f028b456f",
+                "count": 400000,
+                "attributes": {}
+              }
+            ],
+            "offerUnlock": [
+              {
+                "id": "6a66a91b6d8cf168f121c700",
+                "level": 4,
+                "item": "5ba2678ad4351e44f824b344",
+                "count": 1,
+                "contains": [],
+                "attributes": [],
+                "trader": "5a7c2eca46aef81a7ca2145d"
+              }
+            ],
+            "skillLevelReward": [
+              {
+                "level": 4,
+                "skill": "TroubleShooting"
+              },
+              {
+                "level": 4,
+                "skill": "Sniper"
+              }
+            ],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "failureOutcome": {
+            "traderStanding": [],
+            "items": [],
+            "offerUnlock": [],
+            "skillLevelReward": [],
+            "traderUnlock": [],
+            "craftUnlock": [],
+            "achievement": [],
+            "customization": [],
+            "traderDialogueUnlock": [],
+            "locationUnlock": []
+          },
+          "restartable": true,
+          "experience": 65000,
+          "factionName": "Any",
+          "neededKeys": [],
+          "availableDelaySecondsMin": 0,
+          "availableDelaySecondsMax": 0,
+          "otherRequirements": [],
+          "normalizedName": "psycho-sniper",
+          "kappaRequired": false,
+          "lightkeeperRequired": false,
+          "taskImageLink": "https://assets.tarkov.dev/5c0be13186f7746f016734aa.webp",
+          "map": null
         }
       }
     },
@@ -2689,6 +3654,41 @@
     "63987b49cd51826f7a069b85": "Modify an M700 to comply with the given specifications",
     "63987b9c05aa481907106505": "Modify an M1911 to comply with the given specifications",
     "5b47825886f77468074618d3 name": "Gunsmith Master - Part 9",
-    "5b4783ba86f7744d1c353185": "Modify an M4A1 to comply with the given specifications"
+    "5b4783ba86f7744d1c353185": "Modify an M4A1 to comply with the given specifications",
+    "63a9b229813bba58a50c9ee5 name": "Worst Job in the World",
+    "63a9b229813bba58a50c9ee6": "Eliminate any target with AR-15 weapons from over 100 meters away on Reserve, Lighthouse, Shoreline, or Ground Zero",
+    "60e71ce009d7c801eb0c0ec6 name": "Special Equipment",
+    "60e7434ed1a062318d3d2260": "Find the item in raid: VPX Flash Storage Module",
+    "60e74302d1a062318d3d225f": "Hand over the items",
+    "60e7436675131b4e61703b7b": "Find the item in raid: UHF RFID Reader",
+    "60e7432875131b4e61703b7a": "Hand over the items",
+    "60e7439975131b4e61703b7c": "Find the item in raid: Virtex programmable processor",
+    "60e7449875131b4e61703b7e": "Hand over the items",
+    "60e743cd0367e10a450f780e": "Find the item in raid: Military COFDM Wireless Signal Transmitter",
+    "60e744c9d1a062318d3d2262": "Hand over the items",
+    "62a70191a9a0ea77981b57d9": "Find the item in raid: Military flash drive",
+    "62a7019ea9a0ea77981b57da": "Hand over the items",
+    "5d25d2c186f77443e35162e5 name": "The Survivalist Path - Cold Blooded",
+    "5d25d4e786f77442734d335d": "Eliminate PMC operatives with headshots while suffering from the Tremor status effect",
+    "QuestCondition/Elimination/Kill/BodyPart/Head": "head",
+    "Tremor": "Tremor",
+    "AnyPmc": "any PMC operatives",
+    "QuestCondition/Elimination/Kill/BodyPart/Chest": "thorax",
+    "QuestCondition/Elimination/Kill/BodyPart/Stomach": "stomach",
+    "QuestCondition/Elimination/Kill/BodyPart/LeftArm": "left arm",
+    "QuestCondition/Elimination/Kill/BodyPart/RightArm": "right arm",
+    "QuestCondition/Elimination/Kill/BodyPart/LeftLeg": "left leg",
+    "QuestCondition/Elimination/Kill/BodyPart/RightLeg": "right leg",
+    "60e71bb4e456d449cd47ca75 name": "Intimidator",
+    "60e8650e5d67b234af3d3926": "Eliminate Scavs with headshots",
+    "assaultGroup": "Scav",
+    "Savage": "Scavs",
+    "Marksman": "Sniper",
+    "59c50c8886f7745fed3193bf name": "The Punisher - Part 3",
+    "59624d5386f77446b872d5f7": "Eliminate Scavs with 9x39 caliber weapons on Reserve",
+    "5cb5e2ff86f7746ef64c979b": "Find the item in raid: Lower half-mask",
+    "59c50f1686f77412ef2c01e7": "Hand over the items",
+    "5c0be13186f7746f016734aa name": "Psycho Sniper",
+    "64b67c6358b5637e2d71a655": "Eliminate any target with a bolt-action rifle without dying"
   }
 }

@@ -1,9 +1,11 @@
 /**
- * Writes the Builder's game data into `public/data/`, where Vite copies it into the deploy:
+ * Writes the site's game data into `public/data/`, where Vite copies it into the deploy:
  *
  *   - `builder-snapshot.json` — weapons, parts, slots and unpriced offers; the SPA loads it.
  *   - `builder-prices.json`   — prices as of the same documents; only the OG card Functions
  *                               read it.
+ *   - `ammo.json`             — rounds and how to get them, vests, plates and guns; the SPA
+ *                               loads it for the Ammo page.
  *
  * `TARKOV_SNAPSHOT_SOURCE` picks the documents:
  *
@@ -15,8 +17,9 @@
  *     connect or a 5xx response is retried once.
  *
  * Generation is strict: any record that no longer matches the schemas fails the build with
- * every problem listed, rather than shipping a snapshot with rows missing. So does a snapshot
- * over `SNAPSHOT_BUDGET`; the release deploy runs this script, so the budget is a deploy gate.
+ * every problem listed, rather than shipping a file with rows missing. So does a file
+ * over its budget (`SNAPSHOT_BUDGET`, `AMMO_BUDGET`); the release deploy runs this script, so
+ * the budgets are a deploy gate.
  *
  *   TARKOV_SNAPSHOT_SOURCE=upstream pnpm exec tsx scripts/builder-snapshot.ts
  *   pnpm exec tsx scripts/builder-snapshot.ts --default-source=upstream
@@ -24,9 +27,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import {
+  AMMO_BUDGET,
+  buildAmmoData,
   buildBuilderSnapshot,
   createTarkovClient,
-  fetchSnapshotDocuments,
+  fetchAmmoDocuments,
   packSnapshot,
   SNAPSHOT_BUDGET,
   SnapshotDriftError,
@@ -74,6 +79,21 @@ function write(name: string, value: unknown): { raw: number; gzip: number } {
   return { raw, gzip };
 }
 
+/** Throw when a file is over its budget. `folder` holds the budget, under packages/tarkov-data/src. */
+function checkBudget(
+  name: string,
+  size: { raw: number; gzip: number },
+  budget: { rawBytes: number; gzipBytes: number },
+  folder: string,
+): void {
+  if (size.raw <= budget.rawBytes && size.gzip <= budget.gzipBytes) return;
+  throw new Error(
+    `${name} is ${kb(size.raw)} raw / ${kb(size.gzip)} gzip, over the budget of ` +
+      `${kb(budget.rawBytes)} raw / ${kb(budget.gzipBytes)} gzip ` +
+      `(packages/tarkov-data/src/${folder}/limits.ts)`,
+  );
+}
+
 async function main(): Promise<void> {
   const source = chooseSource();
   // Translations are required: without them every name would ship as its key.
@@ -83,21 +103,20 @@ async function main(): Promise<void> {
     undefined,
     { requireTranslations: true },
   );
-  process.stdout.write(`builder snapshot: reading ${source} documents\n`);
-  const { snapshot, prices } = buildBuilderSnapshot(await fetchSnapshotDocuments(client), source);
+  process.stdout.write(`game data: reading ${source} documents\n`);
+  const documents = await fetchAmmoDocuments(client);
+  const { snapshot, prices } = buildBuilderSnapshot(documents, source);
+  const ammo = buildAmmoData(documents, source);
   mkdirSync(OUT_DIR, { recursive: true });
-  const size = write("builder-snapshot.json", packSnapshot(snapshot));
+  const snapshotSize = write("builder-snapshot.json", packSnapshot(snapshot));
   write("builder-prices.json", prices);
+  const ammoSize = write("ammo.json", ammo);
   process.stdout.write(
-    `  ${snapshot.weapons.length} weapons, ${snapshot.parts.length} parts, data as of ${snapshot.dataAsOf}\n`,
+    `  ${snapshot.weapons.length} weapons, ${snapshot.parts.length} parts, ` +
+      `${ammo.rounds.length} rounds, data as of ${snapshot.dataAsOf}\n`,
   );
-  if (size.raw > SNAPSHOT_BUDGET.rawBytes || size.gzip > SNAPSHOT_BUDGET.gzipBytes) {
-    throw new Error(
-      `builder-snapshot.json is ${kb(size.raw)} raw / ${kb(size.gzip)} gzip, over the ` +
-        `budget of ${kb(SNAPSHOT_BUDGET.rawBytes)} raw / ${kb(SNAPSHOT_BUDGET.gzipBytes)} gzip ` +
-        `(SNAPSHOT_BUDGET in packages/tarkov-data/src/snapshot/limits.ts)`,
-    );
-  }
+  checkBudget("builder-snapshot.json", snapshotSize, SNAPSHOT_BUDGET, "snapshot");
+  checkBudget("ammo.json", ammoSize, AMMO_BUDGET, "ammo-data");
 }
 
 try {
@@ -106,7 +125,7 @@ try {
   process.stderr.write(
     error instanceof SnapshotDriftError
       ? `${error.message}\n`
-      : `builder snapshot failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+      : `game data failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
   );
   process.exit(1);
 }

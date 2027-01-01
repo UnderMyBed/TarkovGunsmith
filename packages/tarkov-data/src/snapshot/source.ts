@@ -5,16 +5,20 @@ import {
   type PriceReply,
   type PriceRequest,
 } from "../prices/fetch.js";
+import { parseAmmoData } from "../ammo-data/load.js";
+import type { AmmoData } from "../ammo-data/types.js";
 import { parseBuilderSnapshot } from "./load.js";
 import type { BuilderPrices, BuilderSnapshot } from "./types.js";
 import { snapshotPriceIds } from "./views.js";
 
-/** Where the Builder's hooks get game data and prices from. */
+/** Where the game data hooks get game data and prices from. */
 export interface BuilderDataSource {
   /** The build-time snapshot. Loaded once per page. */
   snapshot(): Promise<BuilderSnapshot>;
   /** Live prices for every id the snapshot's offers depend on, and their age. */
   prices(): Promise<LivePrices>;
+  /** The Ammo page's data. Loaded once per page, when first asked for. */
+  ammo(): Promise<AmmoData>;
 }
 
 /** The part of a `Worker` the price transport uses; a real `Worker` is one. */
@@ -43,6 +47,8 @@ export function memoryFetchedAtStore(): FetchedAtStore {
 export interface BuilderDataSourceOptions {
   /** Where the snapshot is served, e.g. `/data/builder-snapshot.json`. */
   readonly snapshotUrl: string;
+  /** Where the ammo data is served, e.g. `/data/ammo.json`. */
+  readonly ammoUrl: string;
   /** The raw upstream items document prices are read from. */
   readonly itemsUrl: string;
   readonly fetchImpl?: typeof fetch;
@@ -94,13 +100,37 @@ export function requestPricesFromWorker(
   });
 }
 
+/** Load a generated file once. A rejection is not kept, so a failed load can be tried again. */
+function loadOnce<T>(
+  url: string,
+  doFetch: typeof fetch,
+  parse: (json: unknown) => T,
+): () => Promise<T> {
+  let loaded: Promise<T> | undefined;
+  return () => {
+    if (loaded !== undefined) return loaded;
+    const promise = (async () => {
+      const response = await doFetch(url, { headers: { Accept: "application/json" } });
+      if (!response.ok) {
+        throw new Error(`Failed to load game data: ${response.status} ${response.statusText}`);
+      }
+      return parse(await response.json());
+    })();
+    promise.catch(() => {
+      loaded = undefined;
+    });
+    loaded = promise;
+    return promise;
+  };
+}
+
 /**
  * The SPA's data source.
  *
- * The snapshot comes from the site itself. Prices come from upstream's `items` document,
- * fetched without its `_en` translations — no price field is translated — and reduced to a
- * price table for the snapshot's ids: in a Web Worker when one is given, so the 17 MB parse
- * never runs on the main thread.
+ * The snapshot and the ammo data come from the site itself. Prices come from upstream's `items`
+ * document, fetched without its `_en` translations — no price field is translated — and reduced
+ * to a price table for the snapshot's ids: in a Web Worker when one is given, so the 17 MB
+ * parse never runs on the main thread.
  *
  * A rejection is never cached, so a failed load retries on the next request instead of
  * sticking for the life of the page.
@@ -108,6 +138,7 @@ export function requestPricesFromWorker(
 export function createBuilderDataSource(options: BuilderDataSourceOptions): BuilderDataSource {
   const {
     snapshotUrl,
+    ammoUrl,
     itemsUrl,
     fetchImpl,
     priceTtlMs = 3_600_000,
@@ -117,24 +148,9 @@ export function createBuilderDataSource(options: BuilderDataSourceOptions): Buil
   const doFetch: typeof fetch = (input, init) =>
     fetchImpl !== undefined ? fetchImpl(input, init) : fetch(input, init);
 
-  let snapshotPromise: Promise<BuilderSnapshot> | undefined;
+  const snapshot = loadOnce(snapshotUrl, doFetch, parseBuilderSnapshot);
+  const ammo = loadOnce(ammoUrl, doFetch, parseAmmoData);
   let priceEntry: { at: number; promise: Promise<LivePrices> } | undefined;
-
-  const snapshot = (): Promise<BuilderSnapshot> => {
-    if (snapshotPromise !== undefined) return snapshotPromise;
-    const promise = (async () => {
-      const response = await doFetch(snapshotUrl, { headers: { Accept: "application/json" } });
-      if (!response.ok) {
-        throw new Error(`Failed to load game data: ${response.status} ${response.statusText}`);
-      }
-      return parseBuilderSnapshot(await response.json());
-    })();
-    promise.catch(() => {
-      snapshotPromise = undefined;
-    });
-    snapshotPromise = promise;
-    return promise;
-  };
 
   const prices = (): Promise<LivePrices> => {
     const now = Date.now();
@@ -162,18 +178,26 @@ export function createBuilderDataSource(options: BuilderDataSourceOptions): Buil
     return promise;
   };
 
-  return { snapshot, prices };
+  return { snapshot, prices, ammo };
 }
 
-/** A data source over values already in hand — tests, and tools that built a snapshot. */
+/** A data source over values already in hand, for tests. Without `ammo`, asking for it fails. */
 export function staticBuilderDataSource(
   snapshot: BuilderSnapshot,
   prices: BuilderPrices,
+  ammo?: AmmoData,
 ): BuilderDataSource {
   const live: LivePrices = {
     table: prices.prices,
     asOf: prices.dataAsOf,
     fetchedAt: Date.parse(prices.dataAsOf),
   };
-  return { snapshot: () => Promise.resolve(snapshot), prices: () => Promise.resolve(live) };
+  return {
+    snapshot: () => Promise.resolve(snapshot),
+    prices: () => Promise.resolve(live),
+    ammo: () =>
+      ammo === undefined
+        ? Promise.reject(new Error("This data source was given no ammo data"))
+        : Promise.resolve(ammo),
+  };
 }

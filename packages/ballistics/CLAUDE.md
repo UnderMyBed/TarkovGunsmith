@@ -7,8 +7,9 @@ Pure-TypeScript math for ballistic and armor calculations. Used by `apps/web` (a
 - `simulateShot(ammo, armor, distance)` → `ShotResult`
 - `simulateBurst(ammo, armor, shots, distance)` → `ShotResult[]`
 - `armorEffectiveness(ammos, armors)` → `number[][]` (shots-to-penetrate matrix)
+- `simulateKill({ ammo, plate, soft, health })` → `KillSimulation` (chance dead after each chest hit, through a plate and a soft vest; the Ammo page's model)
 - `weaponSpec(weapon, mods)` → `WeaponSpec`
-- Helpers: `penetrationChance`, `armorDamage` (+ `armorDamageBlocked` / `armorDamagePenetrated`), `effectiveDamage`
+- Helpers: `penetrationChance`, `armorResistance`, `armorDamage` (+ `armorDamageBlocked` / `armorDamagePenetrated`), `effectiveDamage`
 
 ## Conventions
 
@@ -30,9 +31,19 @@ in [Xerxes-17/TarkovGunsmith](https://github.com/Xerxes-17/TarkovGunsmith). An e
 this repo claiming it was "archived as defunct" was wrong. Read it before changing any
 armor math.
 
-`src/armor/groundTruth.test.ts` pins our output against four reference pairs derived from it.
-Treat that file as a contract: if a change moves those numbers, the change is wrong until
-proven otherwise.
+Three test files pin our output to it, exactly: `armor/groundTruth.test.ts` (shots to break),
+`armor/penetrationChance.test.ts` and `shot/simulateKill.test.ts` (whole kill curves). Treat them
+as a contract: if a change moves those numbers, the change is wrong until proven otherwise. The
+curves with a plate's blunt damage are pinned to a separate reference port instead, because the
+original has no such figures.
+
+`simulateKill` adds two things the original's `MultiLayerSimulation_EngineV2` does not model: the
+blunt damage a plate lets through when it stops a round, and shells with several projectiles. With
+a plate's `bluntThroughput` at 0 and one projectile the two are the same. The 0.8 share of a plate's
+blunt damage that passes a soft vest is an estimate, with no source in the original.
+
+`simulateShot` and everything built on it still treat armor as a single layer
+([ADR-0003](../../docs/adr/0003-model-armor-plates.md)).
 
 **Fixtures must carry live values, not plausible ones.** Every fixture in `__fixtures__/`
 is sampled from `json.tarkov.dev` and carries the real upstream item `id` so it can be

@@ -2,7 +2,7 @@ import { redirect } from "@tanstack/react-router";
 
 /**
  * `beforeLoad` for every address that leads to your builds: `/builder`, where the one build in
- * progress used to be, and each route whose feature is parked while the site is Builder-only
+ * progress used to be, and each route whose feature is parked
  * (#210). A parked route's page components live on under `src/features/<name>/` untouched; restoring
  * one means giving its route file a `component` again and re-adding a nav entry.
  *

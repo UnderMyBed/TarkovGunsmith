@@ -98,7 +98,7 @@ function byPrice(a: number | null, b: number | null): number {
 }
 
 /** Code-unit order: the same on every runtime, unlike `localeCompare`, which follows ICU. */
-function compareText(a: string, b: string): number {
+export function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
@@ -116,6 +116,38 @@ function isFleaBlacklisted(item: AvailabilityInput): boolean {
  * not track (Ref, Fence). A flea listing is not a gate: an unlisted item stays unlisted.
  */
 export type PriceGate = PlayerProfile | null;
+
+/**
+ * Where a trader's cash offer or barter stands for a {@link PriceGate}: `open`, naming the quest
+ * a basic-mode profile is assumed to have done; `level`, `shortBy` loyalty levels away; `quest`,
+ * with only its quest left to do; or `untracked`, from a trader a profile has no level for.
+ */
+export type TraderOfferGate =
+  | { readonly state: "open"; readonly assumedQuest: string | null }
+  | { readonly state: "level"; readonly shortBy: number }
+  | { readonly state: "quest" }
+  | { readonly state: "untracked" };
+
+/** Check one trader offer against a gate. `quest` is its quest's `normalizedName`. */
+export function traderOfferGate(
+  offer: {
+    readonly traderNormalizedName: string;
+    readonly minLevel: number;
+    readonly quest: string | null;
+  },
+  gate: PriceGate,
+): TraderOfferGate {
+  const { traderNormalizedName: trader, minLevel, quest } = offer;
+  if (gate === null) return { state: "open", assumedQuest: null };
+  if (!isTraderKey(trader)) return { state: "untracked" };
+  const level = gate.traders[trader];
+  if (level < minLevel) return { state: "level", shortBy: minLevel - level };
+  // The level is met, so in basic mode the quest is assumed done.
+  if (gate.mode === "basic") return { state: "open", assumedQuest: quest };
+  return quest === null || (gate.completedQuests ?? []).includes(quest)
+    ? { state: "open", assumedQuest: null }
+    : { state: "quest" };
+}
 
 /**
  * Evaluate an item's availability under a player profile, or with every gate open (`null`).
@@ -222,45 +254,24 @@ export function itemAvailability(item: AvailabilityInput, profile: PriceGate): I
             : { ...base, kind: "trader" };
         };
 
-        if (profile === null) {
-          satisfied.push({ sat: satisfy(null), trader: traderName, offerKey });
-          continue;
+        const quest = vendor.taskUnlock?.normalizedName ?? null;
+        const unmet = { traderNormalizedName: traderName, minLevel, payment, preset, ...tie };
+        const access = traderOfferGate({ ...unmet, quest }, profile);
+        switch (access.state) {
+          case "open":
+            satisfied.push({ sat: satisfy(access.assumedQuest), trader: traderName, offerKey });
+            break;
+          case "level":
+            unmetTrader.push({ ...unmet, shortBy: access.shortBy });
+            break;
+          case "quest":
+            // Only an offer with a quest can wait on one.
+            unmetQuest.push({ ...unmet, questNormalizedName: quest! });
+            break;
+          case "untracked":
+            untracked.push(unmet);
+            break;
         }
-        if (!isTraderKey(traderName)) {
-          untracked.push({ traderNormalizedName: traderName, minLevel, payment, preset, ...tie });
-          continue;
-        }
-
-        const profileLevel = profile.traders[traderName];
-        if (profileLevel < minLevel) {
-          unmetTrader.push({
-            traderNormalizedName: traderName,
-            minLevel,
-            payment,
-            preset,
-            ...tie,
-            shortBy: minLevel - profileLevel,
-          });
-          continue;
-        }
-        let assumedQuest: string | null = null;
-        if (vendor.taskUnlock) {
-          const quest = vendor.taskUnlock.normalizedName;
-          // The LL check above has passed, so in basic mode the quest is assumed done.
-          if (profile.mode === "basic") assumedQuest = quest;
-          else if (!(profile.completedQuests ?? []).includes(quest)) {
-            unmetQuest.push({
-              questNormalizedName: vendor.taskUnlock.normalizedName,
-              traderNormalizedName: traderName,
-              minLevel,
-              payment,
-              preset,
-              ...tie,
-            });
-            continue;
-          }
-        }
-        satisfied.push({ sat: satisfy(assumedQuest), trader: traderName, offerKey });
         break;
       }
       case "FleaMarket": {

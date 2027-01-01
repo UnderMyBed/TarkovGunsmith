@@ -1,7 +1,5 @@
-import type { z } from "zod";
 import type { TarkovJsonClient } from "../client.js";
 import type { BartersDocument, ItemsDocument, TasksDocument } from "../queries/documents.js";
-import { barterSchema, type Barter } from "../queries/barters.js";
 import {
   PART_KIND_CATEGORIES,
   PART_TYPES,
@@ -18,25 +16,16 @@ import {
   type QuestPartType,
   type RawQuestGate,
 } from "../queries/gunsmith.js";
-import { taskListItemSchema, type TaskListItem } from "../queries/tasks.js";
-import {
-  traderListItemSchema,
-  type TraderListItem,
-  type TradersDocument,
-} from "../queries/traders.js";
-import {
-  defaultAmmoSchema,
-  isBuildableWeapon,
-  weaponClassOf,
-  weaponRecordSchema,
-  type SnapshotDefaultAmmo,
-} from "../queries/weaponList.js";
+import type { TaskListItem } from "../queries/tasks.js";
+import type { TradersDocument } from "../queries/traders.js";
+import { isBuildableWeapon, weaponClassOf, weaponRecordSchema } from "../queries/weaponList.js";
 import { selectWeaponPresets } from "../queries/presets.js";
 import {
   createOfferCollector,
   offerPriceIds,
   type UnpricedOffer,
 } from "../queries/shared/buy-for.js";
+import { opensToProfile, roundIds } from "../ammo-data/rounds.js";
 import { extractPrices, newestUpdated } from "../prices/table.js";
 import {
   BUILDER_SNAPSHOT_SCHEMA,
@@ -47,37 +36,28 @@ import {
   type SnapshotSource,
   type SnapshotWeapon,
 } from "./types.js";
+import {
+  byId,
+  checkDocuments,
+  checkItemNames,
+  collectProblems,
+  compareStrings,
+  describeIssues,
+  floorProblems,
+  isNonEmptyString,
+  isRecord,
+  propertiesTypeOf,
+  readBarters,
+  readTasks,
+  readTraders,
+  resolveDefaultAmmo,
+  translationKey,
+  untranslated,
+  type Fail,
+  type SnapshotDocuments,
+} from "./records.js";
 import { SELF_CONFLICTING_PRESETS, UPSTREAM_FLOORS } from "./limits.js";
 import { COMPLETED_QUESTS_CAP } from "../build-schema.js";
-
-/** The translated upstream documents a snapshot is built from. */
-export interface SnapshotDocuments {
-  readonly items: ItemsDocument;
-  readonly tasks: TasksDocument;
-  readonly traders: TradersDocument;
-  readonly barters: BartersDocument;
-}
-
-/**
- * Upstream no longer matches what the Builder reads. `problems` lists every record that
- * failed, one line each, so a single failed deploy shows the whole extent of the drift.
- */
-export class SnapshotDriftError extends Error {
-  override name = "SnapshotDriftError";
-  constructor(readonly problems: readonly string[]) {
-    // A renamed field upstream fails thousands of records alike; the first lines name it.
-    const shown = problems.slice(0, MESSAGE_PROBLEMS);
-    const more = problems.length - shown.length;
-    super(
-      `upstream data no longer matches the Builder's schemas (${problems.length} problem${
-        problems.length === 1 ? "" : "s"
-      }):\n  - ${shown.join("\n  - ")}${more > 0 ? `\n  … and ${more} more` : ""}`,
-    );
-  }
-}
-
-/** How many problems a {@link SnapshotDriftError} message lists; `problems` holds all. */
-const MESSAGE_PROBLEMS = 50;
 
 /** Fetch the four documents a snapshot needs, translations merged. */
 export async function fetchSnapshotDocuments(client: TarkovJsonClient): Promise<SnapshotDocuments> {
@@ -89,27 +69,6 @@ export async function fetchSnapshotDocuments(client: TarkovJsonClient): Promise<
   ]);
   return { items, tasks, traders, barters };
 }
-
-function describeIssues(error: z.ZodError): string {
-  return error.issues
-    .map(
-      (issue) => `${issue.path.length > 0 ? issue.path.join(".") : "(record)"}: ${issue.message}`,
-    )
-    .join("; ");
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function propertiesTypeOf(item: unknown): string | undefined {
-  const type = (item as { properties?: { propertiesType?: unknown } | null } | null)?.properties
-    ?.propertiesType;
-  return typeof type === "string" ? type : undefined;
-}
-
-/** Code-unit order, independent of the build machine's locale. */
-const compareStrings = (a: string, b: string): number => Number(a > b) - Number(a < b);
 
 function sortedRecord<T>(entries: Iterable<readonly [string, T]>): Record<string, T> {
   return Object.fromEntries([...entries].sort(([a], [b]) => compareStrings(a, b)));
@@ -149,7 +108,7 @@ interface QuestInputs {
  */
 function gunsmithQuests(
   input: QuestInputs,
-  fail: (line: string) => void,
+  fail: Fail,
 ): {
   quests: GunsmithQuest[];
   partTypes: Record<string, QuestPartType>;
@@ -241,73 +200,6 @@ function gunsmithQuests(
   };
 }
 
-const byId = (a: { id: string }, b: { id: string }) => compareStrings(a.id, b.id);
-
-/** What upstream leaves in a text field whose translation did not apply. */
-const translationKey = (id: string, field: "Name" | "ShortName" | "Nickname" | "name"): string =>
-  `${id} ${field}`;
-
-const untranslated = (at: string, field: string): string =>
-  `${at}: ${field} is still its translation key; the _en document did not apply`;
-
-const isNonEmptyString = (value: unknown): value is string =>
-  typeof value === "string" && value.length > 0;
-
-/**
- * A weapon's `defaultAmmo`, resolved to what the Builder shows: its short name and speed.
- * `null` when upstream publishes the item with no `properties` at all (the RShG-2's rocket),
- * since there is then no speed to show. Anything else that is not a cartridge with a
- * positive `initialSpeed` is drift, returned as the problem to report.
- */
-function resolveDefaultAmmo(
-  items: Readonly<Record<string, unknown>>,
-  ammoId: string,
-): SnapshotDefaultAmmo | null | string {
-  const raw = items[ammoId] as
-    | {
-        shortName?: unknown;
-        types?: unknown;
-        properties?: { initialSpeed?: unknown } | null;
-      }
-    | undefined;
-  if (raw === undefined) return `defaultAmmo ${ammoId} is not in the items document`;
-  // Ammo either way: typed as ammo with no properties (the RShG-2's rocket), which has no
-  // speed to show, or an ItemPropertiesAmmo record. Anything else is drift.
-  if (raw.properties === null) {
-    const isAmmo = Array.isArray(raw.types) && raw.types.includes("ammo");
-    return isAmmo ? null : `defaultAmmo ${ammoId} has no properties and is not ammo`;
-  }
-  if (propertiesTypeOf(raw) !== "ItemPropertiesAmmo") {
-    return `defaultAmmo ${ammoId} is ${String(propertiesTypeOf(raw))}, not ammo`;
-  }
-  const parsed = defaultAmmoSchema.safeParse({
-    id: ammoId,
-    shortName: raw.shortName,
-    initialSpeed: raw.properties?.initialSpeed,
-  });
-  if (!parsed.success) return `defaultAmmo ${ammoId}: ${describeIssues(parsed.error)}`;
-  if (parsed.data.shortName === translationKey(ammoId, "ShortName")) {
-    return untranslated(`defaultAmmo ${ammoId}`, "shortName");
-  }
-  return parsed.data;
-}
-
-/** The counts an upstream snapshot is held to, by {@link UPSTREAM_FLOORS} key. */
-export type FloorCounts = Readonly<Record<keyof typeof UPSTREAM_FLOORS, number>>;
-
-/** One line per count below its floor. */
-export function floorProblems(
-  counts: FloorCounts,
-  floors: FloorCounts = UPSTREAM_FLOORS,
-): string[] {
-  return (Object.keys(floors) as (keyof FloorCounts)[])
-    .filter((what) => counts[what] < floors[what])
-    .map(
-      (what) =>
-        `floors: ${what} ${counts[what]}, below the floor of ${floors[what]}; rows went unrecognised`,
-    );
-}
-
 /**
  * A problem when the snapshot keeps more quests than a profile's `completedQuests` can hold: past
  * that, a player could not record every quest the Builder asks about.
@@ -355,17 +247,17 @@ function slotShapeProblems(ownerId: string, raw: unknown): string[] {
  * documents.
  *
  * Strict for everything the snapshot holds or derives from: every trader and task, and their
- * names (only the tasks that gate an offer, the Gunsmith quests and the quests before those are
- * kept, and no more of them than a profile can record); every Gunsmith quest's guns, limits,
- * parts, part types and requirements; every buildable weapon; every part a weapon's slots reach, its `conflictingSlotIds`
- * and `updated`; the slots of every reached item (`id`, `nameId`, `name`, `required`,
+ * names (only the tasks that gate an offer or a round a tracked trader sells, the Gunsmith
+ * quests and the quests before those are kept, and no more of them than a profile can record);
+ * every Gunsmith quest's guns, limits, parts, part types and requirements; every buildable
+ * weapon; every part a weapon's slots reach, its `conflictingSlotIds` and `updated`; the slots of every reached item (`id`, `nameId`, `name`, `required`,
  * `filters.allowedItems`); every preset's `baseItem`, and the `normalizedName` of each preset
  * of a snapshot item; every buildable weapon's presets, which must place into the slot graph
  * with exactly one default per weapon ({@link SELF_CONFLICTING_PRESETS} are left out instead);
- * every offer on those (cash, preset and barter: trader, quest gate,
- * loyalty level, price fields); every barter rewarding one of them, or a preset of one, and
- * each of its ingredients; and two copies of one seller's trader offer that disagree on
- * price. Names that are still translation keys are drift too: the translation document did
+ * every offer on those (cash, preset and barter: trader, quest gate, loyalty level, price
+ * fields); every offer of a round; every barter rewarding one of them, a preset of one, or a
+ * round, and each of its ingredients; and two copies of one seller's trader offer that disagree
+ * on price. Names that are still translation keys are drift too: the translation document did
  * not apply. Built from `upstream`, the categories behind every kind of part must
  * exist, and the snapshot must also meet {@link UPSTREAM_FLOORS}: a
  * renamed type or link makes rows vanish rather than fail to parse. Every problem is collected
@@ -383,51 +275,15 @@ export function buildBuilderSnapshot(
   docs: SnapshotDocuments,
   source: SnapshotSource,
 ): { snapshot: BuilderSnapshot; prices: BuilderPrices } {
-  const problems = new Set<string>();
-  const fail = (line: string): void => void problems.add(line);
-  const throwIfProblems = (): void => {
-    if (problems.size > 0) throw new SnapshotDriftError([...problems].sort());
-  };
-
-  if (!isRecord(docs.traders)) fail("traders: expected an id-keyed object");
-  if (!isRecord(docs.tasks) || !isRecord(docs.tasks.tasks)) fail("tasks: expected `tasks` map");
-  if (!Array.isArray(docs.barters)) fail("barters: expected an array");
-  if (!isRecord(docs.items) || !isRecord(docs.items.items)) fail("items: expected `items` map");
+  const { fail, throwIfProblems } = collectProblems();
+  checkDocuments(docs, fail);
   throwIfProblems();
   const items = docs.items.items;
 
-  const traders: TraderListItem[] = [];
-  for (const [key, raw] of Object.entries(docs.traders)) {
-    const parsed = traderListItemSchema.safeParse(raw);
-    if (!parsed.success) {
-      fail(`traders/${key}: ${describeIssues(parsed.error)}`);
-      continue;
-    }
-    traders.push(parsed.data);
-    if (parsed.data.name === translationKey(key, "Nickname"))
-      fail(untranslated(`traders/${key}`, "name"));
-  }
+  const traders = readTraders(docs.traders, fail);
   const traderNameById = new Map(traders.map((t) => [t.id, t.normalizedName]));
-
-  const tasks: TaskListItem[] = [];
-  const taskByKey = new Map<string, TaskListItem>();
-  for (const [key, raw] of Object.entries(docs.tasks.tasks)) {
-    const traderId = (raw as { trader?: unknown } | null)?.trader;
-    const normalizedName = typeof traderId === "string" ? traderNameById.get(traderId) : undefined;
-    if (normalizedName === undefined) {
-      fail(`tasks/${key}: trader ${String(traderId)} is not in the traders document`);
-      continue;
-    }
-    const parsed = taskListItemSchema.safeParse({ ...(raw as object), trader: { normalizedName } });
-    if (!parsed.success) {
-      fail(`tasks/${key}: ${describeIssues(parsed.error)}`);
-      continue;
-    }
-    tasks.push(parsed.data);
-    taskByKey.set(key, parsed.data);
-    if (parsed.data.name === translationKey(key, "name"))
-      fail(untranslated(`tasks/${key}`, "name"));
-  }
+  const taskByKey = readTasks(docs.tasks.tasks, traderNameById, fail);
+  const tasks = [...taskByKey.values()];
 
   const newest = newestUpdated(items);
   const updatedOf = new Map<string, number>();
@@ -504,11 +360,7 @@ export function buildBuilderSnapshot(
   );
   for (const item of [...weapons, ...parts]) {
     if (!updatedOf.has(item.id)) fail(`items/${item.id}: no valid \`updated\` timestamp`);
-    if (item.name === translationKey(item.id, "Name"))
-      fail(untranslated(`items/${item.id}`, "name"));
-    if (item.shortName === translationKey(item.id, "ShortName")) {
-      fail(untranslated(`items/${item.id}`, "shortName"));
-    }
+    checkItemNames(item, fail);
   }
   // A preset of a snapshot item is how traders sell it; the collector tags each such offer
   // with the preset's normalizedName, and skips a preset without one.
@@ -532,32 +384,35 @@ export function buildBuilderSnapshot(
     }),
   );
 
-  // Only barters rewarding a weapon or part — or a preset of one — feed the snapshot.
+  const rounds = roundIds(items);
+  // Only barters rewarding a weapon or part, a preset of one, or a round feed the snapshot.
   const rewardsSnapshotItem = (id: unknown): boolean => {
     if (typeof id !== "string") return true; // cannot tell: treat as in scope, and report it
-    if (weaponIds.has(id) || partIds.has(id)) return true;
+    if (weaponIds.has(id) || partIds.has(id) || rounds.has(id)) return true;
     const base = presetBases.get(id);
     return base !== undefined && (weaponIds.has(base) || partIds.has(base));
   };
-  const barters: Barter[] = [];
-  for (const [index, raw] of docs.barters.entries()) {
-    const offered = (raw as { offeredItem?: { item?: unknown } } | null)?.offeredItem?.item;
-    if (!rewardsSnapshotItem(offered)) continue;
-    const parsed = barterSchema.safeParse(raw);
-    if (parsed.success) barters.push(parsed.data);
-    else fail(`barters[${index}]: ${describeIssues(parsed.error)}`);
-  }
+  const barters = readBarters(docs.barters, rewardsSnapshotItem, fail);
 
   const collect = createOfferCollector({ items, traders, tasks, barters }, fail);
   const offers = new Map<string, UnpricedOffer[]>();
   for (const { id } of [...weapons, ...parts]) offers.set(id, collect(items[id]));
 
-  // The quests a profile can mark done: the ones that gate an offer here, the Gunsmith quests,
-  // and whatever comes before those. Nothing else in the snapshot reads a task.
+  // The quests a profile can mark done: the ones that gate an offer here or a round its traders
+  // sell (the round itself is in the ammo data), the Gunsmith quests, and whatever comes before
+  // those. Nothing else in the snapshot reads a task.
   const gatingQuests = new Set<string>();
   for (const list of offers.values()) {
     for (const offer of list) {
       if (offer.kind !== "flea" && offer.vendor.taskUnlock !== null) {
+        gatingQuests.add(offer.vendor.taskUnlock.normalizedName);
+      }
+    }
+  }
+  for (const id of rounds) {
+    for (const offer of collect(items[id])) {
+      if (offer.kind === "flea" || offer.vendor.taskUnlock === null) continue;
+      if (opensToProfile({ kind: offer.kind, seller: offer.vendor.normalizedName })) {
         gatingQuests.add(offer.vendor.taskUnlock.normalizedName);
       }
     }
@@ -612,10 +467,7 @@ export function buildBuilderSnapshot(
         weaponId,
         list.map((preset): SnapshotPreset => {
           // The picker shows these names, so an untranslated one is drift like any other.
-          if (preset.name === translationKey(preset.id, "Name"))
-            fail(untranslated(`items/${preset.id}`, "name"));
-          if (preset.shortName === translationKey(preset.id, "ShortName"))
-            fail(untranslated(`items/${preset.id}`, "shortName"));
+          checkItemNames(preset, fail);
           // The preset's own flea listing; its trader offers are already the weapon's.
           const flea = collect(items[preset.id]).find((offer) => offer.kind === "flea");
           return {
@@ -681,7 +533,7 @@ export function buildBuilderSnapshot(
       lights: kinds.light.length,
       ironSights: kinds.ironSight.length,
     };
-    for (const problem of floorProblems(counts)) fail(problem);
+    for (const problem of floorProblems(counts, UPSTREAM_FLOORS)) fail(problem);
   }
   throwIfProblems();
 

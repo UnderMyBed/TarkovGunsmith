@@ -2,14 +2,8 @@ import { describe, expect, it } from "vitest";
 import { fixtureClient } from "../__fixtures__/client.js";
 import itemsCapture from "../__fixtures__/items-sample.json" with { type: "json" };
 import legacyBuyFor from "../__fixtures__/legacy-buy-for.json" with { type: "json" };
-import {
-  buildBuilderSnapshot,
-  fetchSnapshotDocuments,
-  floorProblems,
-  keptQuestProblems,
-  SnapshotDriftError,
-  type SnapshotDocuments,
-} from "./generate.js";
+import { buildBuilderSnapshot, fetchSnapshotDocuments, keptQuestProblems } from "./generate.js";
+import { floorProblems, SnapshotDriftError, type SnapshotDocuments } from "./records.js";
 import { snapshotPartCatalog, snapshotWeaponList } from "./views.js";
 import { SELF_CONFLICTING_PRESETS, UPSTREAM_FLOORS } from "./limits.js";
 import { COMPLETED_QUESTS_CAP } from "../build-schema.js";
@@ -35,6 +29,7 @@ const M4A1_SOPMOD = "5a8ae73886f7747b2e6e1416"; // lists the 10.3" barrel
 const M4A1_2K17 = "5a32808386f774764a3226d9"; // lists it too
 const docs = (): Promise<SnapshotDocuments> => fetchSnapshotDocuments(fixtureClient());
 const M855A1 = "54527ac44bdc2d36668b4567"; // a cartridge: part-typed, in no weapon slot
+const PS = "5656d7c34bdc2d9d198b4587"; // 7.62x39, sold by Prapor behind a quest
 const PRAPOR = "54cb50c76803fa8b248b4571";
 const WILCOX = "5c11046cd174af02a012e42b"; // PVS-7 Wilcox adapter: a helmet mount
 
@@ -144,7 +139,7 @@ describe("buildBuilderSnapshot over the captured documents", () => {
     expect(snapshot.ingredientNames).not.toHaveProperty(M4A1);
   });
 
-  it("keeps the tasks that gate an offer or lead to a Gunsmith quest, and every trader", async () => {
+  it("keeps the tasks that gate an offer or a trader's round, or lead to a Gunsmith quest, and every trader", async () => {
     const { snapshot } = buildBuilderSnapshot(await docs(), "fixtures");
     const gating = Object.values(snapshot.offers)
       .flat()
@@ -156,13 +151,16 @@ describe("buildBuilderSnapshot over the captured documents", () => {
       "night-sweep",
       "the-guide",
     ]);
-    // "Eagle Eye" and "Setup" are captured too, and nothing reads them.
+    // "Eagle Eye" and "Setup" are captured too, and nothing reads them. Nor the quests that only
+    // open the craft of a round, such as "Special Equipment".
     expect(snapshot.tasks.map((t) => [t.normalizedName, t.trader.normalizedName])).toEqual([
       ["gunsmith-m4a1-usec", "mechanic"],
       ...Array.from({ length: 9 }, (_, i) => [`gunsmith-master-part-${i + 1}`, "mechanic"]),
       ["i-need-more-power", "peacekeeper"],
       ["night-sweep", "skier"],
       ["the-guide", "peacekeeper"],
+      ["the-punisher-part-3", "prapor"], // gates Prapor's PS
+      ["worst-job-in-the-world", "peacekeeper"], // gates Peacekeeper's M386
     ]);
     expect(snapshot.traders.map((t) => t.normalizedName)).toEqual(
       expect.arrayContaining(["prapor", "ref", "fence"]),
@@ -355,6 +353,20 @@ describe("buildBuilderSnapshot on drift", () => {
       `itemCategories/${FOREGRIP}: not in the items document, and the foregrip kind is read from it`,
       `itemCategories/${TACTICAL_DEVICE}: not in the items document, and the light kind is read from it`,
     ]);
+  });
+
+  it("leaves out the quest behind a round that only a trader the profile skips sells", async () => {
+    const input = await docs();
+    const ref = Object.entries(input.traders as Mutable).find(
+      ([, t]) => t.normalizedName === "ref",
+    )![0];
+    const [offer] = (input.items.items as Mutable)[PS]!.buyFromTrader as { trader: string }[];
+    offer!.trader = ref;
+    const names = buildBuilderSnapshot(input, "fixtures").snapshot.tasks.map(
+      (t) => t.normalizedName,
+    );
+    expect(names).not.toContain("the-punisher-part-3");
+    expect(names).toContain("worst-job-in-the-world");
   });
 
   it("does not fail on records the Builder never reads", async () => {
@@ -923,12 +935,12 @@ describe("floorProblems", () => {
     ironSights: 133,
   };
   it("passes live-sized counts, and counts exactly at a floor", () => {
-    expect(floorProblems(live)).toEqual([]);
-    expect(floorProblems(UPSTREAM_FLOORS)).toEqual([]);
+    expect(floorProblems(live, UPSTREAM_FLOORS)).toEqual([]);
+    expect(floorProblems(UPSTREAM_FLOORS, UPSTREAM_FLOORS)).toEqual([]);
   });
 
   it("names each count below its floor", () => {
-    expect(floorProblems({ ...live, parts: 0 })).toEqual([
+    expect(floorProblems({ ...live, parts: 0 }, UPSTREAM_FLOORS)).toEqual([
       `floors: parts 0, below the floor of ${UPSTREAM_FLOORS.parts}; rows went unrecognised`,
     ]);
   });

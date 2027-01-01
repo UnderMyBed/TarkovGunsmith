@@ -13,6 +13,7 @@
 ## What it does
 
 - **Weapon builder (`/builds`)** — pick a gun, fit parts that go on it, and see what each one changes before you fit it. Your builds are kept in your browser.
+- **Ammo (`/ammo`)** — pick a gun and the armor you're up against, and see the best round you can buy now and what to work toward.
 - **Your profile (`/profile`)** — set your level and traders once, and every page shows what you can buy.
 - **Auto build** — say what the gun must have, what to spend and which parts to keep or leave out, and see the best builds from least recoil to most ergonomics.
 - **Buy list** — everything left to buy for a build, and who sells it.

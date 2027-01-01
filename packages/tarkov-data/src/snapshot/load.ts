@@ -12,12 +12,13 @@ export class SnapshotVersionError extends Error {
   }
 }
 
-function header(json: unknown, label: string): Record<string, unknown> {
+/** The fields every generated file starts with: its version, its source and its date. */
+export function parseHeader(json: unknown, label: string, schema: number): Record<string, unknown> {
   if (json === null || typeof json !== "object" || Array.isArray(json)) {
     throw new Error(`${label} is not a JSON object`);
   }
   const record = json as Record<string, unknown>;
-  if (record.schema !== BUILDER_SNAPSHOT_SCHEMA) throw new SnapshotVersionError(record.schema);
+  if (record.schema !== schema) throw new SnapshotVersionError(record.schema);
   if (record.source !== "upstream" && record.source !== "fixtures") {
     throw new Error(`${label} has an unknown source ${JSON.stringify(record.source)}`);
   }
@@ -33,7 +34,7 @@ function header(json: unknown, label: string): Record<string, unknown> {
  * document through Zod again on every page load would cost more than the parse itself.
  */
 export function parseBuilderSnapshot(json: unknown): BuilderSnapshot {
-  const record = header(json, "builder-snapshot.json");
+  const record = parseHeader(json, "builder-snapshot.json", BUILDER_SNAPSHOT_SCHEMA);
   for (const key of ["weapons", "parts", "slots", "offers", "traders", "tasks"]) {
     if (!Array.isArray(record[key])) throw new Error(`builder-snapshot.json has no ${key} list`);
   }
@@ -48,7 +49,7 @@ export function parseBuilderSnapshot(json: unknown): BuilderSnapshot {
 
 /** Check a fetched `builder-prices.json` and type it. */
 export function parseBuilderPrices(json: unknown): BuilderPrices {
-  const record = header(json, "builder-prices.json");
+  const record = parseHeader(json, "builder-prices.json", BUILDER_SNAPSHOT_SCHEMA);
   const prices = record.prices as { items?: unknown; trader?: unknown } | null | undefined;
   if (
     prices === null ||

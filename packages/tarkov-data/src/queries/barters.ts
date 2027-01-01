@@ -7,7 +7,7 @@ import { z } from "zod";
  * `count` is NOT an integer: Ref prices in GP coins and upstream sends fractions such as
  * `155.1`. `attributes` is `{}` except on dogtags, where it carries `{ minLevel }`.
  */
-const barterItemSchema = z.object({
+export const barterItemSchema = z.object({
   item: z.string(),
   // Positive: barter cost is divided by the offered count.
   count: z.number().positive(),

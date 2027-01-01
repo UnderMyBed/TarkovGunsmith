@@ -6,7 +6,7 @@ import { renderRoute } from "../test/render-route.js";
 
 afterEach(() => cleanup());
 
-/** `/builder`, and features parked while the site is Builder-only (#210). */
+/** `/builder`, and parked features (#210). */
 const OLD = [
   "/builder",
   "/calc",
