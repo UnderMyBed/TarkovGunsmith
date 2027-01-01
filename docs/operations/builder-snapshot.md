@@ -139,9 +139,9 @@ as the early warning, and reports the time to parse and unpack it without gating
 
 Cloudflare Pages compresses the file itself on every request; the site cannot choose the settings.
 The edge's gzip matches Node's at level 8 within 0.2%, so the budget is measured that way.
-Browsers ask for brotli, which the edge sends at about the size of its gzip (between 14% smaller
-and 2% larger over five of the site's files). Node's brotli is not a stand-in for the edge's: at
-quality 4 it came out a third smaller on this file. To see what the live site sends:
+Browsers ask for brotli, which the edge sends 18% larger than its gzip for this file: 326 KB on
+2026-12-31. Node's brotli is not a stand-in for the edge's: at quality 4 it came out a third smaller
+on this file. To see what the live site sends:
 
 ```bash
 curl -so /dev/null -w '%{size_download}\n' -H 'accept-encoding: br' https://tarkov-gunsmith-web.pages.dev/data/builder-snapshot.json

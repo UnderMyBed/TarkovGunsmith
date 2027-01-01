@@ -3,9 +3,8 @@ import { useBuilderData } from "../provider.js";
 import type { PartKind } from "../queries/parts.js";
 
 /**
- * The ids of every suppressor, foregrip, light or laser, and iron sight, or `undefined` until the Builder
- * snapshot has loaded. The sets stay the same objects for the life of the page. Cached under
- * `["partKinds"]`.
+ * The ids of every suppressor, foregrip, light or laser, and iron sight, or `undefined` until the
+ * Builder snapshot has loaded. Cached under `["partKinds"]`.
  */
 export function usePartKinds(): Readonly<Record<PartKind, ReadonlySet<string>>> | undefined {
   const source = useBuilderData();
