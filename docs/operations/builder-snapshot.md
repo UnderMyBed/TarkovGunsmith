@@ -198,14 +198,16 @@ size budget in [`limits.ts`](../../packages/tarkov-data/src/ammo-data/limits.ts)
   game variable or a dialogue that upstream doesn't explain is marked `hidden`.
 - Quests that share a name get what sets them apart in brackets.
 - Upstream doesn't say what some steps ask the player to wear, nor what fails some quests. Those
-  texts are written by hand, by upstream id, in `gear.ts` and `wording.ts`. An id upstream no
-  longer has fails the release: give the text its new id, or delete it.
+  texts are written by hand, by upstream id, in `gear.ts` and `wording.ts`. The build warns of an
+  id upstream no longer has: give the text its new id, or delete it.
 - What a quest asks the player to sell is not listed.
 
-Strict for every quest and every step, each id they name, and every skill. A type of step,
-requirement or status that is not known is a problem: teach it to `read.ts`, and `steps.ts` where
-it is done. Built from upstream, the file must also meet the floors and size budget in
+Strict for every quest and every step, and each id they name. A type of step, requirement or status
+that is not known is a problem: teach it to `read.ts`, and `steps.ts` where it is done. Built from upstream, the file must also meet the floors and size budget in
 [`limits.ts`](../../packages/tarkov-data/src/quest-data/limits.ts).
+
+These only print a warning, in the build and in `pnpm verify:upstream`: a hand-written text nothing
+uses, a skill without a name in `wording.ts` (shown by upstream's), and a quest without a wiki link.
 
 ## Presets
 

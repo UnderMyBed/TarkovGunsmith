@@ -60,14 +60,15 @@ function mergeHandOvers(steps: readonly QuestStep[]): QuestStep[] {
   return merged;
 }
 
-/** An item that need not be found in raid is looked for on the quest's map, when it has just one. */
+/**
+ * An item that need not be found in raid is looked for on the quest's map, when it has just one.
+ * Not a key, which is `unlisted`: it is often found on another map than the door it opens.
+ */
 function placeFinds(steps: readonly QuestStep[]): QuestStep[] {
   const maps = [...new Set(steps.flatMap((step) => step.maps))];
   if (maps.length !== 1) return [...steps];
   return steps.map((step) =>
-    step.kind === "findItem" && !step.foundInRaid && step.maps.length === 0
-      ? { ...step, maps, where: "map" }
-      : step,
+    step.kind === "findItem" && step.where === "noRaid" ? { ...step, maps, where: "map" } : step,
   );
 }
 
@@ -79,7 +80,7 @@ export function stepReader(
 ): {
   maps: QuestData["maps"];
   stepsOf: (objectives: readonly unknown[], at: string) => QuestStep[];
-  /** What is wrong with the hand-written labels, once every quest is read. */
+  /** The hand-written labels no step uses, once every quest is read. */
   staleLabels: () => string[];
 } {
   const { maps, placeOf } = mapReader(docs, fail);
@@ -101,6 +102,17 @@ export function stepReader(
     return { label, item };
   };
 
+  const isKey = (id: string): boolean => {
+    const types = (docs.items.items[id] as { types?: unknown } | undefined)?.types;
+    return Array.isArray(types) && types.includes("keys");
+  };
+
+  const whereOf = (raw: RawStep, place: Pick<QuestStep, "maps">): QuestStep["where"] => {
+    if (place.maps.length > 0) return "map";
+    if (raw.foundInRaid) return "anyRaid";
+    return raw.type === "findItem" && raw.items.every(isKey) ? "unlisted" : ELSEWHERE[raw.type];
+  };
+
   const stepOf = (raw: RawStep, at: string): QuestStep => {
     const place = placeOf(raw, at);
     for (const id of [...raw.items, ...raw.requiredKeys.flat()]) itemName(id, at);
@@ -115,7 +127,7 @@ export function stepReader(
       items: raw.items,
       keys: raw.requiredKeys,
       gear: gearOf(raw, at),
-      where: place.maps.length > 0 ? "map" : raw.foundInRaid ? "anyRaid" : ELSEWHERE[raw.type],
+      where: whereOf(raw, place),
     };
   };
 

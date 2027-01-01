@@ -10,10 +10,14 @@ export interface QuestDocuments extends AmmoDocuments {
 const ids = z.array(z.string());
 const places = z.array(z.object({ map: z.string() }));
 const gearItems = z.array(z.object({ id: z.string() }));
-const base = { id: z.string(), description: z.string().min(1), optional: z.boolean() };
+const base = {
+  id: z.string(),
+  description: z.string().min(1),
+  optional: z.boolean(),
+  requiredKeys: z.array(ids.min(1)).default([]),
+};
 const counted = { ...base, count: z.number().int().positive() };
 const placed = { maps: ids, zones: places };
-const keyed = { requiredKeys: z.array(ids.min(1)).default([]) };
 const held = { items: ids.min(1), foundInRaid: z.boolean() };
 
 /** Every type of objective upstream sends, with the fields a step is read from. */
@@ -23,13 +27,13 @@ const STEP_SCHEMAS = {
   experience: z.object({ ...counted, ...placed }),
   extract: z.object({ ...counted, maps: ids, wearing: z.array(gearItems).default([]) }),
   findItem: z.object({ ...counted, ...placed, ...held }),
-  findQuestItem: z.object({ ...counted, maps: ids, possibleLocations: places, ...keyed }),
+  findQuestItem: z.object({ ...counted, maps: ids, possibleLocations: places }),
   giveItem: z.object({ ...counted, ...held }),
   giveQuestItem: z.object({ ...counted, maps: ids }),
   globalVariable: z.object(counted),
-  mark: z.object({ ...counted, ...placed, ...keyed, markerItem: z.string() }),
-  plantItem: z.object({ ...counted, ...placed, ...keyed, ...held }),
-  plantQuestItem: z.object({ ...counted, ...placed, ...keyed }),
+  mark: z.object({ ...counted, ...placed, markerItem: z.string() }),
+  plantItem: z.object({ ...counted, ...placed, ...held }),
+  plantQuestItem: z.object({ ...counted, ...placed }),
   sellItem: z.object(counted),
   shoot: z.object({
     ...counted,
@@ -44,7 +48,7 @@ const STEP_SCHEMAS = {
   traderLevel: z.object(base),
   traderStanding: z.object(base),
   useItem: z.object({ ...counted, ...placed, useAny: ids.min(1) }),
-  visit: z.object({ ...base, ...placed, ...keyed }),
+  visit: z.object({ ...base, ...placed }),
 } as const;
 
 export type StepType = keyof typeof STEP_SCHEMAS;
@@ -119,20 +123,34 @@ const failSchema = z.union([
     // The only status the page knows how to act on.
     status: z.tuple([z.literal("complete")]),
   }),
-  z.object({
-    type: z.string().refine((type) => type !== "taskStatus"),
-    id: z.string(),
-    count: z.number().int().positive().default(1),
-    exitStatus: ids.optional(),
-  }),
+  z
+    .object({
+      type: z.string().refine((type) => type !== "taskStatus"),
+      id: z.string(),
+      count: z.number().int().positive().default(1),
+      exitStatus: ids.optional(),
+    })
+    .refine(({ type, exitStatus = [] }) => type !== "extract" || exitStatus.length > 0, {
+      path: ["exitStatus"],
+      error: "an extract condition needs one",
+    }),
 ]);
+
+const unlocks = {
+  offerUnlock: z.array(
+    z.object({ item: z.string(), trader: z.string(), level: z.number().int().positive() }),
+  ),
+  craftUnlock: z.array(
+    z.object({ item: z.string(), station: z.string(), level: z.number().int().positive() }),
+  ),
+};
 
 export const questSchema = z.object({
   id: z.string(),
   name: z.string().min(1),
   normalizedName: z.string().min(1),
   trader: z.string(),
-  wikiLink: z.url(),
+  wikiLink: z.string().nullish(),
   factionName: z.enum(["Any", "USEC", "BEAR"]),
   minPlayerLevel: z.number().int().nonnegative(),
   requiredPrestige: z.string().nullish(),
@@ -178,16 +196,11 @@ export const questSchema = z.object({
     .default([]),
   objectives: z.array(z.unknown()).min(1),
   failConditions: z.array(failSchema),
-  startRewards: z.object({ items: z.array(itemCount) }),
+  startRewards: z.object({ items: z.array(itemCount), ...unlocks }),
   finishRewards: z.object({
     items: z.array(itemCount),
     traderStanding: z.array(z.object({ trader: z.string(), standing: z.number() })),
-    offerUnlock: z.array(
-      z.object({ item: z.string(), trader: z.string(), level: z.number().int().positive() }),
-    ),
-    craftUnlock: z.array(
-      z.object({ item: z.string(), station: z.string(), level: z.number().int().positive() }),
-    ),
+    ...unlocks,
     skillLevelReward: z.array(z.object({ skill: z.string(), level: z.number().positive() })),
     traderUnlock: ids,
     customization: z.array(z.unknown()),

@@ -14,6 +14,7 @@ const CHEMICAL_1 = "5979f9ba86f7740f6c3fe9f2";
 const CHEMICAL_4 = "597a0f5686f774273b74f676";
 const SHOOTER_6 = "5bc4856986f77454c317bea7";
 const SETUP = "5c1234c286f77406fa13baeb";
+const DORM_KEY = "593962ca86f774068014d9af";
 const SETUP_STEP = "5c1fa9c986f7740de474cb3d";
 const TOUGH_GUY = "5d25cf2686f77443e75488d4";
 const BAD_HABIT = "5ac3475486f7741d6224abd3";
@@ -70,6 +71,15 @@ function driftOf(run: () => unknown): readonly string[] {
     throw error;
   }
   throw new Error("expected a SnapshotDriftError");
+}
+
+/** What a build gives after one change to the captured documents, and what it warns about. */
+async function warnedAfter(change: (raw: Awaited<ReturnType<typeof captured>>) => void) {
+  const raw = await captured();
+  change(raw);
+  const warnings: string[] = [];
+  const data = buildQuestData(raw.docs, "fixtures", (text) => warnings.push(text));
+  return { warnings, quest: (id: string) => data.quests.find((quest) => quest.id === id)! };
 }
 
 /** The problems a build has after one change to the captured documents. */
@@ -142,6 +152,20 @@ describe("buildQuestData over the captured documents", () => {
       "Troubleshooting skill +4",
       "Bolt-action rifles skill +4",
     ]);
+  });
+
+  it("lists what a quest opens when it is accepted, too", async () => {
+    expect(questIn((await captured()).docs, BAD_HABIT).unlocks).toContainEqual({
+      item: "573476f124597737e04bf328",
+      station: "Nutrition Unit",
+      level: 1,
+    });
+  });
+
+  it("reads the keys of a step of any type", async () => {
+    const raw = await captured();
+    raw.step(SETUP).requiredKeys = [[DORM_KEY]];
+    expect(questIn(raw.docs, SETUP).steps[0]!.keys).toEqual([[DORM_KEY]]);
   });
 
   it("names the crafts a quest opens by the station's name", async () => {
@@ -262,6 +286,18 @@ describe("the steps of a quest", () => {
     expect(read("factory", "night-factory")).toEqual(["factory", null]);
     expect(read("night-factory")).toEqual(["factory", "night"]);
     expect(read("factory", "woods")).toEqual(["factory,woods", "day"]);
+    // Only for kills do the lists mean a time of day; elsewhere the words have to say it.
+    step.type = "visit";
+    expect(read("factory")).toEqual(["factory", null]);
+    expect(read("night-factory")).toEqual(["factory", null]);
+    step.description = "Locate the drop spot on night-time Factory";
+    expect(read("factory", "night-factory")).toEqual(["factory", "night"]);
+    step.description = "Stash a Gas analyzer in the med lab on Daytime Factory";
+    expect(read("factory", "night-factory")).toEqual(["factory", "day"]);
+    expect(read("customs")).toEqual(["customs", null]);
+    step.type = "shoot";
+    expect(read("night-factory")).toEqual(["factory", "day"]);
+    step.description = "Eliminate Scavs";
     expect(read("ground-zero", "ground-zero-21")).toEqual(["ground-zero", null]);
     expect(read("ground-zero-tutorial")).toEqual(["ground-zero", null]);
     expect(read("the-lab-dark", "the-lab")).toEqual(["the-lab", null]);
@@ -300,6 +336,11 @@ describe("the steps of a quest", () => {
     };
     quest.objectives.push(find);
     expect(stepsOf(raw.docs, SETUP)[1]).toMatchObject({ maps: ["customs"], where: "map" });
+    // The door a key opens says nothing about where the key is.
+    find.items = [DORM_KEY];
+    expect(stepsOf(raw.docs, SETUP)[1]).toMatchObject({ maps: [], where: "unlisted" });
+    find.items = [DORM_KEY, MILITARY_BATTERY];
+    expect(stepsOf(raw.docs, SETUP)[1]).toMatchObject({ maps: ["customs"], where: "map" });
     find.foundInRaid = true;
     expect(stepsOf(raw.docs, SETUP)[1]).toMatchObject({ maps: [], where: "anyRaid" });
     Object.assign(find, { foundInRaid: false });
@@ -330,6 +371,37 @@ describe("the steps of a quest", () => {
   });
 });
 
+describe("what upstream can change without stopping a release", () => {
+  it("names nothing wrong in the captures", async () => {
+    expect((await warnedAfter(() => undefined)).warnings).toEqual([]);
+  });
+
+  it("gives a skill it does not know upstream's name for it", async () => {
+    const { quest, warnings } = await warnedAfter(({ task }) => {
+      task(SETUP).finishRewards.skillLevelReward = [{ skill: "BotReload", level: 2 }];
+    });
+    expect(quest(SETUP).rewards.other).toEqual(["Bot reload skill +2"]);
+    expect(warnings).toEqual([`tasks/${SETUP}: skill BotReload has no name here`]);
+  });
+
+  it("gives a quest without a usable wiki link none", async () => {
+    for (const wikiLink of [undefined, null, "", "javascript:alert(1)"]) {
+      const { quest, warnings } = await warnedAfter(({ task }) => {
+        task(SETUP).wikiLink = wikiLink;
+      });
+      expect(quest(SETUP).wiki).toBe("");
+      expect(warnings).toEqual([`tasks/${SETUP}: no wiki link`]);
+    }
+  });
+
+  it("words gear from the step's text when its hand-written label no longer applies", async () => {
+    const { quest } = await warnedAfter(({ step }) => {
+      step(SETUP).id = "moved";
+    });
+    expect(quest(SETUP).steps[0]!.gear!.label).not.toMatch(/Ushanka/);
+  });
+});
+
 describe("buildQuestData strictness", () => {
   it("names each document of the wrong shape", async () => {
     const { docs } = await captured();
@@ -351,6 +423,11 @@ describe("buildQuestData strictness", () => {
         { type: "taskStatus", task: CHEMICAL_4, status: ["failed"] },
       ];
     });
+    expect(
+      await problemsAfter(({ task }) => {
+        task(SETUP).failConditions = [{ type: "extract", id: "x", count: 1 }];
+      }),
+    ).toEqual([`tasks/${SETUP}: failConditions.0.exitStatus: an extract condition needs one`]);
     expect(problems).toContainEqual(
       `tasks/${SETUP}: objectives[0]: unknown objective type "teleport"`,
     );
@@ -394,7 +471,6 @@ describe("buildQuestData strictness", () => {
       rewards.offerUnlock![0]!.item = "no-offer";
       rewards.offerUnlock![1]!.trader = "no-trader";
       rewards.craftUnlock = [{ item: MARKER, station: "no-station", level: 1 }];
-      rewards.skillLevelReward = [{ skill: "NoSkill", level: 1 }];
       task(TOUGH_GUY).trader = "nobody";
       task(WAGER).requiredPrestige = "no-prestige";
     });
@@ -418,7 +494,6 @@ describe("buildQuestData strictness", () => {
         `not in the ${document} document`,
       );
     }
-    expect(problems).toContain(`tasks/${SHOOTER_6}: unknown skill NoSkill`);
   });
 
   it("fails on a trader's level that is not a least one", async () => {
@@ -492,10 +567,12 @@ describe("buildQuestData strictness", () => {
 });
 
 describe("buildQuestData from upstream", () => {
-  it("holds the counts to their floors, and every hand-written text to a use", async () => {
+  it("holds the counts to their floors, and warns of hand-written texts nothing uses", async () => {
     const { docs } = await captured();
     const counts = questCounts(build(docs).quests) as Record<string, number>;
-    const problems = driftOf(() => buildQuestData(docs, "upstream"));
+    const warnings: string[] = [];
+    const problems = driftOf(() => buildQuestData(docs, "upstream", (w) => warnings.push(w)));
+    expect(problems.join("\n")).not.toContain("hand-written");
     const below = Object.entries(QUEST_FLOORS)
       .filter(([key, floor]) => counts[key]! < floor)
       .map(([key]) => key);
@@ -507,11 +584,25 @@ describe("buildQuestData from upstream", () => {
       ).toBe(true);
     }
     // Setup is captured; Slaughterhouse is not.
-    const stale = problems.filter((p) => p.includes("hand-written")).join("\n");
+    const stale = warnings.join("\n");
     expect(stale).toContain("63a9b3d7813bba58a50c9ee9, which has a hand-written gear label");
     expect(stale).toContain("5f04539a29383318cb417b44, which has a hand-written text");
     expect(stale).not.toContain(SETUP_STEP);
     expect(stale).not.toContain("5d25d0d186f7740a22515975");
+  });
+
+  it("fails when many kills turn to daytime, as when Night Factory leaves the lists", async () => {
+    const raw = await captured();
+    const kill = { ...raw.step(SETUP), maps: [raw.mapId("factory")], zones: [] };
+    const kills = Array.from({ length: 11 }, (_, n) => ({ ...kill, id: `kill-${n}` }));
+    raw.task(SETUP).objectives.push(...kills.slice(1));
+    const byDay = () =>
+      driftOf(() => buildQuestData(raw.docs, "upstream")).filter((p) => p.includes("by day"));
+    expect(byDay()).toEqual([]);
+    raw.task(SETUP).objectives.push(kills[0]!);
+    expect(byDay()).toEqual([
+      "maps: 11 steps are by day only, more than 10; is night-factory missing from the lists?",
+    ]);
   });
 
   it("counts apart what one renamed field would empty", async () => {
@@ -530,8 +621,15 @@ describe("buildQuestData from upstream", () => {
       "hiddenDialogue",
     ]);
     expect(await emptied((q) => q.objectives.forEach((o) => delete o.requiredKeys))).toEqual([
-      "keySteps",
+      "visitKeys",
+      "questItemKeys",
+      "plantKeys",
     ]);
+    const unworded = (q: RawQuest) =>
+      q.failConditions.forEach((c) => {
+        if (c.type !== "taskStatus") Object.assign(c, { id: "gone", type: "visit" });
+      });
+    expect(await emptied(unworded)).toEqual(["failsIf"]);
     expect(await emptied((q) => delete q.requiredPrestige)).toEqual(["prestige"]);
   });
 });

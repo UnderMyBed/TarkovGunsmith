@@ -41,11 +41,17 @@ const SKILLS: ReadonlyMap<string, string> = new Map(
   }),
 );
 
-export const skillName = (id: string): string | undefined => SKILLS.get(id);
+/** A skill's name, and whether it is the game's: a new skill goes by upstream's id, in words. */
+export function skillName(id: string): { name: string; known: boolean } {
+  const name = SKILLS.get(id);
+  if (name !== undefined) return { name, known: true };
+  const words = id.replace(/(?<=[a-z])[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`);
+  return { name: words, known: false };
+}
 
 /**
- * What fails a quest, by condition id: upstream sends these without a text. An id it no longer has
- * fails a release, so that the words are never lost quietly.
+ * What fails a quest, by condition id: upstream sends these without a text. The
+ * build warns of an entry whose id it no longer has.
  */
 export const WRITTEN_FAILS: ReadonlyMap<string, string> = new Map([
   // The Survivalist Path - Tough Guy

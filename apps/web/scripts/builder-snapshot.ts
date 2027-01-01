@@ -112,7 +112,9 @@ async function main(): Promise<void> {
   const documents = await fetchQuestDocuments(client);
   const { snapshot, prices } = buildBuilderSnapshot(documents, source);
   const ammo = buildAmmoData(documents, source);
-  const quests = buildQuestData(documents, source);
+  const quests = buildQuestData(documents, source, (text) => {
+    process.stderr.write(`  warning: quests: ${text}\n`);
+  });
   mkdirSync(OUT_DIR, { recursive: true });
   const snapshotSize = write("builder-snapshot.json", packSnapshot(snapshot));
   write("builder-prices.json", prices);

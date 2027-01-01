@@ -16,7 +16,7 @@ import {
   type Fail,
 } from "../snapshot/records.js";
 import type { SnapshotSource } from "../snapshot/types.js";
-import { QUEST_FLOORS } from "./limits.js";
+import { MOST_DAY_STEPS, QUEST_FLOORS } from "./limits.js";
 import { questSchema, type QuestDocuments, type RawQuest } from "./read.js";
 import { stepReader } from "./steps.js";
 import {
@@ -96,11 +96,18 @@ function nameReader(docs: QuestDocuments, fail: Fail) {
  * Strict like the other game data: every quest and every step must parse, every id they name must
  * resolve, and a type of step, requirement or status the site does not know is a problem. They are
  * collected into one `SnapshotDriftError`. Built from `upstream`, it must also meet
- * {@link QUEST_FLOORS}, and use every text written by hand.
+ * {@link QUEST_FLOORS}.
+ *
+ * What only costs some wording does not stop a release, and goes to `warn`: a skill without a name
+ * here, a quest without a wiki link, and a text written by hand for something upstream dropped.
  *
  * What a step sells is not read: upstream lists every item in the game for some of them.
  */
-export function buildQuestData(docs: QuestDocuments, source: SnapshotSource): QuestData {
+export function buildQuestData(
+  docs: QuestDocuments,
+  source: SnapshotSource,
+  warn: (text: string) => void = () => undefined,
+): QuestData {
   const { fail, throwIfProblems } = collectProblems();
   checkDocuments(docs, fail);
   if (!isRecord(docs.hideout)) fail("hideout: expected an id-keyed object");
@@ -143,8 +150,8 @@ export function buildQuestData(docs: QuestDocuments, source: SnapshotSource): Qu
     const given = raw.finishRewards;
     const items = summed(given.items);
     const skills = given.skillLevelReward.map(({ skill, level }) => {
-      const name = skillName(skill);
-      if (name === undefined) fail(`${at}: unknown skill ${skill}`);
+      const { name, known } = skillName(skill);
+      if (!known) warn(`${at}: skill ${skill} has no name here`);
       return `${name} skill +${level}`;
     });
     return {
@@ -168,18 +175,23 @@ export function buildQuestData(docs: QuestDocuments, source: SnapshotSource): Qu
   };
 
   const unlocksOf = (raw: RawQuest, at: string): QuestUnlock[] => {
-    const offers = raw.finishRewards.offerUnlock.map(({ item, trader, level }) => ({
-      item,
-      trader: names.trader(trader, at).slug,
-      level,
-    }));
-    const crafts = raw.finishRewards.craftUnlock.flatMap(({ item, station, level }) => {
-      if (docs.hideout[station] !== undefined) {
-        return [{ item, station: stationName(station), level }];
-      }
-      fail(`${at}: station ${station} is not in the hideout document`);
-      return [];
-    });
+    const given = [raw.startRewards, raw.finishRewards];
+    const offers = given
+      .flatMap((rewards) => rewards.offerUnlock)
+      .map(({ item, trader, level }) => ({
+        item,
+        trader: names.trader(trader, at).slug,
+        level,
+      }));
+    const crafts = given
+      .flatMap((rewards) => rewards.craftUnlock)
+      .flatMap(({ item, station, level }) => {
+        if (docs.hideout[station] !== undefined) {
+          return [{ item, station: stationName(station), level }];
+        }
+        fail(`${at}: station ${station} is not in the hideout document`);
+        return [];
+      });
     // Upstream sends some offers twice.
     const all = new Map([...offers, ...crafts].map((unlock) => [JSON.stringify(unlock), unlock]));
     for (const { item } of all.values()) names.item(item, at);
@@ -193,6 +205,8 @@ export function buildQuestData(docs: QuestDocuments, source: SnapshotSource): Qu
       raw.requiredPrestige == null ? null : (prestiges.get(raw.requiredPrestige) ?? 0);
     if (prestige === 0)
       fail(`${at}: prestige ${raw.requiredPrestige} is not in the tasks document`);
+    const wiki = raw.wikiLink?.startsWith("https://") ? raw.wikiLink : "";
+    if (wiki === "") warn(`${at}: no wiki link`);
     const rewards = rewardsOf(raw, at);
     const given = summed(raw.startRewards.items);
     for (const { item } of [...rewards.items, ...given]) names.item(item, at);
@@ -211,7 +225,7 @@ export function buildQuestData(docs: QuestDocuments, source: SnapshotSource): Qu
       level: raw.minPlayerLevel,
       prestige,
       kappa: raw.kappaRequired,
-      wiki: raw.wikiLink,
+      wiki,
       loyalty: needs.flatMap(({ requirementType, trader, value }) =>
         requirementType === "level" ? [{ trader, level: value }] : [],
       ),
@@ -253,7 +267,7 @@ export function buildQuestData(docs: QuestDocuments, source: SnapshotSource): Qu
   );
   keptQuestProblems(quests.length).forEach(fail);
   if (source === "upstream") {
-    staleLabels().forEach(fail);
+    staleLabels().forEach(warn);
     const conditions = new Set(
       [...raws.values()].flatMap((raw) =>
         raw.failConditions.flatMap((c) => ("task" in c ? [] : [c.id])),
@@ -261,10 +275,17 @@ export function buildQuestData(docs: QuestDocuments, source: SnapshotSource): Qu
     );
     for (const id of WRITTEN_FAILS.keys()) {
       if (!conditions.has(id)) {
-        fail(`tasks: no fail condition is ${id}, which has a hand-written text`);
+        warn(`tasks: no fail condition is ${id}, which has a hand-written text`);
       }
     }
     floorProblems(questCounts(quests), QUEST_FLOORS).forEach(fail);
+    const byDay = quests.flatMap((q) => q.steps).filter((step) => step.time === "day").length;
+    if (byDay > MOST_DAY_STEPS) {
+      fail(
+        `maps: ${byDay} steps are by day only, more than ${MOST_DAY_STEPS}; ` +
+          "is night-factory missing from the lists?",
+      );
+    }
   }
   throwIfProblems();
 
@@ -290,8 +311,11 @@ export function questCounts(quests: readonly Quest[]) {
       quests.flatMap((quest) => quest.after),
       ({ statuses }) => statuses.includes(status),
     );
+  const keyed = (...kinds: readonly string[]) =>
+    count(steps, (s) => s.keys.length > 0 && kinds.includes(s.kind));
   return {
     quests: quests.length,
+    wikiLinks: count(quests, (q) => q.wiki !== ""),
     usec: count(quests, (q) => q.faction === "USEC"),
     bear: count(quests, (q) => q.faction === "BEAR"),
     kappa: count(quests, (q) => q.kappa),
@@ -306,7 +330,7 @@ export function questCounts(quests: readonly Quest[]) {
     hiddenVariable: count(quests, (q) => q.hidden === "variable"),
     hiddenDialogue: count(quests, (q) => q.hidden === "dialogue"),
     failsWith: count(quests, (q) => q.failsWith.length > 0),
-    failsIf: count(quests, (q) => q.failsIf !== null),
+    failsIf: count(quests, (q) => (q.failsIf ?? "") !== ""),
     steps: steps.length,
     mergedSteps: count(steps, (s) => s.ids.length > 1),
     optionalSteps: count(steps, (s) => s.optional),
@@ -315,7 +339,10 @@ export function questCounts(quests: readonly Quest[]) {
     factorySteps: count(steps, (s) => s.time !== null),
     foundInRaid: count(steps, (s) => s.foundInRaid),
     itemSteps: count(steps, (s) => s.items.length > 0),
-    keySteps: count(steps, (s) => s.keys.length > 0),
+    visitKeys: keyed("visit"),
+    questItemKeys: keyed("findQuestItem"),
+    plantKeys: keyed("plantItem", "plantQuestItem", "mark"),
+    keyFinds: count(steps, (s) => s.kind === "findItem" && s.where === "unlisted"),
     gearSteps: count(steps, (s) => s.gear !== null),
     moneyRewards: count(quests, (q) => q.rewards.money.length > 0),
     standingRewards: count(quests, (q) => q.rewards.standing.length > 0),

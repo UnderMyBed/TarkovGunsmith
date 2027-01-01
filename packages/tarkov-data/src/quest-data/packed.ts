@@ -108,7 +108,7 @@ export function packQuestData(data: QuestData): PackedQuestData {
       lean<PackedQuest>(
         {
           ...quest,
-          wiki: quest.wiki.replace(WIKI, ""),
+          wiki: quest.wiki.startsWith(WIKI) ? quest.wiki.slice(WIKI.length) : quest.wiki,
           pools: quest.pools.map((pool) => ({ ...pool, quests: pool.quests.map(questRef) })),
           steps: quest.steps.map((step) =>
             lean<PackedStep>(
@@ -161,7 +161,7 @@ export function unpackQuestData(packed: PackedQuestData): QuestData {
       const rewards = { ...USUAL_REWARDS, ...quest.rewards } as PackedRewards;
       return {
         ...quest,
-        wiki: new URL(quest.wiki, WIKI).href,
+        wiki: /^(https:\/\/|$)/.test(quest.wiki) ? quest.wiki : WIKI + quest.wiki,
         pools: quest.pools.map((pool) => ({ ...pool, quests: pool.quests.map(slugAt) })),
         steps: quest.steps.map((short): QuestStep => {
           const step = { ...USUAL_STEP, ...short } as PackedStep;

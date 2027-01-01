@@ -1,8 +1,8 @@
 import type { RawStep } from "./read.js";
 
 /**
- * Labels for steps whose own text doesn't say what to bring, by objective id. An id upstream no
- * longer has fails a release, so that a label is never lost quietly.
+ * Labels for steps whose own text doesn't say what to bring, by objective id. A step
+ * whose id changes is labelled from its text, and the build warns that the entry is unused.
  */
 export const WRITTEN_LABELS: ReadonlyMap<string, string> = new Map([
   // Setup

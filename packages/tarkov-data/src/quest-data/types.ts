@@ -47,7 +47,7 @@ export interface QuestRewards {
   readonly other: readonly string[];
 }
 
-/** An offer or a craft a finished quest opens. `station` is the hideout station's name as shown. */
+/** An offer or a craft a quest opens, on accepting it or on finishing it. `station` is the hideout station's name as shown. */
 export type QuestUnlock =
   | { readonly item: string; readonly trader: string; readonly level: number }
   | { readonly item: string; readonly station: string; readonly level: number };
@@ -66,6 +66,7 @@ export interface Quest {
   readonly level: number;
   readonly prestige: number | null;
   readonly kappa: boolean;
+  /** Empty when upstream links none. */
   readonly wiki: string;
   readonly loyalty: readonly { readonly trader: string; readonly level: number }[];
   readonly reputation: readonly {

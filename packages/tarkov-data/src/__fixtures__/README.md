@@ -78,7 +78,7 @@ prestige levels in `tasks-sample.json`:
   three of: upstream then named that list (`questPool`) in place of a game variable. Quests
   captured before then keep their `globalVariable`, as two live quests still do;
 - every item, station and trader they name. An item only a quest names has no fields but its id and
-  names. A part that a captured gun takes is captured in full, for the Builder.
+  names, and `types` if it is a key. A part that a captured gun takes is captured in full, for the Builder.
 
 Fields nothing reads are left out of those quests, as are all but three items of a sale.
 

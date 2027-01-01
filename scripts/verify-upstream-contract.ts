@@ -529,14 +529,14 @@ function checkSize(
 }
 
 /**
- * `quests.json` still generates from the live documents, above its floors (`QUEST_FLOORS`) and
- * with a use for every hand-written text, and still fits its budget: the same generator and
- * limits the release deploy runs.
+ * `quests.json` still generates from the live documents, above its floors (`QUEST_FLOORS`), and
+ * still fits its budget: the same generator and limits the release deploy runs. What only costs
+ * some wording, and fail conditions without words, are noted.
  */
 function checkQuestData(documents: QuestDocuments): void {
   let data: ReturnType<typeof buildQuestData>;
   try {
-    data = buildQuestData(documents, "upstream");
+    data = buildQuestData(documents, "upstream", (text) => notes.push(`quests: ${text}`));
   } catch (error) {
     if (!(error instanceof SnapshotDriftError)) throw error;
     for (const problem of error.problems) check("quests", false, problem);
@@ -549,6 +549,10 @@ function checkQuestData(documents: QuestDocuments): void {
       JSON.stringify(data.quests.map((q) => [q.id, q.wiki])),
     "the served file does not unpack to the quests it was made from",
   );
+  const unworded = data.quests.filter((quest) => quest.failsIf === "").map((quest) => quest.name);
+  if (unworded.length > 0) {
+    notes.push(`quests: no words for what fails ${unworded.join("; ")}`);
+  }
   const steps = data.quests.flatMap((quest) => quest.steps);
   notes.push(
     `quest data: ${data.quests.length} quests, ${steps.length} steps, ` +

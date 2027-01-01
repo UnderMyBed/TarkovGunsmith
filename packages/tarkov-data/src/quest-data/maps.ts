@@ -10,6 +10,10 @@ const mapSchema = z.object({
   normalizedName: z.string().min(1),
 });
 
+/** A text that says when: "on daytime Factory", "on night-time Factory". */
+const DAY_TEXT = /\bdaytime\b/i;
+const NIGHT_TEXT = /\bnight-?time\b/i;
+
 const NIGHT_FACTORY = "night-factory";
 const FACTORY = "factory";
 
@@ -54,6 +58,17 @@ export function mapsInText(text: string, maps: QuestData["maps"]): string[] {
   return maps.filter(({ name }) => new RegExp(`\\b${name}\\b`).test(found)).map((m) => m.slug);
 }
 
+/**
+ * The time of day a step on Factory counts at. The text decides. Without a word there, only a kill
+ * takes it from the lists: for other steps upstream leaves one Factory out without meaning it.
+ */
+function timeOf(step: RawStep, listed: ReadonlySet<string>): QuestStep["time"] {
+  if (DAY_TEXT.test(step.description)) return "day";
+  if (NIGHT_TEXT.test(step.description)) return "night";
+  if (step.type !== "shoot" || listed.has(FACTORY) === listed.has(NIGHT_FACTORY)) return null;
+  return listed.has(FACTORY) ? "day" : "night";
+}
+
 /** The maps, and where each step is done. */
 export function mapReader(
   docs: QuestDocuments,
@@ -90,15 +105,13 @@ export function mapReader(
       if (slug === undefined) fail(`${at}: map ${id} is not in the maps document`);
       else listed.add(slug);
     }
-    const day = listed.has(FACTORY);
-    const time = day === listed.has(NIGHT_FACTORY) ? null : day ? "day" : "night";
     const slugs = new Set([...listed].map(merged));
     if (slugs.size === 0 && !NOT_ON_A_MAP.has(step.type)) {
       const text = step.description;
       if (step.type !== "findItem" && ARENA_TEXT.test(text)) slugs.add(ARENA.slug);
       else for (const slug of mapsInText(text, maps)) slugs.add(slug);
     }
-    return { maps: [...slugs].sort(), time };
+    return { maps: [...slugs].sort(), time: slugs.has(FACTORY) ? timeOf(step, listed) : null };
   };
   return { maps, placeOf };
 }

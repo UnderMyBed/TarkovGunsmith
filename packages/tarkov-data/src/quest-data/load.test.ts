@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fixtureQuestData } from "../__test-utils__/fixture-snapshot.js";
 import { SnapshotVersionError } from "../snapshot/load.js";
 import { parseQuestData } from "./load.js";
-import { packQuestData } from "./packed.js";
+import { packQuestData, unpackQuestData } from "./packed.js";
 
 const served = async () =>
   JSON.parse(JSON.stringify(packQuestData(await fixtureQuestData()))) as Record<string, unknown>;
@@ -13,6 +13,18 @@ describe("parseQuestData", () => {
     const file = await served();
     expect(parseQuestData(file)).toEqual(data);
     expect(JSON.stringify(file).length).toBeLessThan(JSON.stringify(data).length * 0.7);
+  });
+
+  it.each([
+    "https://escapefromtarkov.fandom.com/wiki/Setup",
+    "https://escapefromtarkov.fandom.com/wiki/Operation:_Dawn",
+    "https://escapefromtarkov.fandom.com/wiki//x",
+    "https://elsewhere.example/Setup",
+    "",
+  ])("keeps the wiki link %j", async (wiki) => {
+    const data = await fixtureQuestData();
+    const quests = [{ ...data.quests[0]!, wiki, pools: [] }];
+    expect(unpackQuestData(packQuestData({ ...data, quests })).quests[0]!.wiki).toBe(wiki);
   });
 
   it("refuses quest data of another version with the reload message", async () => {
