@@ -133,10 +133,10 @@ function loadOnce<T>(
 /**
  * The SPA's data source.
  *
- * The snapshot, the ammo data and the quest data come from the site itself. Prices come from upstream's `items`
- * document, fetched without its `_en` translations — no price field is translated — and reduced
- * to a price table for the snapshot's ids: in a Web Worker when one is given, so the 17 MB
- * parse never runs on the main thread.
+ * The snapshot, the ammo data and the quest data come from the site itself. Prices come from
+ * upstream's `items` document, fetched without its `_en` translations — no price field is
+ * translated — and reduced to a price table for the snapshot's ids: in a Web Worker when one is
+ * given, so the 17 MB parse never runs on the main thread.
  *
  * A rejection is never cached, so a failed load retries on the next request instead of
  * sticking for the life of the page.

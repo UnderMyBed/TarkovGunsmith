@@ -10,7 +10,9 @@ export type QuestStatus = "complete" | "active" | "failed";
 
 /** One thing a quest asks for. */
 export interface QuestStep {
-  /** Upstream's objective ids. A "find X" step and its "hand over X" step are one, in that order. */
+  /**
+   * Upstream's objective ids. A "find X" step and its "hand over X" step are one, in that order.
+   */
   readonly ids: readonly string[];
   /** Upstream's objective type, or `handIn` for a hand-over, merged or not. */
   readonly kind: string;
@@ -47,7 +49,10 @@ export interface QuestRewards {
   readonly other: readonly string[];
 }
 
-/** An offer or a craft a quest opens, on accepting it or on finishing it. `station` is the hideout station's name as shown. */
+/**
+ * An offer or a craft a quest opens, on accepting it or on finishing it. `station` is the hideout
+ * station's name as shown.
+ */
 export type QuestUnlock =
   | { readonly item: string; readonly trader: string; readonly level: number }
   | { readonly item: string; readonly station: string; readonly level: number };
