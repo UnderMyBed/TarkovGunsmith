@@ -72,7 +72,7 @@ describe("a shared build", () => {
     expect(parts().getAllByRole("listitem")).toHaveLength(24);
     expect(partNamed("PK-06")).toHaveTextContent(/, ₽/);
     expect(parts().queryAllByRole("button")).toEqual([]);
-    expect(screen.getByTitle(/It shows \d+ of its 24 parts\./)).toBeInTheDocument();
+    expect(screen.getByText(/It shows \d+ of its 24 parts\./)).toBeInTheDocument();
     // Looking at a build stores nothing.
     expect(localStorage).toHaveLength(0);
   });

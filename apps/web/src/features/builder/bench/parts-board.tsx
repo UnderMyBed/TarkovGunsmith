@@ -3,7 +3,7 @@ import type { AttachablePart, ItemAvailability, SlotNode } from "@tarkov/data";
 import { cn, focusRing } from "@tarkov/ui";
 import { adaptMod } from "../../data-adapters/adapters.js";
 import { useQuestName } from "../quest-names.js";
-import { areaOf, parentPath, slotKind } from "./areas.js";
+import { areaOf, parentPath, slotKind, tileTitle } from "./areas.js";
 import { PartTile } from "./part-tile.js";
 import { PartZones } from "./part-zones.js";
 import { needsLine } from "./where-to-buy.js";
@@ -16,8 +16,6 @@ export interface PartsBoardProps {
   titles: ReadonlyMap<string, string>;
   attachments: Readonly<Record<string, string>>;
   parts: ReadonlyMap<string, AttachablePart>;
-  /** The gun's own vertical recoil: a part's recoil modifier is a share of it. */
-  baseRecoil: number;
   selected: string | null;
   locked: readonly string[];
   /** Item ids the player cannot buy. */
@@ -35,12 +33,12 @@ export function signed(value: number, decimals: number): string | null {
   return rounded === 0 ? null : `${value > 0 ? "+" : "−"}${rounded}`;
 }
 
-/** What a part itself does to the gun: "−2 ergo, −6.2 recoil". */
-export function partEffect(part: AttachablePart, baseRecoil: number): string {
+/** What a part itself does, in words: "−2 ergo, −5.2% recoil". */
+function partEffect(part: AttachablePart): string {
   const mod = adaptMod(part);
   const ergo = signed(mod.ergonomicsDelta, 2);
-  const recoil = signed(mod.recoilModifier * baseRecoil, 1);
-  const effects = [ergo && `${ergo} ergo`, recoil && `${recoil} recoil`].filter(Boolean);
+  const recoil = signed(mod.recoilModifier * 100, 1);
+  const effects = [ergo && `${ergo} ergo`, recoil && `${recoil}% recoil`].filter(Boolean);
   return effects.length === 0 ? "No stat change" : effects.join(", ");
 }
 
@@ -144,7 +142,6 @@ function Card({
   onFocus,
   attachments,
   parts,
-  baseRecoil,
   selected,
   locked,
   cannotBuy,
@@ -192,7 +189,7 @@ function Card({
         ? [`Clashes with ${clash}`]
         : availability !== null
           ? [availability.available ? "You can't buy this yet" : needsLine(availability, questName)]
-          : [away, partEffect(part, baseRecoil)];
+          : [away, partEffect(part)];
   }
   if (isLocked) detail.push("Locked");
 
@@ -217,7 +214,7 @@ function Card({
         className={cn("group block w-full rounded-[var(--radius)] text-left", focusRing)}
       >
         <PartTile
-          slot={title.replace(/ \d+$/, "")}
+          slot={tileTitle(title)}
           itemId={itemId ?? null}
           name={part?.shortName}
           selected={on}

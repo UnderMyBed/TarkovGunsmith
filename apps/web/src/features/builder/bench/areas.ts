@@ -100,3 +100,9 @@ export function listNames(names: readonly string[]): string {
   if (names.length < 2) return names.join("");
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
+
+/** A slot's title short enough for its tile: without its number, which the panel shows. */
+export function tileTitle(title: string): string {
+  const name = title.replace(/ \d+$/, "");
+  return { "Sight or mount": "On the sight", "Charging handle": "Charging" }[name] ?? name;
+}

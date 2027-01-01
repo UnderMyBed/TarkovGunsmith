@@ -55,7 +55,7 @@ export function MoreStats({
     <details className="group min-w-0">
       <summary
         className={cn(
-          "w-fit cursor-pointer rounded-[var(--radius)] py-2 text-13 text-[var(--color-primary-text)]",
+          "w-fit cursor-pointer rounded-[var(--radius)] py-2 text-13 max-lg:py-3 text-[var(--color-primary-text)]",
           focusRing,
         )}
       >

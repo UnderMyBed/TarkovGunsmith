@@ -56,7 +56,7 @@ export function BuildHeading({
         </form>
       ) : (
         <div className="flex min-w-0 items-center gap-1">
-          <h1 className="min-w-0 break-words text-[22px] font-bold leading-[1.15]">
+          <h1 className="min-w-0 break-words text-22 font-bold leading-[1.15]">
             {name || fallback}
           </h1>
           <Button

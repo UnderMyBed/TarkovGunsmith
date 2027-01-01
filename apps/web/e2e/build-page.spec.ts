@@ -51,6 +51,7 @@ test.describe("Build page", () => {
     );
     expect(outside).toEqual([]);
 
+    await expect(cards.locator("img")).toHaveCount(24);
     const cropped = await cards.locator("img").evaluateAll((imgs) =>
       imgs.flatMap((img) => {
         const tile = img.parentElement!.getBoundingClientRect();
@@ -64,7 +65,7 @@ test.describe("Build page", () => {
     const x = async (path: string) => (await card(page, path).boundingBox())!.x;
     const order = ["mod_reciever/mod_barrel", HANDGUARD, "mod_pistol_grip", "mod_stock"];
     const xs = await Promise.all(order.map(x));
-    expect(xs).toEqual([...xs].sort((a, b) => a - b));
+    expect(xs.every((at, i) => i === 0 || at > xs[i - 1]!)).toBe(true);
   });
 
   test("a clashing swap asks, sets parts aside, undoes, and refits everything", async ({

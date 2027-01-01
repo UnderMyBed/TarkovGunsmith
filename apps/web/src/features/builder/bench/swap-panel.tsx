@@ -107,12 +107,11 @@ export function SwapPanel({
                   "px-3 text-13 max-lg:h-11",
                   locked && "border-[var(--color-primary)] bg-[var(--color-selected)]",
                 )}
-                aria-pressed={locked}
-                aria-label={`Lock ${nameOf(fitted)}`}
+                aria-label={`${locked ? "Unlock" : "Lock"} ${nameOf(fitted)}`}
                 title={locked ? "Auto build leaves this alone" : "Auto build may change this"}
                 onClick={onToggleLock}
               >
-                {locked ? "Locked" : "Lock"}
+                {locked ? "Unlock" : "Lock"}
               </Button>
               <Button variant="secondary" className="px-3 text-13 max-lg:h-11" onClick={onTakeOff}>
                 Take off

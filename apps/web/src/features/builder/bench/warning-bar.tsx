@@ -23,7 +23,7 @@ export function WarningBar({
               type="button"
               onClick={() => onAct(action)}
               className={cn(
-                "rounded-[var(--radius)] py-2 text-[var(--color-warning-link)] underline underline-offset-2",
+                "rounded-[var(--radius)] py-2 max-lg:min-h-11 text-[var(--color-warning-link)] underline underline-offset-2",
                 focusRing,
               )}
             >

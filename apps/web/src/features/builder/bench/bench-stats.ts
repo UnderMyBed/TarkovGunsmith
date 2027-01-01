@@ -95,7 +95,7 @@ export function benchStats(
           ? ""
           : stock.sightingRange === spec.sightingRange
             ? "Same as stock"
-            : `Stock ${stock.sightingRange}`,
+            : `${Math.abs(spec.sightingRange - stock.sightingRange)} ${spec.sightingRange > stock.sightingRange ? "over" : "under"} stock`,
       direction: null,
     },
   ];
@@ -127,7 +127,8 @@ export function priceStat(
   const value = known ? formatRub(price.totalRUB) : `${formatRub(price.knownRUB)}+`;
   const out = [...leftOut, ...(known ? [] : price.unpriced)];
   if (out.length > 0) {
-    const missing = out.length === 1 ? `No ${nameOf(out[0]!)}` : `Leaves out ${out.length} parts`;
+    const missing =
+      out.length === 1 ? `Without ${nameOf(out[0]!)}` : `Leaves out ${out.length} parts`;
     return { label, value, note: missing, direction: "worse" };
   }
   return { label, value, note: `${parts} ${parts === 1 ? "part" : "parts"}`, direction: null };

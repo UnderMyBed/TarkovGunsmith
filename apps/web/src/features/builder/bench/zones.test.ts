@@ -10,7 +10,7 @@ describe("zonesOf", () => {
     expect(zones.map((z) => [z.name, z.slots.length])).toEqual([
       ["Sights", 7],
       ["Barrel", 4],
-      ["Handguard and lights", 8],
+      ["Handguard, lights", 8],
       ["Body", 4],
       ["Stock", 1],
     ]);

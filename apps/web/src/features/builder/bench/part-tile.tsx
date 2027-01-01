@@ -45,7 +45,7 @@ export function PartTile({
         {itemId === null ? (
           <span
             aria-hidden
-            className="grid h-full place-items-center text-[22px] text-[var(--color-faint)]"
+            className="grid h-full place-items-center text-22 text-[var(--color-faint)]"
           >
             +
           </span>
@@ -55,7 +55,7 @@ export function PartTile({
         {locked && (
           <span
             data-testid="locked"
-            className="absolute right-1 top-1 grid h-[18px] w-[18px] place-items-center rounded-[4px] bg-[var(--color-background)] text-[var(--color-primary-text)]"
+            className="absolute right-1 top-1 grid h-[18px] w-[18px] place-items-center rounded-[var(--radius)] bg-[var(--color-background)] text-[var(--color-primary-text)]"
           >
             <LockIcon />
           </span>

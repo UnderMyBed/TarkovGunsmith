@@ -14,7 +14,7 @@ import { slotTitles } from "./areas.js";
 import { AsideTray } from "./aside-tray.js";
 import { priceBench } from "./bench-price.js";
 import { benchStats, priceStat } from "./bench-stats.js";
-import { BuildStrip } from "./build-strip.js";
+import { BuildStrip, PictureNote } from "./build-strip.js";
 import { PartsBoard, cardId } from "./parts-board.js";
 import { closestPicture } from "./picture.js";
 import { MoreStats } from "./stat-row.js";
@@ -67,12 +67,13 @@ export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProp
   const [asked, setAsked] = useState<AskedSwap | null>(null);
   const { attachments, gate, resolved, dispatch } = builder;
   const { tree, parts, weapon } = bench;
-  // A question is about the build it was asked of. Undo is outside the bench, and may since have
-  // taken away its slot, or moved another part into its place in the tray.
-  const pending =
-    asked !== null && asked.attachments === attachments && asked.aside === builder.aside
-      ? asked.swap
-      : null;
+  // A question is about the build it was asked of. Undo and the preset menu are outside the bench,
+  // and may since have taken away its slot, or moved another part into its place in the tray. It
+  // is dropped then, not hidden: undoing the change would otherwise ask it again.
+  const stale =
+    asked !== null && (asked.attachments !== attachments || asked.aside !== builder.aside);
+  if (stale) setAsked(null);
+  const pending = stale ? null : (asked?.swap ?? null);
 
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [view, setView] = useState<"parts" | "panel">("parts");
@@ -213,15 +214,20 @@ export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProp
     ]),
   );
 
+  const picture = closestPicture(weapon, builder.weaponPresets, resolved.attachments);
+
   const board = (
     <div className="@container grid min-w-0 content-start gap-2.5">
+      <p className="px-0.5 text-12 text-[var(--color-muted-foreground)]">
+        Each part&apos;s effect: ergonomics, then recoil. Higher ergonomics and lower recoil are
+        better.
+      </p>
       <PartsBoard
         id={boardId}
         slots={slots}
         titles={titles}
         attachments={attachments}
         parts={parts}
-        baseRecoil={weapon.properties.recoilVertical}
         selected={slot.path}
         locked={builder.locked}
         cannotBuy={pricesIn?.leftOut ?? []}
@@ -240,11 +246,8 @@ export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProp
           setFocus({ to: "card", path: slot.path });
         }}
       />
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 px-0.5">
-        <p className="py-2 text-13 text-[var(--color-muted-foreground)]">
-          Under each part: what it does to ergonomics, then to recoil. Auto build leaves locked
-          parts alone.
-        </p>
+      <div className="grid px-0.5">
+        <PictureNote picture={picture} parts={builder.attachedCount} whose="your" />
         <MoreStats spec={spec} magazine={builder.magazine} />
       </div>
     </div>
@@ -355,12 +358,7 @@ export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProp
       <p role="status" className="sr-only">
         {said}
       </p>
-      <BuildStrip
-        weapon={weapon}
-        picture={closestPicture(weapon, builder.weaponPresets, resolved.attachments)}
-        parts={builder.attachedCount}
-        stats={stats}
-      />
+      <BuildStrip weapon={weapon} picture={picture} stats={stats} />
       <WarningBar warnings={warnings} onAct={act} />
       {narrow && (
         <div role="group" aria-label="View" className="flex gap-2">

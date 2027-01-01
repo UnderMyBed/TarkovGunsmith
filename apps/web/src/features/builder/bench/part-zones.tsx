@@ -110,7 +110,7 @@ function ZoneBox({
       className="min-w-0 rounded-[var(--radius-panel)] border border-[var(--color-border)] bg-[var(--color-muted)] px-[11px] pb-3 pt-2"
     >
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <h2 id={headingId} className="text-sm font-semibold">
+        <h2 id={headingId} className="truncate text-sm font-semibold">
           {name}
         </h2>
         {open > 0 && (

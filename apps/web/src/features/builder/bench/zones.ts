@@ -10,7 +10,7 @@ export interface Zone {
 export const ZONES: readonly Zone[] = [
   { name: "Sights", areas: ["Sights"] },
   { name: "Barrel", areas: ["Barrel"] },
-  { name: "Handguard and lights", areas: ["Handguard", "Lights"] },
+  { name: "Handguard, lights", areas: ["Handguard", "Lights"] },
   { name: "Body", areas: ["Body"] },
   { name: "Stock", areas: ["Stock"] },
 ];

@@ -15,9 +15,9 @@ import { createBuild } from "../builds/saved-builds.js";
 import { dataDate } from "../nav/data-date.js";
 import { PAGE } from "../nav/page.js";
 import { ProfileNotice } from "../profile/profile-notice.js";
-import { slotTitles } from "./bench/areas.js";
+import { slotTitles, tileTitle } from "./bench/areas.js";
 import { benchStats, priceStat } from "./bench/bench-stats.js";
-import { BuildStrip } from "./bench/build-strip.js";
+import { BuildStrip, PictureNote } from "./bench/build-strip.js";
 import { PartTile } from "./bench/part-tile.js";
 import { PartZones } from "./bench/part-zones.js";
 import { closestPicture } from "./bench/picture.js";
@@ -34,7 +34,7 @@ import { CopyLink } from "./share-link.js";
 import { useSharedGate } from "./shared-gate.js";
 import { useBuilderState, type UseBuilderStateResult } from "./useBuilderState.js";
 
-const HEADING = "text-[27px] font-bold leading-[1.15]";
+const HEADING = "text-22 font-bold leading-[1.15]";
 
 /** `/builder/:id`: a build someone shared, to look at. Saving a copy is what makes it editable. */
 export function SharedBuildPage({ id }: { id: string }) {
@@ -205,15 +205,11 @@ function SharedBench({
     return [{ path: slot.path, fitted: true, itemId, included: left > 0 }];
   });
 
+  const picture = closestPicture(weapon, weaponPresets, attachments);
+
   return (
     <>
-      <BuildStrip
-        weapon={weapon}
-        picture={closestPicture(weapon, weaponPresets, attachments)}
-        parts={attachedCount}
-        stats={stats}
-        whose="its"
-      />
+      <BuildStrip weapon={weapon} picture={picture} stats={stats} />
       <WarningBar warnings={warnings} onAct={() => undefined} />
       <ProfileNotice>
         Can you buy all of this? Set your level and we&apos;ll mark what&apos;s locked.
@@ -226,7 +222,7 @@ function SharedBench({
           return (
             <li key={path} title={parts.get(itemId)?.name} className="min-w-0">
               <PartTile
-                slot={(titles.get(path) ?? "").replace(/ \d+$/, "")}
+                slot={tileTitle(titles.get(path) ?? "")}
                 itemId={itemId}
                 name={nameOf(itemId)}
                 bad={a?.available === false && !included}
@@ -238,6 +234,7 @@ function SharedBench({
         }}
       />
       <div className="@container">
+        <PictureNote picture={picture} parts={attachedCount} whose="its" />
         <MoreStats spec={spec} magazine={builder.magazine} />
       </div>
     </>
