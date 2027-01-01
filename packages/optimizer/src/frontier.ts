@@ -42,13 +42,87 @@ export function fits(price: number, budget: number | undefined): boolean {
   return budget === undefined || (price <= budget && price < UNKNOWN_PRICE);
 }
 
-const groupKey = (x: Point): string =>
-  x.counts === null
-    ? `${x.key}~${x.needs}`
-    : `${x.key}~${x.needs}|${[...x.counts]
-        .sort(([a], [b]) => (a < b ? -1 : 1))
-        .map(([id, n]) => `${id}:${n}`)
-        .join(",")}`;
+/** What points are told apart by before they are weighed: the same in all three, or not at all. */
+type Kind = Pick<Point, "key" | "needs" | "counts">;
+
+const kindId = ({ key, needs, counts }: Kind): string => {
+  if (counts === null) return `${key}~${needs}`;
+  const copies = [...counts].sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, n]) => `${id}:${n}`);
+  return `${key}~${needs}|${copies.join(",")}`;
+};
+
+/** The points of each kind, in the order given. */
+function byKind(points: readonly Point[]): (Kind & { readonly points: Point[] })[] {
+  const kinds = new Map<string, Kind & { readonly points: Point[] }>();
+  for (const x of points) {
+    const id = kindId(x);
+    const same = kinds.get(id);
+    if (same === undefined)
+      kinds.set(id, { key: x.key, needs: x.needs, counts: x.counts, points: [x] });
+    else same.points.push(x);
+  }
+  return [...kinds.values()];
+}
+
+/**
+ * The candidates of one kind worth keeping so far: the best at each price with a budget, the best
+ * of all without. A candidate is a pair of points, or one alone. It becomes a new point only if it
+ * is kept to the end, which most are not.
+ */
+class Best {
+  private readonly at = new Map<number, number>();
+  private readonly cost: number[] = [];
+  private readonly price: number[] = [];
+  private readonly count: number[] = [];
+  private readonly a: Point[] = [];
+  private readonly b: (Point | null)[] = [];
+
+  constructor(
+    private readonly kind: Kind,
+    private readonly perPrice: boolean,
+  ) {}
+
+  offer(cost: number, price: number, count: number, a: Point, b: Point | null): void {
+    const place = this.perPrice ? price : 0;
+    let i = this.at.get(place);
+    if (i === undefined) this.at.set(place, (i = this.at.size));
+    else {
+      const had = this.cost[i]!;
+      if (cost > had) return;
+      if (cost === had) {
+        if (price > this.price[i]!) return;
+        if (price === this.price[i]! && count >= this.count[i]!) return;
+      }
+    }
+    this.cost[i] = cost;
+    this.price[i] = price;
+    this.count[i] = count;
+    this.a[i] = a;
+    this.b[i] = b;
+  }
+
+  /** Every candidate that no cheaper one matches, cheapest first. */
+  kept(out: Point[]): void {
+    let least = Number.POSITIVE_INFINITY;
+    for (const [, i] of [...this.at].sort(([x], [y]) => x - y)) {
+      if (this.cost[i]! >= least) continue;
+      least = this.cost[i]!;
+      const a = this.a[i]!;
+      const b = this.b[i]!;
+      out.push(
+        b === null
+          ? a
+          : {
+              stat: a.stat + b.stat,
+              price: this.price[i]!,
+              count: this.count[i]!,
+              ...this.kind,
+              how: { t: "sum", a, b },
+            },
+      );
+    }
+  }
+}
 
 /**
  * The points worth keeping, from points that all fit the budget. Points that differ in key,
@@ -61,71 +135,57 @@ export function prune(
   budget: number | undefined,
   priceWeight = 0,
 ): Point[] {
-  const cost = (x: Point) => x.stat + priceWeight * x.price;
-  const groups = new Map<string, Point[]>();
-  for (const x of points) {
-    const g = groupKey(x);
-    const list = groups.get(g);
-    if (list === undefined) groups.set(g, [x]);
-    else list.push(x);
-  }
+  const weight = budget === undefined ? priceWeight : 0;
   const out: Point[] = [];
-  for (const list of groups.values()) {
-    if (budget === undefined) {
-      let best = list[0]!;
-      for (const x of list) {
-        if (
-          cost(x) < cost(best) ||
-          (cost(x) === cost(best) &&
-            (x.price < best.price || (x.price === best.price && x.count < best.count)))
-        ) {
-          best = x;
-        }
-      }
-      out.push(best);
-      continue;
-    }
-    list.sort((a, b) => a.price - b.price || a.stat - b.stat || a.count - b.count);
-    let bestStat = Number.POSITIVE_INFINITY;
-    for (const x of list) {
-      if (x.stat < bestStat) {
-        out.push(x);
-        bestStat = x.stat;
-      }
-    }
+  for (const { points: same, ...kind } of byKind(points)) {
+    const best = new Best(kind, budget !== undefined);
+    for (const x of same) best.offer(x.stat + weight * x.price, x.price, x.count, x, null);
+    best.kept(out);
   }
   return out;
 }
 
 /**
  * Every pairing of a point from `as` with one from `bs`, pruned: the two halves of the tree
- * filled together. A pairing that puts a second dispersion part on the build throws, because
- * `weaponSpec` and the MOA objective both assume one; `pnpm verify:upstream` checks no weapon
- * can mount two barrels.
+ * filled together. Pairings that don't meet all of `must` are left out. A pairing that puts a
+ * second dispersion part on the build throws, because `weaponSpec` and the MOA objective both
+ * assume one; `pnpm verify:upstream` checks no weapon can mount two barrels.
  */
-export function combine(as: readonly Point[], bs: readonly Point[], ctx: FrontierContext): Point[] {
-  const out: Point[] = [];
-  for (const a of as) {
-    for (const b of bs) {
+export function combine(
+  as: readonly Point[],
+  bs: readonly Point[],
+  ctx: FrontierContext,
+  must = 0,
+): Point[] {
+  const { budget } = ctx;
+  const weight = budget === undefined ? ctx.priceWeight : 0;
+  const bests = new Map<string, Best>();
+  const bKinds = byKind(bs);
+  for (const a of byKind(as)) {
+    for (const b of bKinds) {
       if (a.key !== "" && b.key !== "") {
         throw new Error(`two parts set the dispersion of one build: ${a.key} and ${b.key}`);
       }
+      const needs = a.needs | b.needs;
+      if ((needs & must) !== must) continue;
       const merged = mergeCounts(a, b, ctx);
       if (merged === null) continue;
-      const price = a.price + b.price + merged.extra;
-      if (!fits(price, ctx.budget)) continue;
-      out.push({
-        stat: a.stat + b.stat,
-        price,
-        count: a.count + b.count,
-        needs: a.needs | b.needs,
-        key: a.key === "" ? b.key : a.key,
-        counts: merged.counts,
-        how: { t: "sum", a, b },
-      });
+      const kind = { key: a.key === "" ? b.key : a.key, needs, counts: merged.counts };
+      const id = kindId(kind);
+      let best = bests.get(id);
+      if (best === undefined) bests.set(id, (best = new Best(kind, budget !== undefined)));
+      for (const x of a.points) {
+        for (const y of b.points) {
+          const price = x.price + y.price + merged.extra;
+          if (!fits(price, budget)) continue;
+          best.offer(x.stat + y.stat + weight * price, price, x.count + y.count, x, y);
+        }
+      }
     }
   }
-  return prune(out, ctx.budget, ctx.priceWeight);
+  const out: Point[] = [];
+  for (const best of bests.values()) best.kept(out);
+  return out;
 }
 
 /**
@@ -134,8 +194,8 @@ export function combine(as: readonly Point[], bs: readonly Point[], ctx: Frontie
  * part nobody sells past what the path supplies.
  */
 function mergeCounts(
-  a: Point,
-  b: Point,
+  a: Pick<Point, "counts">,
+  b: Pick<Point, "counts">,
   ctx: FrontierContext,
 ): { counts: ReadonlyMap<string, number> | null; extra: number } | null {
   if (b.counts === null) return { counts: a.counts, extra: 0 };

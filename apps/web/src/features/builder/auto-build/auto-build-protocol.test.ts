@@ -31,11 +31,12 @@ function answer({
   const optimize = vi.fn((asked: { objective: unknown }) =>
     mix((asked.objective as { recoilWeight: number }).recoilWeight),
   );
-  const leastRecoilAt = vi.fn((asked: { minErgonomics: number }) => level(asked.minErgonomics));
-  answerAutoBuild({ input, answered }, (r) => replies.push(r), { optimize, leastRecoilAt });
+  const leastRecoilAt = vi.fn(level);
+  const leastRecoil = vi.fn(() => leastRecoilAt);
+  answerAutoBuild({ input, answered }, (r) => replies.push(r), { optimize, leastRecoil });
   const answers = replies.flatMap((r) => (r.type === "answer" ? [r] : []));
   const goals = answers.map((r) => r.goal);
-  return { replies, answers, goals, optimize, leastRecoilAt };
+  return { replies, answers, goals, optimize, leastRecoil, leastRecoilAt };
 }
 const weights = (goals: readonly AutoGoal[]) =>
   goals.flatMap((g) => (g.type === "blend" ? [g.recoilWeight] : []));
@@ -46,13 +47,16 @@ const allMixes = (goals: readonly AutoGoal[]) =>
 
 describe("answerAutoBuild", () => {
   it("finds both ends, then the least recoil at 14 levels evenly between them", () => {
-    const { goals, replies, optimize, leastRecoilAt } = answer();
+    const { goals, replies, optimize, leastRecoil, leastRecoilAt } = answer();
     expect(weights(goals)).toEqual([0.9995, 0.0005]);
     expect(goals.slice(2).every((g) => g.type === "level")).toBe(true);
     expect(levels(goals)).toEqual(Array.from({ length: 14 }, (_, i) => 20 + 5 * i));
     expect(replies.at(-1)).toEqual({ type: "done" });
     expect(optimize).toHaveBeenCalledWith({ ...inputWith(), objective: goals[0] });
-    expect(leastRecoilAt).toHaveBeenCalledWith({ ...inputWith(), minErgonomics: 20 });
+    expect(leastRecoilAt).toHaveBeenCalledWith(20);
+    // One for every level: the work they share is done once.
+    expect(leastRecoil).toHaveBeenCalledTimes(1);
+    expect(leastRecoil).toHaveBeenCalledWith(inputWith());
   });
 
   it("posts each answer before it looks for the next", () => {
@@ -65,7 +69,7 @@ describe("answerAutoBuild", () => {
     answerAutoBuild({ input: inputWith(), answered: [] }, (r) => replies.push(r), {
       optimize: ({ objective }) =>
         watch(mixed((objective as { recoilWeight: number }).recoilWeight)),
-      leastRecoilAt: ({ minErgonomics }) => watch(ok(minErgonomics)),
+      leastRecoil: () => (minErgonomics) => watch(ok(minErgonomics)),
     });
     expect(seen).toEqual(Array.from({ length: 16 }, (_, i) => i));
   });
@@ -109,6 +113,34 @@ describe("answerAutoBuild", () => {
     const { answers } = answer({ level: at("timeout") });
     expect(answers[2]?.result).toEqual(timeout);
     expect(answers).toHaveLength(16);
+  });
+
+  describe("when no level has a build, as for a gun only sold as a preset", () => {
+    const level = () => ({ ok: false, reason: "none" }) as const;
+
+    it("tries every mix instead", () => {
+      const { goals, replies, leastRecoilAt } = answer({ level });
+      expect(leastRecoilAt).toHaveBeenCalledTimes(14);
+      allMixes(goals);
+      expect(replies.at(-1)).toEqual({ type: "done" });
+    });
+
+    it("goes on from any point, repeating and losing nothing", () => {
+      const whole = answer({ level }).answers.map(({ goal, result }) => ({ goal, result }));
+      for (let had = 2; had <= whole.length; had++) {
+        const { answers, leastRecoilAt } = answer({ level, answered: whole.slice(0, had) });
+        expect(answers.map(({ goal, result }) => ({ goal, result }))).toEqual(whole.slice(had));
+        // That the levels have no build is known once a mix has been tried in their place.
+        expect(leastRecoilAt).toHaveBeenCalledTimes(had === 2 ? 14 : 0);
+      }
+    });
+
+    it("tries the mixes too when the levels only ran out of time, and none when one has a build", () => {
+      const late = answer({ level: (at) => (at === 20 ? timeout : level()) });
+      expect(weights(late.goals)).toHaveLength(CURVE_WEIGHTS.length);
+      expect(levels(late.goals)).toEqual([20]);
+      expect(answer({ level: (at) => (at === 20 ? ok(at) : level()) }).goals).toHaveLength(3);
+    });
   });
 
   it("stops at the first mix no build can answer: none can answer the rest", () => {

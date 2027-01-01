@@ -228,10 +228,8 @@ export type OptimizationResult =
       readonly message: string;
     };
 
-export interface LeastRecoilInput extends Omit<OptimizationInput, "objective" | "onProgress"> {
-  /** The build's ergonomics, as `weaponSpec` gives it, are at least this. */
-  readonly minErgonomics: number;
-}
+/** `timeoutMs` is for each ergonomics asked about, not for all of them together. */
+export type LeastRecoilInput = Omit<OptimizationInput, "objective" | "onProgress">;
 
 export type LeastRecoilResult =
   | { readonly ok: true; readonly build: BuildV6; readonly stats: WeaponSpec }

@@ -3,7 +3,7 @@ import type { AutoBuildReply, AutoBuildRequest } from "./auto-build-protocol.js"
 import { startAutoBuildWorker } from "./auto-build-worker.js";
 
 const none = { ok: false, reason: "no-valid-combinations", message: "" };
-vi.mock("@tarkov/optimizer", () => ({ optimize: () => none, leastRecoilAt: () => none }));
+vi.mock("@tarkov/optimizer", () => ({ optimize: () => none, leastRecoil: () => () => none }));
 
 afterEach(() => {
   vi.unstubAllGlobals();

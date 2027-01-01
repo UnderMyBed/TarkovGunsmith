@@ -1,4 +1,4 @@
-import { leastRecoilAt, optimize, type OptimizationResult } from "@tarkov/optimizer";
+import { leastRecoil, optimize, type OptimizationResult } from "@tarkov/optimizer";
 import { shownErgonomics } from "../ergonomics.js";
 import {
   CURVE_WEIGHTS,
@@ -42,19 +42,27 @@ function between(input: AutoBuildInput, ends: readonly AutoResult[]): readonly A
   }));
 }
 
-/** Find both ends of the curve, then the builds between them, posting each as it is found. */
+/**
+ * Find both ends of the curve, then the builds between them, posting each as it is found. Levels
+ * take the gun as bought bare, so one whose every build needs a part that only a preset brings has
+ * none: the mixes, which count presets, are tried instead.
+ */
 export function answerAutoBuild(
   { input, answered }: AutoBuildRequest,
   post: (reply: AutoBuildReply) => void,
   solvers: {
     readonly optimize: (input: Parameters<typeof optimize>[0]) => OptimizationResult;
-    readonly leastRecoilAt: typeof leastRecoilAt;
-  } = { optimize, leastRecoilAt },
+    readonly leastRecoil: typeof leastRecoil;
+  } = { optimize, leastRecoil },
 ): void {
   const before = new Map(answered.map((a) => [JSON.stringify(a.goal), a.result]));
+  const had = (goal: AutoGoal) => before.has(JSON.stringify(goal));
+  // One for the whole run: the work the levels share is done once.
+  let leastRecoilAt: ReturnType<typeof leastRecoil> | undefined;
   const solve = (goal: AutoGoal): AutoResult | null => {
     if (goal.type === "blend") return solvers.optimize({ ...input, objective: goal });
-    const found = solvers.leastRecoilAt({ ...input, minErgonomics: goal.minErgonomics });
+    leastRecoilAt ??= solvers.leastRecoil(input);
+    const found = leastRecoilAt(goal.minErgonomics);
     if (found.ok) return found;
     return found.reason === "timeout" ? { ok: false, reason: "timeout" } : null;
   };
@@ -62,10 +70,9 @@ export function answerAutoBuild(
   const answer = (goals: readonly AutoGoal[]): AutoResult[] => {
     const results: AutoResult[] = [];
     for (const goal of goals) {
-      const had = before.get(JSON.stringify(goal));
-      const result = had ?? solve(goal);
+      const result = before.get(JSON.stringify(goal)) ?? solve(goal);
       if (result === null) continue;
-      if (had === undefined) post({ type: "answer", goal, result });
+      if (!had(goal)) post({ type: "answer", goal, result });
       results.push(result);
       if (refused(result)) break;
     }
@@ -73,7 +80,12 @@ export function answerAutoBuild(
   };
   try {
     const ends = answer(ENDS);
-    if (!ends.some(refused)) answer(between(input, ends));
+    if (!ends.some(refused)) {
+      // An answered mix says the levels were tried and had no build.
+      const goals = MIDDLE.some(had) ? MIDDLE : between(input, ends);
+      const builds = answer(goals).some((result) => result.ok);
+      if (goals.length > 0 && goals !== MIDDLE && !builds) answer(MIDDLE);
+    }
     post({ type: "done" });
   } catch (error) {
     // A slot graph with a cycle or a broken record: the solver throws.

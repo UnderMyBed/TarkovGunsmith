@@ -84,13 +84,8 @@ export interface Problem {
   readonly softPins?: boolean;
   /** What one rouble adds to the figure to minimise, for a run that weighs price against stats. */
   readonly priceWeight?: number;
-  /**
-   * The most a whole build's price may sum to, for a run that puts another figure in the price.
-   * Parts may add less than nothing to that figure, so a half-filled build over the cap can
-   * still end under it: only whole builds are held to it. With a cap, stats are whole numbers
-   * that settle every tie, and are compared exactly.
-   */
-  readonly cap?: number;
+  /** Stats are whole numbers that settle every tie, and are compared exactly. */
+  readonly wholeStats?: boolean;
   /** Bits a build's parts must have set between them (`SolverPart.needs`). */
   readonly needs: number;
   /** Told each time the search takes a candidate build. */
