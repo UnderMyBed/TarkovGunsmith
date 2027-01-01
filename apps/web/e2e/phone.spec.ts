@@ -2,6 +2,7 @@ import type { ConsoleMessage, Locator, Page } from "@playwright/test";
 import { LL2_PROFILE } from "../src/test/m4a1-24.js";
 import { test, expect } from "./upstream.js";
 import { ROUTES } from "./routes.js";
+import { addedQuests, openQuests, questRow, whatChanged } from "./quest-helpers.js";
 import {
   autoPanel,
   autoPick,
@@ -228,6 +229,70 @@ test.describe("phone width", () => {
     expect(errors, `Console errors on Ammo:\n${errors.join("\n")}`).toEqual([]);
   });
 
+  test("Quests opens a quest under its row, keeps what is pressed in place, and fits", async ({
+    page,
+  }) => {
+    const errors = captureConsoleErrors(page);
+    await openQuests(page);
+    await expectFits(page, "Quests");
+    await expect(page.getByRole("complementary")).toHaveCount(0);
+
+    // A thing to take brings its quest to the top, open.
+    await page.getByRole("button", { name: /^Tarcone Director's office key/ }).tap();
+    const farming = questRow(page, "Farming");
+    await expect(farming).toBeFocused();
+    await expect(farming).toHaveAttribute("aria-expanded", "true");
+    await expect.poll(async () => Math.round((await box(farming)).y)).toBeLessThanOrEqual(2);
+    await expectFits(page, "Quests with one open");
+
+    // Another one opens without moving, though the one above it closes.
+    const sweep = questRow(page, "Night Sweep");
+    await sweep.scrollIntoViewIfNeeded();
+    const before = (await box(sweep)).y;
+    await sweep.tap();
+    await expect(farming).toHaveAttribute("aria-expanded", "false");
+    expect(Math.abs((await box(sweep)).y - before)).toBeLessThanOrEqual(2);
+
+    // So does a ticked step, though the marker it needed leaves the list of things to take.
+    await questRow(page, "Abandoned Cargo").tap();
+    const mark = page.getByRole("checkbox", { name: /^Mark any of the special TerraGroup/ });
+    const label = page.locator("label").filter({ has: mark });
+    await label.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const at = (await box(label)).y;
+    await label.tap();
+    await expect(mark).toBeChecked();
+    await expect(page.getByRole("button", { name: /^MS2000 Marker/ })).toHaveCount(0);
+    expect(Math.abs((await box(label)).y - at)).toBeLessThanOrEqual(2);
+
+    // What a thumb presses is 44 px or taller; for a step, that is its label.
+    const pressed = page.locator(
+      "main button:visible, main select:visible, main input:not([type=checkbox]):visible, main label:visible, main section a:visible",
+    );
+    for (const control of await pressed.all()) {
+      const which = await control.evaluate((el) => el.outerHTML.slice(0, 80));
+      expect(Math.round((await box(control)).height), which).toBeGreaterThanOrEqual(44);
+    }
+
+    await page.getByRole("button", { name: "Mark done" }).tap();
+    await expect(whatChanged(page)).toBeInViewport({ ratio: 1 });
+    await expect(whatChanged(page)).toBeFocused();
+    await expectFits(page, "a message on Quests");
+    await whatChanged(page).getByRole("button", { name: "Undo" }).tap();
+    await expect(questRow(page, "Abandoned Cargo")).toBeInViewport();
+
+    // The maps with no button of their own are in a list.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByRole("combobox", { name: "Map" }).selectOption("woods");
+    await expect(page.getByRole("heading", { name: "Take to Woods" })).toBeInViewport();
+
+    // What a search finds is right under the box.
+    await page.getByRole("searchbox").fill("graphics card");
+    await expect(questRow(page, "Farming")).toBeInViewport({ ratio: 1 });
+    await expectFits(page, "a search on Quests");
+    expect(await addedQuests(page)).toHaveLength(20);
+    expect(errors, `Console errors on Quests:\n${errors.join("\n")}`).toEqual([]);
+  });
+
   test("the switch between the parts and the panel keeps the selected part", async ({ page }) => {
     await openM4A1With24Parts(page);
     await cardButton(page, "mod_magazine").tap();
@@ -311,10 +376,11 @@ test.describe("other narrow widths", () => {
     [320, null],
     [320, mixed],
     [360, null],
+    [360, mixed],
     [640, null],
     [640, mixed],
   ] as const) {
-    test(`the header and the Ammo page fit ${width} px ${profile ? "with a" : "without a"} profile`, async ({
+    test(`the header, the Ammo page and the Quests page fit ${width} px ${profile ? "with a" : "without a"} profile`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 800 });
@@ -331,6 +397,10 @@ test.describe("other narrow widths", () => {
           .getByRole("banner")
           .getByRole("link", { name: profile ? /^Level 31/ : /^Set .*level/ }),
       ).toBeVisible();
+      expect(await contentWidth(page)).toBeLessThanOrEqual(width);
+      const pages = page.getByRole("navigation", { name: "Pages" });
+      await pages.getByRole("link", { name: "Quests" }).click();
+      await expect(page.getByRole("button", { name: /^Could start/ })).toBeVisible();
       expect(await contentWidth(page)).toBeLessThanOrEqual(width);
     });
   }
