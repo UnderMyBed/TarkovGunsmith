@@ -146,6 +146,8 @@ describe("buildBuilderSnapshot over the captured documents", () => {
       .flatMap((o) => (o.kind !== "flea" && o.vendor.taskUnlock ? [o.vendor.taskUnlock] : []))
       .map((q) => q.normalizedName);
     expect([...new Set(gating)].sort()).toEqual([
+      "gunsmith-master-part-1",
+      "gunsmith-master-part-3",
       "gunsmith-master-part-7",
       "i-need-more-power",
       "night-sweep",
@@ -237,7 +239,7 @@ describe("buildBuilderSnapshot over the captured documents", () => {
     const shortNames = (ids: readonly string[]) =>
       ids.map((id) => snapshot.parts.find((p) => p.id === id)!.shortName).sort();
     expect(shortNames(snapshot.kinds.suppressor)).toEqual(["Hybrid 46", "M4SD-K", "NT4", "NT4"]);
-    expect(shortNames(snapshot.kinds.foregrip)).toEqual(["MK46K", "Shift"]);
+    expect(shortNames(snapshot.kinds.foregrip)).toEqual(["MK46K", "SE-5", "SE-5", "Shift"]);
     expect(shortNames(snapshot.kinds.light)).toEqual(["AN/PEQ-15", "X400U", "XC1"]);
     // Upstream types iron sights as scopes, so only the category tells them from a red dot.
     expect(shortNames(snapshot.kinds.ironSight)).toEqual([
@@ -915,7 +917,7 @@ describe("buildBuilderSnapshot from upstream", () => {
     ]);
     expect(presetOffers).toBeGreaterThan(0);
     expect(barterOffers).toBeGreaterThan(0);
-    expect(questOffers).toBe(4);
+    expect(questOffers).toBe(7);
   });
 });
 

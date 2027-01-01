@@ -1,17 +1,16 @@
 import { z } from "zod";
 import { extractPrices } from "../prices/table.js";
 import type { BarterItem } from "../queries/barters.js";
-import { craftSchema, stationSchema } from "../queries/crafts.js";
+import { craftSchema } from "../queries/crafts.js";
 import { createOfferCollector } from "../queries/shared/buy-for.js";
 import {
   checkItemNames,
   readBarters,
   readTasks,
   readTraders,
-  untranslated,
   type Fail,
 } from "../snapshot/records.js";
-import { namedItemSchema, once, read, type AmmoDocuments } from "./read.js";
+import { namedItemSchema, once, read, stationNames, type AmmoDocuments } from "./read.js";
 import type { AmmoSource } from "./types.js";
 
 /** What a barter or craft takes, with the prices it can be valued at. */
@@ -112,14 +111,7 @@ export function sourceReader(
   // An id that is not a string cannot be told apart, so its record is read and reported.
   const makesRound = (id: unknown) => typeof id !== "string" || isRound(id);
 
-  const stationName = once((id) => {
-    const at = `hideout/${id}`;
-    const station = read(stationSchema, docs.hideout[id], at, fail);
-    if (station !== null && /^hideout_area_\d+_name$/.test(station.name)) {
-      fail(untranslated(at, "name"));
-    }
-    return station?.name ?? "";
-  });
+  const stationName = stationNames(docs.hideout, fail);
   const craftsByRound = new Map<string, AmmoSource[]>();
   let toolCount = 0;
   for (const [index, raw] of docs.crafts.entries()) {

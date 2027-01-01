@@ -192,6 +192,16 @@
           }
         ],
         "imageLink": "https://assets.tarkov.dev/station-workbench.png"
+      },
+      "5d484fcd654e7668ec2ec322": {
+        "id": "5d484fcd654e7668ec2ec322",
+        "name": "hideout_area_7_name",
+        "normalizedName": "medstation"
+      },
+      "5d484fd1654e76006732bf2e": {
+        "id": "5d484fd1654e76006732bf2e",
+        "name": "hideout_area_8_name",
+        "normalizedName": "nutrition-unit"
       }
     },
     "translations": [
@@ -208,6 +218,8 @@
     "hideout_area_10_stage_1_description": "Everybody needs a place to work with their tools. A simple workbench allows you to do the basic modifications of your weapon and disassembling various technical parts.",
     "hideout_RepairWeaponBonus": "Reduces weapon repair cost using repair kits",
     "hideout_area_10_stage_2_description": "A workplace equipped with everything necessary for the production of simple ammunition and more complex technical tasks required to improve your hideout.",
-    "hideout_area_10_stage_3_description": "A full-fledged table of the gunsmithing master. It allows you to produce more advanced cartridges and engage in high-tech tasks, assembly and disassembly of complex electronic devices and mechanical systems."
+    "hideout_area_10_stage_3_description": "A full-fledged table of the gunsmithing master. It allows you to produce more advanced cartridges and engage in high-tech tasks, assembly and disassembly of complex electronic devices and mechanical systems.",
+    "hideout_area_7_name": "Medstation",
+    "hideout_area_8_name": "Nutrition Unit"
   }
 }

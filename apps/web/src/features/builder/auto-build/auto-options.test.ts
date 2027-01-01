@@ -329,14 +329,14 @@ describe("on the captured guns", () => {
   it("starts the 24-part M4A1 at a magazine the player can buy, and a build meets it all", async () => {
     const { bench, kinds, reachable, solve, from } = await gun(M4A1);
     const options = from(M4A1_24, LL2_PROFILE);
-    // Its PMAG D60 is out of reach, and no other magazine here holds more than 30. The BRAVO4 is 4x.
+    // Its PMAG D60 is out of reach, and the next largest here is a 40. The BRAVO4 is 4x.
     expect(options).toEqual({
       ...NONE,
       suppressor: true,
       light: true,
       foregrip: true,
       sight: "mid",
-      magazine: 30,
+      magazine: 40,
     });
     const on = fitted(bench)(solve(options, LL2_PROFILE));
     for (const { label, ids } of asksOf(options, reachable, kinds)) {

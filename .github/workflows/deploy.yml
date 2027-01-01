@@ -180,8 +180,8 @@ jobs:
         # `upstream` makes the build generate the game data from live
         # json.tarkov.dev rather than the committed captures every other build uses.
         # Generation is strict, holds each file to its row floors, and fails one over its
-        # raw or gzip size budget (SNAPSHOT_BUDGET and AMMO_BUDGET, in the limits.ts files of
-        # packages/tarkov-data/src), so any of those fails this step, before anything deploys.
+        # raw or gzip size budget (SNAPSHOT_BUDGET, AMMO_BUDGET and QUEST_BUDGET, in the limits.ts
+        # files of packages/tarkov-data/src), so any of those fails this step, before anything deploys.
         #
         # VITE_FARO_URL is the collector of the Faro app the grafana job just applied. Vite
         # inlines it; the SPA starts Faro only on the production origins and only when it is
@@ -202,6 +202,7 @@ jobs:
           jq -e '.source == "upstream"' apps/web/dist/data/builder-snapshot.json
           jq -e '.source == "upstream"' apps/web/dist/data/builder-prices.json
           jq -e '.source == "upstream"' apps/web/dist/data/ammo.json
+          jq -e '.source == "upstream"' apps/web/dist/data/quests.json
 
       - name: Deploy
         uses: cloudflare/wrangler-action@v4
@@ -342,7 +343,7 @@ jobs:
           echo "site:"
           probe "GET /"            200 "$SITE/"
           probe "GET /builder"     200 "$SITE/builder"
-          for file in builder-snapshot.json ammo.json; do
+          for file in builder-snapshot.json ammo.json quests.json; do
             probe "GET /data/$file" 200 "$SITE/data/$file"
             if ! jq -e '.source == "upstream"' /tmp/body >/dev/null 2>&1; then
               echo "  FAIL /data/$file is not live data (source != upstream)"; fail=1

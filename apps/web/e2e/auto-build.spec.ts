@@ -119,14 +119,14 @@ test.describe("Auto build", () => {
     await openAutoBuild(page);
     // By itself it picks the other way round.
     const parts = autoPanel(page, "parts");
-    await expect(parts.getByTitle(/PRS GEN2 stock/)).toHaveCount(1);
+    await expect(parts.getByTitle(/PRS GEN3 stock \(Black\)/)).toHaveCount(1);
     await expect(parts.getByTitle(/Colt A2 pistol grip/)).toHaveCount(0);
 
     const options = autoPanel(page, "options");
     const search = options.getByRole("searchbox", { name: "Parts to keep or leave out" });
     await search.fill("colt a2 pistol grip");
     await options.getByRole("button", { name: /^Keep / }).click();
-    await search.fill("prs gen2");
+    await search.fill("prs gen3 stock (black)");
     await options.getByRole("button", { name: /^Leave out / }).click();
     await expect(
       options.getByRole("list", { name: "Kept and left out" }).getByRole("listitem"),
@@ -135,7 +135,7 @@ test.describe("Auto build", () => {
     await applyAutoBuild(page);
     const fitted = Object.values(await fittedNames(page)).join("; ");
     expect(fitted).toContain("Colt A2 pistol grip");
-    expect(fitted).not.toContain("PRS GEN2");
+    expect(fitted).not.toContain("PRS GEN3 stock (Black)");
   });
 
   test("a spend limit nothing fits says so, and clearing it brings the builds back", async ({

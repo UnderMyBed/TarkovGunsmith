@@ -63,6 +63,9 @@ the OG card Functions repeated the whole fetch and join server-side, per isolate
   version and budget (30 KB gzip, 256 KB raw). The snapshot has little of its budget left, and a
   page about ammo needs none of the rest of it. Its prices come from the build, so the page makes
   no upstream request and has to show their date.
+- **Quest data is a file of its own too.** `/data/quests.json` holds every quest, with its own
+  floors, version and budget (140 KB gzip, 640 KB raw), and is packed like the snapshot. Only the
+  Quests page needs it.
 - **Versioned.** Every file carries `schema`. A tab holding code from an earlier deploy refuses a
   file of another version with "Game data was updated. Reload the page."
 - **Packed.** The served file names weapons and parts by position in a list instead of by

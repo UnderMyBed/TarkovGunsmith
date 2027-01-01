@@ -1,0 +1,134 @@
+{
+  "document": {
+    "data": {
+      "maps": {
+        "55f2d3fd4bdc2d5f408b4567": {
+          "id": "55f2d3fd4bdc2d5f408b4567",
+          "name": "55f2d3fd4bdc2d5f408b4567 Name",
+          "normalizedName": "factory"
+        },
+        "56f40101d2720b2a4d8b45d6": {
+          "id": "56f40101d2720b2a4d8b45d6",
+          "name": "56f40101d2720b2a4d8b45d6 Name",
+          "normalizedName": "customs"
+        },
+        "5704e3c2d2720bac5b8b4567": {
+          "id": "5704e3c2d2720bac5b8b4567",
+          "name": "5704e3c2d2720bac5b8b4567 Name",
+          "normalizedName": "woods"
+        },
+        "5704e4dad2720bb55b8b4567": {
+          "id": "5704e4dad2720bb55b8b4567",
+          "name": "5704e4dad2720bb55b8b4567 Name",
+          "normalizedName": "lighthouse"
+        },
+        "5704e554d2720bac5b8b456e": {
+          "id": "5704e554d2720bac5b8b456e",
+          "name": "5704e554d2720bac5b8b456e Name",
+          "normalizedName": "shoreline"
+        },
+        "5704e5fad2720bc05b8b4567": {
+          "id": "5704e5fad2720bc05b8b4567",
+          "name": "5704e5fad2720bc05b8b4567 Name",
+          "normalizedName": "reserve"
+        },
+        "5714dbc024597771384a510d": {
+          "id": "5714dbc024597771384a510d",
+          "name": "5714dbc024597771384a510d Name",
+          "normalizedName": "interchange"
+        },
+        "5714dc692459777137212e12": {
+          "id": "5714dc692459777137212e12",
+          "name": "5714dc692459777137212e12 Name",
+          "normalizedName": "streets-of-tarkov"
+        },
+        "59fc81d786f774390775787e": {
+          "id": "59fc81d786f774390775787e",
+          "name": "59fc81d786f774390775787e Name",
+          "normalizedName": "night-factory"
+        },
+        "5b0fc42d86f7744a585f9105": {
+          "id": "5b0fc42d86f7744a585f9105",
+          "name": "5b0fc42d86f7744a585f9105 Name",
+          "normalizedName": "the-lab"
+        },
+        "653e6760052c01c1c805532f": {
+          "id": "653e6760052c01c1c805532f",
+          "name": "653e6760052c01c1c805532f Name",
+          "normalizedName": "ground-zero"
+        },
+        "65b8d6f5cdde2479cb2a3125": {
+          "id": "65b8d6f5cdde2479cb2a3125",
+          "name": "65b8d6f5cdde2479cb2a3125 Name",
+          "normalizedName": "ground-zero-21"
+        },
+        "65cc8f81a9aac3e77d0cfd3e": {
+          "id": "65cc8f81a9aac3e77d0cfd3e",
+          "name": "65cc8f81a9aac3e77d0cfd3e Name",
+          "normalizedName": "terminal"
+        },
+        "6733700029c367a3d40b02af": {
+          "id": "6733700029c367a3d40b02af",
+          "name": "6733700029c367a3d40b02af Name",
+          "normalizedName": "the-labyrinth"
+        },
+        "68236e8153654e8c1200798a": {
+          "id": "68236e8153654e8c1200798a",
+          "name": "68236e8153654e8c1200798a Name",
+          "normalizedName": "ground-zero-tutorial"
+        },
+        "69af492a4819ea4ba10a69c5": {
+          "id": "69af492a4819ea4ba10a69c5",
+          "name": "69af492a4819ea4ba10a69c5 Name",
+          "normalizedName": "icebreaker"
+        },
+        "6a294a5b5eb5f9a1700417b7": {
+          "id": "6a294a5b5eb5f9a1700417b7",
+          "name": "6a294a5b5eb5f9a1700417b7 Name",
+          "normalizedName": "the-lab-dark"
+        },
+        "6abfb97d7cf98258c40ebf11": {
+          "id": "6abfb97d7cf98258c40ebf11",
+          "name": "6abfb97d7cf98258c40ebf11 Name",
+          "normalizedName": "end-of-the-line"
+        }
+      }
+    },
+    "translations": [
+      "$.data.maps.*.name",
+      "$.data.maps.*.description",
+      "$.data.maps.*.enemies[*]",
+      "$.data.maps.*.bosses[*].spawnLocations[*].name",
+      "$.data.maps.*.extracts[*].name",
+      "$.data.maps.*.hazards[*].name",
+      "$.data.maps.*.switches[*].name",
+      "$.data.maps.*.transits[*].description",
+      "$.data.maps.*.btrStops[*].name",
+      "$.data.mobs.*.name",
+      "$.data.mobs.*.health[*].bodyPart",
+      "$.data.lootContainers.*.name",
+      "$.data.stationaryWeapons.*.name",
+      "$.data.stationaryWeapons.*.shortName"
+    ]
+  },
+  "lang": {
+    "55f2d3fd4bdc2d5f408b4567 Name": "Factory",
+    "56f40101d2720b2a4d8b45d6 Name": "Customs",
+    "5704e3c2d2720bac5b8b4567 Name": "Woods",
+    "5704e4dad2720bb55b8b4567 Name": "Lighthouse",
+    "5704e554d2720bac5b8b456e Name": "Shoreline",
+    "5704e5fad2720bc05b8b4567 Name": "Reserve",
+    "5714dbc024597771384a510d Name": "Interchange",
+    "5714dc692459777137212e12 Name": "Streets of Tarkov",
+    "59fc81d786f774390775787e Name": "Night Factory",
+    "5b0fc42d86f7744a585f9105 Name": "The Lab",
+    "653e6760052c01c1c805532f Name": "Ground Zero",
+    "65b8d6f5cdde2479cb2a3125 Name": "Ground Zero 21+",
+    "65cc8f81a9aac3e77d0cfd3e Name": "Terminal",
+    "6733700029c367a3d40b02af Name": "The Labyrinth",
+    "68236e8153654e8c1200798a Name": "Ground Zero Tutorial",
+    "69af492a4819ea4ba10a69c5 Name": "Icebreaker",
+    "6a294a5b5eb5f9a1700417b7 Name": "The Lab (Dark)",
+    "6abfb97d7cf98258c40ebf11 Name": "End of the Line"
+  }
+}

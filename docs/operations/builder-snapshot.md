@@ -1,4 +1,4 @@
-# Builder snapshot and ammo data
+# Builder snapshot, ammo data and quest data
 
 The site reads its game data from files generated on every build of `apps/web`, not from
 `json.tarkov.dev` at runtime. The decision and its reasons are in
@@ -9,6 +9,7 @@ The site reads its game data from files generated on every build of `apps/web`, 
 | `/data/builder-snapshot.json` | Buildable weapons, every part a weapon's slots reach, the slot graph, each weapon's presets, every offer without its price, traders, the quests a profile can mark done, the Gunsmith quests' build rules, which parts are suppressors, foregrips, lights and iron sights, and `dataAsOf` | The SPA (Builder, Compare) and the OG card Functions |
 | `/data/builder-prices.json`   | The prices of those offers, as of the same documents                                                                                                                                                                                                                                      | The OG card Functions only                           |
 | `/data/ammo.json`             | Every round but the signal flares, each way to get one with its price, the vests that protect the chest and the plates they take, and each buildable gun's caliber                                                                                                                        | The SPA, when a page asks for it (`useAmmoData`)     |
+| `/data/quests.json`           | Every quest of both sides: its steps with their maps, items, keys and gear, what it waits for, what fails it, and what it gives and opens                                                                                                                                                 | The SPA, when a page asks for it (`useQuestData`)    |
 
 The SPA prices the Builder's offers from live data: a Web Worker fetches the raw `items` document (no
 translations) and posts back only the price fields of the snapshot's ids, so the parse never
@@ -36,8 +37,8 @@ unset, each script has its own default:
 | `fixtures` | The captures in `packages/tarkov-data/src/__fixtures__/` | `build` (CI, the e2e suite) | Offline local dev                 |
 | `upstream` | Live `json.tarkov.dev`                                   | `dev` (`pnpm dev`)          | The release deploy (`deploy.yml`) |
 
-Each file records its `source`. The deploy asserts `"source": "upstream"` on all three files before
-deploying; the post-deploy smoke job asserts it again on the served snapshot and ammo data. Against
+Each file records its `source`. The deploy asserts `"source": "upstream"` on every file before
+deploying; the post-deploy smoke job asserts it again on those the SPA loads. Against
 upstream, each request times out after 60 s, and a failure to connect or a 5xx response is
 retried once; a failure while reading a response body is not. Every translation document
 upstream lists paths for is required, and must be a non-empty `data` object: without
@@ -57,8 +58,8 @@ and says so. Use the `fixtures` override to work offline.
 
 ## When generation fails
 
-Generation is strict for everything a file holds. For the ammo data, see [below](#ammo-data).
-For the snapshot, that is everything it holds or derives from:
+Generation is strict for everything a file holds. The ammo data and the quest data have
+their own sections below. For the snapshot, that is everything it holds or derives from:
 
 - every trader and task, and their names (the snapshot keeps only the tasks that gate one of its
   offers or a round that a trader the profile tracks sells or barters, the Gunsmith quests and the
@@ -159,9 +160,9 @@ it through `parseBuilderSnapshot`, which returns it unpacked.
 
 The snapshot and its prices carry `schema`, which `BUILDER_SNAPSHOT_SCHEMA` in
 `packages/tarkov-data/src/snapshot/types.ts` must match. `ammo.json` has its own,
-`AMMO_DATA_SCHEMA` in `packages/tarkov-data/src/ammo-data/types.ts`. Bump it with any change to the file
-shape. A tab opened before a deploy that changed it gets "Game data was updated. Reload the
-page." rather than misreading the new file.
+`AMMO_DATA_SCHEMA`, and so has `quests.json`, `QUEST_DATA_SCHEMA`, each in the `types.ts` of its
+folder. Bump it with any change to the file shape. A tab opened before a deploy that changed it
+gets "Game data was updated. Reload the page." rather than misreading the new file.
 
 ## Ammo data
 
@@ -184,6 +185,27 @@ that has no properties; every offer, barter and craft that gives one, with its s
 ingredients; every chest vest, its front slots and their materials; every plate those take; every
 buildable gun's default ammo. Built from upstream it must also meet the floors and
 size budget in [`limits.ts`](../../packages/tarkov-data/src/ammo-data/limits.ts).
+
+## Quest data
+
+`packages/tarkov-data/src/quest-data/` builds `/data/quests.json` from the same documents plus
+`maps`. The file is packed like the snapshot; `parseQuestData` returns it unpacked.
+
+- A "find" step and the "hand over" step for the same items and count are one step.
+- Factory and Night Factory are one map, and so are the versions of Ground Zero and of The Lab.
+  A map that only the step's text names counts too. Arena is known only that way.
+- A quest may wait for a number of a list of quests (upstream's `questPool`). One held back by a
+  game variable or a dialogue that upstream doesn't explain is marked `hidden`.
+- Quests that share a name get what sets them apart in brackets.
+- Upstream doesn't say what some steps ask the player to wear, nor what fails some quests. Those
+  texts are written by hand, by upstream id, in `gear.ts` and `wording.ts`. An id upstream no
+  longer has fails the release: give the text its new id, or delete it.
+- What a quest asks the player to sell is not listed.
+
+Strict for every quest and every step, each id they name, and every skill. A type of step,
+requirement or status that is not known is a problem: teach it to `read.ts`, and `steps.ts` where
+it is done. Built from upstream, the file must also meet the floors and size budget in
+[`limits.ts`](../../packages/tarkov-data/src/quest-data/limits.ts).
 
 ## Presets
 
