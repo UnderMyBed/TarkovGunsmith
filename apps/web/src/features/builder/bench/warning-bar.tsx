@@ -13,7 +13,7 @@ export function WarningBar({
   return (
     <ul
       aria-label="Problems with this build"
-      className="bg-[var(--color-warning)] px-4 py-1 text-sm text-[var(--color-warning-foreground)]"
+      className="rounded-[var(--radius-panel)] bg-[var(--color-warning)] px-4 py-1 text-sm text-[var(--color-warning-foreground)]"
     >
       {warnings.map(({ text, action }) => (
         <li key={text} className="flex flex-wrap items-center gap-x-3.5 py-1">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { M4A1_24 } from "../../../test/m4a1-24.js";
-import { areaOf, indentOf, listNames, slotName, slotTitles } from "./areas.js";
+import { areaOf, listNames, slotName, slotTitles } from "./areas.js";
 
 describe("areaOf", () => {
   it("groups the 24-part M4A1 as the board does", () => {
@@ -38,15 +38,6 @@ describe("slotName", () => {
   });
   it("keeps upstream's name for a slot it does not know", () => {
     expect(name("mod_new_thing")).toBe("Upstream name");
-  });
-});
-
-describe("indentOf", () => {
-  it("counts only the parts of the same area above it", () => {
-    expect(indentOf("mod_reciever/mod_barrel")).toBe(0);
-    expect(indentOf("mod_reciever/mod_barrel/mod_muzzle/mod_muzzle")).toBe(2);
-    expect(indentOf("mod_reciever/mod_handguard/mod_tactical")).toBe(0);
-    expect(indentOf("mod_scope/mod_scope/mod_scope/mod_scope/mod_scope")).toBe(3);
   });
 });
 

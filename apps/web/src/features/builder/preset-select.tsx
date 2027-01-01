@@ -122,7 +122,7 @@ export function PresetSelect({
           id={id}
           value={current?.id ?? CUSTOM}
           onChange={(e) => choose(e.target.value)}
-          className="h-9 min-w-0 max-w-full flex-1 rounded-[var(--radius)] border border-[var(--color-border-strong)] bg-[var(--color-input)] px-2 text-13 text-[var(--color-foreground)]"
+          className="h-9 min-w-0 max-sm:h-11 max-w-full flex-1 rounded-[var(--radius)] border border-[var(--color-border-strong)] bg-[var(--color-input)] px-2 text-13 text-[var(--color-foreground)]"
         >
           {current === undefined && (
             <option value={CUSTOM} disabled>

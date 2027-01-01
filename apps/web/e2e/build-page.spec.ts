@@ -5,6 +5,7 @@ import {
   card,
   cardButton,
   expectFitted,
+  expectLocked,
   fittedNames,
   HANDGUARD,
   MK10,
@@ -33,6 +34,39 @@ function consoleErrors(page: Page): string[] {
 }
 
 test.describe("Build page", () => {
+  test("all 24 parts and every open slot show on one screen, each picture whole", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openM4A1With24Parts(page);
+    const cards = page.locator("[data-card-path]");
+    await expect(cards).toHaveCount(27);
+    const outside = await cards.evaluateAll((els) =>
+      els.flatMap((el) => {
+        const { right, bottom } = el.getBoundingClientRect();
+        return right <= innerWidth && bottom <= innerHeight
+          ? []
+          : [el.getAttribute("data-card-path")];
+      }),
+    );
+    expect(outside).toEqual([]);
+
+    const cropped = await cards.locator("img").evaluateAll((imgs) =>
+      imgs.flatMap((img) => {
+        const tile = img.parentElement!.getBoundingClientRect();
+        const { top, bottom } = img.getBoundingClientRect();
+        return top >= tile.top && bottom <= tile.bottom ? [] : [img.getAttribute("src")];
+      }),
+    );
+    expect(cropped).toEqual([]);
+
+    // Laid out the way the gun is: the muzzle at the left, the stock at the right.
+    const x = async (path: string) => (await card(page, path).boundingBox())!.x;
+    const order = ["mod_reciever/mod_barrel", HANDGUARD, "mod_pistol_grip", "mod_stock"];
+    const xs = await Promise.all(order.map(x));
+    expect(xs).toEqual([...xs].sort((a, b) => a - b));
+  });
+
   test("a clashing swap asks, sets parts aside, undoes, and refits everything", async ({
     page,
   }) => {
@@ -98,10 +132,11 @@ test.describe("Build page", () => {
     await page.keyboard.press("Escape");
     await expect(cardButton(page, "mod_pistol_grip")).toBeFocused();
 
-    // The lock is the card's own second stop.
+    // Back into the panel, whose first button locks the part.
+    await page.keyboard.press("Enter");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Space");
-    await expect(page.locator(":focus")).toHaveAttribute("aria-pressed", "true");
+    await expectLocked(page, "mod_pistol_grip");
   });
 
   test("fitting a barrel opens its own slots, the gas block it needs included", async ({
@@ -115,6 +150,6 @@ test.describe("Build page", () => {
     await swapOption(page, /10\.3 inch barrel/)
       .getByRole("button", { name: /^Fit / })
       .click();
-    await expect(card(page, gasBlock)).toContainText("Add gas block");
+    await expect(cardButton(page, gasBlock)).toHaveAccessibleName(/^Add gas block, /);
   });
 });

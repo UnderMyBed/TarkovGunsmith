@@ -126,7 +126,7 @@ test.describe("phone width", () => {
   }) => {
     const errors = captureConsoleErrors(page);
     await openM4A1With24Parts(page);
-    // Ten areas of text, 24 cards, a warning and a price in the hundreds of thousands: all fit.
+    // 24 cards, a warning and a price in the hundreds of thousands: all fit.
     await expectFits(page, "the build page");
     const panel = swapPanel(page);
     await expect(panel).toHaveCount(0);

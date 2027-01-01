@@ -10,25 +10,25 @@ export function StatRow({ stats }: { stats: readonly BenchStat[] }) {
   return (
     <dl
       aria-label="Build stats"
-      className="grid grid-cols-2 bg-[var(--color-muted)] @min-[34rem]:grid-cols-4 @min-[54rem]:grid-cols-[repeat(6,minmax(0,1fr))_minmax(0,1.3fr)]"
+      className="grid min-w-0 flex-1 grid-cols-4 py-0.5 @min-[54rem]:grid-cols-[repeat(6,minmax(0,1fr))_minmax(0,1.3fr)]"
     >
       {stats.map((s) => (
         <div
           key={s.label}
-          className="min-w-0 py-3 pl-4 last:odd:col-span-2 @min-[54rem]:last:odd:col-span-1"
+          className="min-w-0 py-2 pl-2 last:col-span-2 sm:pl-4 @min-[54rem]:last:col-span-1"
         >
-          <dt className="whitespace-nowrap text-13 text-[var(--color-muted-foreground)]">
+          <dt className="whitespace-nowrap text-12 text-[var(--color-muted-foreground)] max-sm:text-11 max-sm:tracking-tight">
             {s.label}
           </dt>
           <dd
             title={s.title}
-            className="whitespace-nowrap font-mono text-20 font-medium leading-[1.35] tabular-nums"
+            className="whitespace-nowrap font-mono text-20 font-medium leading-[1.25] tabular-nums max-sm:text-base"
           >
             {s.value}
           </dd>
           <dd
             className={cn(
-              "truncate text-13",
+              "truncate text-12 max-sm:text-11",
               s.direction === "better" && "text-[var(--color-better)]",
               s.direction === "worse" && "text-[var(--color-worse)]",
               s.direction === null && "text-[var(--color-muted-foreground)]",

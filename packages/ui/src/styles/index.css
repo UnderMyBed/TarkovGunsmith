@@ -46,16 +46,10 @@
   --color-muted: #1f2226;
   --color-selected: #2b3a3a;
 
-  /* The build page's bench: the light grey the game shows guns on, so dark parts read. Text on
-   * it is `bench-ink` (5.9:1, 8.3:1 on a part card), or `bench-ink-2` for the second line. */
-  --color-bench: #8f938c;
-  --color-bench-card: #a6aaa2;
-  --color-bench-selected: #f1f0ea;
-  --color-bench-line: #4b4f4a;
-  --color-bench-ink: #121416;
-  --color-bench-ink-2: #262a26;
-  /* A part on the bench that is a problem, always with words: 5.0:1 on a part card. */
-  --color-bench-bad: #6a1d00;
+  /* Behind pictures of parts and guns, top to bottom: slate light enough for dark parts to stand
+   * out from. Nothing is written on it. */
+  --color-tile: #7d858e;
+  --color-tile-2: #5b636c;
 
   /* Something wrong with a build, and the panel that asks before parts come off. */
   --color-warning: #3a2a1e;

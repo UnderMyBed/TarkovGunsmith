@@ -97,7 +97,7 @@ export function SwapDialog({
         <ul className="my-2.5 grid grid-cols-2 gap-x-2.5 gap-y-1.5">
           {lost.map((p) => (
             <li key={p.path} className="flex min-w-0 items-center gap-2 text-13">
-              <PartPicture itemId={p.itemId} className="h-8 w-8 bg-[var(--color-bench)]" />
+              <PartPicture itemId={p.itemId} className="h-8 w-8" />
               <span className="truncate">{nameOf(p.itemId)}</span>
             </li>
           ))}
