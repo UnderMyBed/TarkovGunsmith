@@ -89,7 +89,7 @@ accuracy modifiers out, so nothing confirms the factor matches the game.
 - **Pure functions.** Same inputs, same output. The only clock read is `Date.now()` against the
   `timeoutMs` safety net (default 2 s), which returns `timeout` with no partial build. The
   optional `onProgress` callback observes how many candidate builds the run has checked; it
-  never changes the result. The Builder runs `optimize` in a Web Worker
+  never changes the result. The Builder runs `optimize` and `leastRecoil` in a Web Worker
   (`apps/web/src/features/builder/auto-build/auto-build.worker.ts`).
 - **Tests:** unit tests per module; `work.test.ts` holds a run of levels to a count of points
   paired, which is the same on every machine; `solve.property.test.ts` checks 400 random problems against
@@ -100,7 +100,7 @@ accuracy modifiers out, so nothing confirms the factor matches the game.
   `find-build.property.test.ts` checks `findBuild` on 500 random weapons against a brute-force
   oracle. Coverage is enforced at 100% lines, branches, functions and statements.
 - **No React.** UI integration lives in `apps/web/src/features/builder/`: `auto-build/` for
-  `optimize`, `quest/` for `findBuild`.
+  `optimize` and `leastRecoil`, `quest/` for `findBuild`.
 
 ## Out of scope
 
