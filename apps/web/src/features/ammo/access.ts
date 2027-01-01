@@ -30,8 +30,6 @@ export interface RoundAccess {
   readonly priceRUB: number | null;
   /** Loyalty levels away; 0 unless a level is what a `locked` round waits on. */
   readonly levelsShort: number;
-  /** Whether the player can trade for it now, whatever `source` is. */
-  readonly tradeOpen: boolean;
 }
 
 const KIND_ORDER = { cash: 0, barter: 1, craft: 2 } as const;
@@ -92,9 +90,8 @@ export function roundSources(round: AmmoRound, gate: PriceGate): SourceAccess[] 
 }
 
 /**
- * The one way to get a round that the table shows. Cash comes before trades even when its trader
- * is still locked, and `tradeOpen` says when a trade would get it now. Among locked offers it is
- * the one fewest levels away.
+ * The one way to get a round that the table shows: cash, then a trade, that the player can take
+ * now, then the same of what is locked. Among locked offers it is the one fewest levels away.
  */
 export function roundAccess(round: AmmoRound, gate: PriceGate): RoundAccess {
   const all = roundSources(round, gate);
@@ -105,7 +102,6 @@ export function roundAccess(round: AmmoRound, gate: PriceGate): RoundAccess {
     all
       .filter((s) => s.source.kind === kind && states.includes(s.state))
       .sort((a, b) => a.levelsShort - b.levelsShort || bySource(a.source, b.source))[0];
-  const openTrade = first("barter", "open");
   const show = (
     status: RoundAccess["status"],
     { source, levelsShort }: SourceAccess,
@@ -116,14 +112,14 @@ export function roundAccess(round: AmmoRound, gate: PriceGate): RoundAccess {
     source,
     priceRUB: source.priceRUB,
     levelsShort,
-    tradeOpen: openTrade !== undefined,
   });
 
   const cash = first("cash", "open");
   if (cash) return show("buyable", cash, offerText(cash.source));
+  const trade = first("barter", "open");
+  if (trade) return show("buyable", trade, offerText(trade.source));
   const lockedCash = first("cash", "level", "quest");
   if (lockedCash) return show("locked", lockedCash, lockedText(lockedCash));
-  if (openTrade) return show("buyable", openTrade, offerText(openTrade.source));
   const lockedTrade = first("barter", "level", "quest");
   if (lockedTrade) return show("locked", lockedTrade, lockedText(lockedTrade));
   const craft = first("craft", "craft");
@@ -136,8 +132,14 @@ export function roundAccess(round: AmmoRound, gate: PriceGate): RoundAccess {
     source: null,
     priceRUB: null,
     levelsShort: 0,
-    tradeOpen: false,
   };
+}
+
+/** The quest a source comes after, by name; `null` with none, or one the profile has done. */
+export function questToDo({ quest }: AmmoSource, gate: PriceGate): string | null {
+  if (quest === null) return null;
+  const done = gate?.mode === "advanced" && gate.completedQuests?.includes(quest.normalizedName);
+  return done ? null : quest.name;
 }
 
 /** "Peacekeeper LL2", or "Prapor LL2 trade". */

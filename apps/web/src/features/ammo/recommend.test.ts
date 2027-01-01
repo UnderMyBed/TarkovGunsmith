@@ -4,7 +4,7 @@ import { C12, C556, C762, profileAt, roundNamed } from "../../test/ammo.js";
 import { capturedAmmoData } from "../../test/captured-data.js";
 import { armorPreset, targetOf, type ArmorClass } from "./armor.js";
 import { evaluateRounds, hitUnit, type AmmoRow } from "./evaluate.js";
-import { bestBuy, betterInRaid, betterRounds, workToward } from "./recommend.js";
+import { bestBuy, betterRounds, workToward } from "./recommend.js";
 import { sortRounds } from "./sort.js";
 
 let data: AmmoData;
@@ -17,6 +17,8 @@ const rowsOf = (rounds: readonly AmmoRound[], cls: ArmorClass, gate: PriceGate) 
   evaluateRounds(rounds, targetOf(armorPreset(cls, data), data, 1), gate);
 const say = (row: AmmoRow | null) =>
   row === null ? null : `${row.round.shortName} ${row.kill?.hitsToKill}, ${row.access.text}`;
+const inRaid = (rows: readonly AmmoRow[]) =>
+  betterRounds(rows).filter((row) => row.access.status === "raid");
 /** The same rows however the file lists its rounds and their sources. */
 const shuffled = (rounds: readonly AmmoRound[]) =>
   [...rounds].reverse().map((r) => ({ ...r, sources: [...r.sources].reverse() }));
@@ -25,7 +27,7 @@ describe("the answer for 5.56x45 with every trader at level 2", () => {
   const answer = (rows: readonly AmmoRow[]) => ({
     now: say(bestBuy(rows)),
     next: workToward(rows).map(say),
-    raid: betterInRaid(rows).map(say),
+    raid: inRaid(rows).map(say),
     table: sortRounds(rows, "kill").map((r) => `${r.round.shortName} ${r.kill?.hitsToKill}`),
   });
 
@@ -80,6 +82,9 @@ describe("bestBuy", () => {
     const us = roundNamed(data, "US", C762);
     expect(say(bestBuy(rowsOf([trade, us], 4, profileAt(2))))).toBe("US 7, Prapor LL1");
     expect(say(bestBuy(rowsOf([trade], 4, profileAt(2))))).toBe("PS 4, Prapor LL2 trade");
+    // Its cash offer, still locked, changes neither.
+    expect(say(bestBuy(rowsOf([ps, us], 4, profileAt(2))))).toBe("US 7, Prapor LL1");
+    expect(say(bestBuy(rowsOf([ps], 4, profileAt(2))))).toBe("PS 4, Prapor LL2 trade");
   });
 
   it("breaks a tie on the cheaper round, and one with no price comes last", () => {
@@ -111,7 +116,7 @@ describe("bestBuy", () => {
     expect(unsold).toHaveLength(1);
     expect(bestBuy(rows)).toBeNull();
     expect(workToward(rows)).toEqual([]);
-    expect(betterInRaid(rows).map((r) => r.round.shortName)).toEqual(["ME"]);
+    expect(inRaid(rows).map((r) => r.round.shortName)).toEqual(["ME"]);
   });
 });
 
@@ -137,6 +142,12 @@ describe("workToward", () => {
     ]);
   });
 
+  it("starts with a trade you could make now", () => {
+    const rows = rowsOf(inCaliber(C762), 4, profileAt(2));
+    expect(say(bestBuy(rows))).toBe("T-45M1 6, Prapor LL1");
+    expect(say(workToward(rows)[0]!)).toBe("PS 4, Prapor LL2 trade");
+  });
+
   it("starts from nothing when there is nothing to buy", () => {
     const rows = rowsOf([roundNamed(data, "M856A1", C556)], 4, profileAt(1));
     expect(bestBuy(rows)).toBeNull();
@@ -149,7 +160,7 @@ describe("workToward", () => {
     const rows = rowsOf([fromRef, roundNamed(data, "FMJ", C556)], 4, profileAt(4));
     expect(say(bestBuy(rows))).toBe("FMJ 10, Peacekeeper LL2");
     expect(workToward(rows)).toEqual([]);
-    expect(betterInRaid(rows)).toEqual([]);
+    expect(inRaid(rows)).toEqual([]);
     expect(betterRounds(rows).map(say)).toEqual(["SOST 6, Ref LL2 trade"]);
   });
 });
@@ -188,7 +199,7 @@ describe("explosives", () => {
     ]);
     expect(bestBuy(rows)).toBeNull();
     expect(workToward(rows)).toEqual([]);
-    expect(betterInRaid(rows)).toEqual([]);
+    expect(inRaid(rows)).toEqual([]);
 
     const flash = { ...roundNamed(data, "7mm", C12), kind: "flashbang" };
     expect(rowsOf([flash], 4, null)[0]!.kill).toBeNull();

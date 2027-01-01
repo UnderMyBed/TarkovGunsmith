@@ -24,23 +24,18 @@ export function betterRounds(rows: readonly AmmoRow[]): AmmoRow[] {
   return ranked(rows).filter((row) => hitsOf(row) < limit);
 }
 
-/** The {@link betterRounds} that can only be found in raid. */
-export function betterInRaid(rows: readonly AmmoRow[]): AmmoRow[] {
-  return betterRounds(rows).filter((row) => row.access.status === "raid");
-}
-
 /**
- * What to work toward from {@link bestBuy}: locked rounds, fewest loyalty levels away first, then
- * crafts, each killing in fewer hits than the one before. At most three: the nearest, and the two
- * best.
+ * What to work toward from {@link bestBuy}: trades the player can make now, then locked rounds,
+ * fewest loyalty levels away first, then crafts, each killing in fewer hits than the one before.
+ * At most three: the nearest, and the two best.
  */
 export function workToward(rows: readonly AmmoRow[]): AmmoRow[] {
   const better = betterRounds(rows);
-  const locked = better
-    .filter((row) => row.access.status === "locked")
-    .sort((a, b) => a.access.levelsShort - b.access.levelsShort);
+  const of = (status: AmmoRow["access"]["status"]) =>
+    better.filter((row) => row.access.status === status);
+  const locked = of("locked").sort((a, b) => a.access.levelsShort - b.access.levelsShort);
   const steps: AmmoRow[] = [];
-  for (const row of [...locked, ...better.filter((r) => r.access.status === "craft")]) {
+  for (const row of [...of("buyable"), ...locked, ...of("craft")]) {
     const last = steps.at(-1);
     if (last === undefined || hitsOf(row) < hitsOf(last)) steps.push(row);
   }

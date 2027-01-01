@@ -46,7 +46,7 @@ describe("sortRounds", () => {
   it("puts what can be bought first, cheapest first, and no price last", () => {
     const sorted = sortRounds(rowsOf(C556), "buy");
     expect(names(sorted).slice(0, 5)).toEqual(["HP", "FMJ", "RRLP", "M856", "Warmage"]);
-    expect(names(sorted).slice(5, 7)).toEqual(["M855", "M856A1"]);
+    expect(names(sorted).slice(5, 8)).toEqual(["M855", "SOST", "M856A1"]);
     expect(names(sorted).slice(-2)).toEqual(["SSA AP", "M995"]);
   });
 

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { AmmoData, AmmoRound, AmmoSource, PlayerProfile } from "@tarkov/data";
 import { C12, C556, C762, profileAt, roundNamed } from "../../test/ammo.js";
 import { capturedAmmoData } from "../../test/captured-data.js";
-import { roundAccess, roundSources } from "./access.js";
+import { questToDo, roundAccess, roundSources } from "./access.js";
 
 let data: AmmoData;
 beforeAll(async () => {
@@ -30,7 +30,6 @@ describe("roundAccess", () => {
       status: "buyable",
       text: "Peacekeeper LL2",
       priceRUB: 169,
-      tradeOpen: false,
       source: { kind: "cash", seller: "peacekeeper", level: 2 },
     });
   });
@@ -65,14 +64,20 @@ describe("roundAccess", () => {
     expect(pick({ ...jaeger!, priceRUB: null }, skier!)).toEqual(["Skier LL1", "Skier LL1"]);
   });
 
-  it("names a trader you have yet to level before a trade you could make now", () => {
+  it("names a trade you could make now before a trader you have yet to level", () => {
     const ps = m("PS", C762); // Prapor level 3 for cash after a quest, level 2 for a trade
-    expect(roundAccess(ps, profileAt(2))).toMatchObject({
-      status: "locked",
-      text: "Needs Prapor LL3",
-      tradeOpen: true,
-    });
-    expect(roundAccess(ps, profileAt(1)).tradeOpen).toBe(false);
+    for (const round of [ps, reversed(ps)]) {
+      expect(roundAccess(round, profileAt(2))).toMatchObject({
+        status: "buyable",
+        text: "Prapor LL2 trade",
+        source: { kind: "barter", level: 2 },
+      });
+      expect(roundAccess(round, profileAt(1))).toMatchObject({
+        status: "locked",
+        text: "Needs Prapor LL3",
+      });
+      expect(roundAccess(round, profileAt(3)).text).toBe("Prapor LL3");
+    }
   });
 
   it("offers a trade when no trader sells it for cash", () => {
@@ -80,7 +85,6 @@ describe("roundAccess", () => {
     expect(roundAccess(ps, profileAt(2))).toMatchObject({
       status: "buyable",
       text: "Prapor LL2 trade",
-      tradeOpen: true,
     });
     expect(roundAccess(ps, profileAt(1))).toMatchObject({
       status: "locked",
@@ -102,18 +106,24 @@ describe("roundAccess", () => {
   });
 
   it("assumes a quest is done in basic mode and wants it done in advanced mode", () => {
-    const ps = m("PS", C762);
+    const ps = only(m("PS", C762), "cash");
     const level3 = profileAt(3);
     expect(roundAccess(ps, level3)).toMatchObject({ status: "buyable", text: "Prapor LL3" });
     expect(roundAccess(ps, advanced(level3))).toMatchObject({
       status: "locked",
       text: "Needs the quest “The Punisher - Part 3”",
       levelsShort: 0,
-      tradeOpen: true,
     });
     const { normalizedName } = ps.sources[0]!.quest!;
     expect(roundAccess(ps, advanced(level3, normalizedName)).status).toBe("buyable");
     expect(roundAccess(ps, advanced(profileAt(2), normalizedName)).text).toBe("Needs Prapor LL3");
+  });
+
+  it("trades for a round whose cash offer waits on a quest", () => {
+    expect(roundAccess(m("PS", C762), advanced(profileAt(3)))).toMatchObject({
+      status: "buyable",
+      text: "Prapor LL2 trade",
+    });
   });
 
   it("says a trade waiting on a quest is a trade", () => {
@@ -141,7 +151,6 @@ describe("roundAccess", () => {
         status: "other",
         text: "Ref LL4 trade",
         priceRUB: null,
-        tradeOpen: false,
       });
     }
   });
@@ -153,7 +162,6 @@ describe("roundAccess", () => {
       source: null,
       priceRUB: null,
       levelsShort: 0,
-      tradeOpen: false,
     });
   });
 
@@ -163,6 +171,18 @@ describe("roundAccess", () => {
       status: "buyable",
       text: "Prapor LL3",
     });
+  });
+});
+
+describe("questToDo", () => {
+  it("names a quest unless the profile says it is done", () => {
+    const source = m("PS", C762).sources[0]!;
+    const { name, normalizedName } = source.quest!;
+    for (const gate of [null, profileAt(3), advanced(profileAt(3))]) {
+      expect(questToDo(source, gate)).toBe(name);
+    }
+    expect(questToDo(source, advanced(profileAt(3), normalizedName))).toBeNull();
+    expect(questToDo(m("FMJ").sources[0]!, null)).toBeNull();
   });
 });
 
