@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
-import { PlayerProfile, DEFAULT_PROFILE } from "../build-schema.js";
+import { COMPLETED_QUESTS_CAP, PlayerProfile, DEFAULT_PROFILE } from "../build-schema.js";
 import type { PriceGate } from "../item-availability.js";
-
-const STORAGE_KEY = "tg:player-profile";
+import { questLogEntry, readQuestLog, writeQuestLog } from "../quest-log/store.js";
+import { createStoredEntry } from "./stored-entry.js";
 
 /**
  * Parse one raw localStorage string into a profile, falling back to `DEFAULT_PROFILE`
@@ -28,8 +28,8 @@ export function parseStoredProfile(raw: string | null): PlayerProfile {
 /**
  * Minimum PMC level that makes `flea: true` coherent.
  *
- * Mirrors the threshold `tarkovtracker/mapping.ts` uses to derive `flea` from a real level.
- * Both are unverified against the live game and should move together if either moves.
+ * `tarkovtracker/mapping.ts` derives `flea` from a real level with it too. It is not checked
+ * against the live game.
  */
 export const FLEA_UNLOCK_LEVEL = 20;
 
@@ -123,25 +123,15 @@ export interface PlayerProfileState {
   readonly isStored: boolean;
 }
 
-/** A write the browser refused (storage full or off), held for as long as the page is open. */
-let unsaved: { readonly raw: string | null } | null = null;
-let cached: { readonly raw: string | null; readonly state: PlayerProfileState } | null = null;
-const listeners = new Set<() => void>();
+/** The stored profile. `setPlayerProfile`, `clearPlayerProfile` and `setQuestProgress` write it. */
+export const profileEntry = createStoredEntry("tg:player-profile");
 
-function storedRaw(): string | null {
-  if (unsaved !== null) return unsaved.raw;
-  try {
-    return window.localStorage.getItem(STORAGE_KEY);
-  } catch {
-    // localStorage itself threw (disabled, or blocked by policy).
-    return null;
-  }
-}
+let cached: { readonly raw: string | null; readonly state: PlayerProfileState } | null = null;
 
 /** The profile as stored now. The same object until what is stored changes. */
 export function readPlayerProfile(): PlayerProfileState {
-  const raw = storedRaw();
-  const isStored = unsaved === null;
+  const raw = profileEntry.read();
+  const isStored = profileEntry.isStored();
   if (cached !== null && cached.raw === raw && cached.state.isStored === isStored) {
     return cached.state;
   }
@@ -151,41 +141,43 @@ export function readPlayerProfile(): PlayerProfileState {
   return cached.state;
 }
 
-function write(raw: string | null): void {
-  try {
-    if (raw === null) window.localStorage.removeItem(STORAGE_KEY);
-    else window.localStorage.setItem(STORAGE_KEY, raw);
-    unsaved = null;
-  } catch {
-    unsaved = { raw };
-  }
-  for (const listener of listeners) listener();
+/**
+ * Stores a profile without telling anyone. `false` when the browser refused. Of more finished
+ * quests than a profile can be read back with, it keeps the last.
+ */
+export function writeProfile(next: PlayerProfile): boolean {
+  const { completedQuests } = next;
+  const kept =
+    completedQuests === undefined || completedQuests.length <= COMPLETED_QUESTS_CAP
+      ? next
+      : { ...next, completedQuests: completedQuests.slice(-COMPLETED_QUESTS_CAP) };
+  return profileEntry.write(JSON.stringify(kept));
 }
 
-/** Set the player's profile. Every page and the header follow at once. */
+/**
+ * Set the player's profile. Every page and the header follow at once. Quests finished before there
+ * was a profile move into it from the quest log.
+ */
 export function setPlayerProfile(next: PlayerProfile): void {
-  write(JSON.stringify(next));
+  const log = readQuestLog();
+  const held = log.heldDone;
+  const stored = writeProfile(
+    held.length === 0
+      ? next
+      : { ...next, completedQuests: [...new Set([...(next.completedQuests ?? []), ...held])] },
+  );
+  // A log held back with its profile is stored along with it.
+  if (held.length > 0 || !questLogEntry.isStored()) writeQuestLog({ ...log, heldDone: [] }, stored);
+  profileEntry.changed();
+  questLogEntry.changed();
 }
 
-/** Forget the player's profile: everything counts as unlocked again. */
+/** Forget the player's profile and quests: everything counts as unlocked again. */
 export function clearPlayerProfile(): void {
-  write(null);
-}
-
-function subscribe(listener: () => void): () => void {
-  // Another tab setting the profile writes the same key; the event fires only in tabs that did
-  // not write.
-  const onStorage = (event: StorageEvent) => {
-    if (event.key !== null && event.key !== STORAGE_KEY) return;
-    unsaved = null;
-    listener();
-  };
-  listeners.add(listener);
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
-  };
+  profileEntry.write(null);
+  questLogEntry.write(null);
+  profileEntry.changed();
+  questLogEntry.changed();
 }
 
 /**
@@ -194,5 +186,5 @@ function subscribe(listener: () => void): () => void {
  * made in another tab does too. A stored value that does not parse counts as no profile.
  */
 export function usePlayerProfile(): PlayerProfileState {
-  return useSyncExternalStore(subscribe, readPlayerProfile);
+  return useSyncExternalStore(profileEntry.subscribe, readPlayerProfile);
 }
