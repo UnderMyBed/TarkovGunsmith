@@ -68,8 +68,8 @@ const NONE: AutoOptions = {
   suppressor: false,
   light: false,
   foregrip: false,
-  sight: "any",
-  magazine: 0,
+  sight: "none",
+  magazine: null,
   budgetText: "",
   onlyBuyable: true,
   keep: [],
@@ -137,8 +137,12 @@ describe("optionsFrom", () => {
       sight: "reddot",
       magazine: 40,
     });
-    expect(started({})).toEqual(NONE);
-    expect(started(fit("rear", "m10"), ALL, null)).toEqual({ ...NONE, sight: "irons" });
+    expect(started({})).toEqual({ ...NONE, sight: "any", magazine: 0 });
+    expect(started(fit("rear", "m10"), ALL, null)).toEqual({
+      ...NONE,
+      sight: "irons",
+      magazine: 0,
+    });
   });
   it("asks for nothing the player can't get", () => {
     const parts = [
@@ -153,6 +157,20 @@ describe("optionsFrom", () => {
       light: true,
       magazine: 30,
     });
+  });
+  it("asks for any sight and magazine when the player can't get what the build has", () => {
+    const parts = [
+      scope("sniper", 8, false),
+      scope("dot", 1),
+      mag("m60", 60, false),
+      mag("m10", 10),
+    ];
+    expect(started(fit("sniper", "m60"), parts)).toEqual({ ...NONE, sight: "any", magazine: 0 });
+  });
+  it("asks for no sight or magazine when the gun takes none, or the player can get none", () => {
+    expect(started({}, [part("rail")])).toEqual(NONE);
+    const parts = [scope("sniper", 8, false), mag("m60", 60, false)];
+    expect(started(fit("sniper", "m60"), parts)).toEqual(NONE);
   });
   it("still asks for a kind when the player can get another part of it", () => {
     const parts = [part("dear-can", {}, false), part("can")];
@@ -194,16 +212,37 @@ describe("asksOf", () => {
       ["the DOT", ["dot"]],
     ]);
   });
-  it("undoes only the option an ask came from", () => {
-    asks.forEach((ask, i) => {
-      const left = asksOf(ask.clear(full), ALL, KINDS).map((a) => a.label);
-      expect(left).toEqual(asks.filter((_, j) => j !== i).map((a) => a.label));
-    });
+  it("steps a sight and a magazine down one at a time, and undoes any other ask whole", () => {
+    const labels = (o: AutoOptions) => asksOf(o, ALL, KINDS).map((a) => a.label);
+    const less: Record<string, string> = {
+      "a 2–5× sight": "a sight",
+      "a magazine of 40 rounds or more": "a magazine",
+    };
+    for (const ask of asks) {
+      const next = asks.flatMap((a) => (a === ask ? (less[a.label] ?? []) : a.label));
+      expect(labels(ask.clear(full))).toEqual(next);
+    }
+    const any = { ...NONE, sight: "any", magazine: 0 } as const;
+    expect(labels(any)).toEqual(["a sight", "a magazine"]);
+    expect(asksOf(any, ALL, KINDS).map((a) => a.clear(any))).toEqual([
+      { ...any, sight: "none" },
+      { ...any, magazine: null },
+    ]);
+  });
+  it("counts iron sights and optics as a sight, and any size of magazine as a magazine", () => {
+    const any = asksOf({ ...NONE, sight: "any", magazine: 0 }, ALL, KINDS);
+    expect(any.map((a) => [...a.ids])).toEqual([
+      ["rear", "front", "dot", "holo", "prism", "lpvo", "sniper"],
+      ["m10", "m30", "m45", "m60"],
+    ]);
+  });
+  it("never asks a gun that takes no sight or magazine for one", () => {
+    expect(asksOf({ ...NONE, sight: "any", magazine: 0 }, [part("rail")], KINDS)).toEqual([]);
   });
   it("tells sights apart by zoom, and iron sights from a red dot", () => {
     const ids = (sight: AutoOptions["sight"]) =>
       asksOf({ ...NONE, sight }, ALL, KINDS).flatMap((a) => [...a.ids]);
-    expect(ids("any")).toEqual([]);
+    expect(ids("none")).toEqual([]);
     expect(ids("irons")).toEqual(["rear", "front"]);
     expect(ids("reddot")).toEqual(["dot", "holo"]);
     expect(ids("far")).toEqual(["sniper"]);

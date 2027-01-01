@@ -71,7 +71,7 @@ afterEach(() => {
 });
 
 const PM = "5448bd6b4bdc2dfc2f8b4569";
-/** A pistol whose magazine holds too few rounds to be asked for. */
+/** A pistol with iron sights and a magazine of 8. */
 const PM_PARTS = {
   mod_magazine: "5448c12b4bdc2d02308b456f",
   mod_reciever: "6374a822e629013b9c0645c8",
@@ -145,14 +145,32 @@ describe("Auto build", () => {
 
   it("offers to lock what the builds leave off, in one step", async () => {
     saveTestBuild({ weaponId: PM, attachments: PM_PARTS });
+    asked.failure = {
+      ok: false,
+      reason: "needs-conflict",
+      needs: [1],
+      alone: true,
+      locksToo: false,
+      message: "",
+    };
     const { user } = await openWith(4);
+    const alert = within(await panel().findByRole("alert"));
+    asked.failure = null;
+    await user.click(alert.getByRole("button", { name: "Don't ask for a magazine" }));
     expect(await panel().findByText(/^Some of these leave your magazine off/)).toBeInTheDocument();
     await user.click(panel().getByRole("button", { name: "Lock it" }));
-    await waitFor(() => expect(asked.requests).toHaveLength(2));
+    await waitFor(() => expect(asked.requests).toHaveLength(3));
     expect(screen.getByRole("region", { name: "Auto build" })).toHaveFocus();
-    expect(asked.requests[1]!.input.constraints.lockedSlots).toEqual(
+    expect(asked.requests[2]!.input.constraints.lockedSlots).toEqual(
       new Map([["mod_magazine", PM_PARTS.mod_magazine]]),
     );
+    await picks();
+    expect(panel().queryByText(/^Some of these leave/)).not.toBeInTheDocument();
+  });
+
+  it("leaves no gun without the magazine and sight it came with", async () => {
+    saveTestBuild({ weaponId: PM, attachments: PM_PARTS });
+    await openWith(4);
     await picks();
     expect(panel().queryByText(/^Some of these leave/)).not.toBeInTheDocument();
   });

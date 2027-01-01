@@ -13,10 +13,13 @@ import {
 /** The ids of the parts of each kind a gun can be asked to have. */
 export type PartKinds = NonNullable<ReturnType<typeof usePartKinds>>;
 
-/** `reddot` is under 2x, `mid` 2x to under 6x, `far` 6x and up; none of them counts iron sights. */
-export type SightChoice = "any" | "irons" | "reddot" | "mid" | "far";
+/**
+ * `none` asks for nothing, `any` for a sight of any kind. `reddot` is under 2x, `mid` 2x to under
+ * 6x, `far` 6x and up; none of those three counts iron sights.
+ */
+export type SightChoice = "none" | "any" | "irons" | "reddot" | "mid" | "far";
 
-/** The least rounds a magazine can be asked to hold. 0 asks for nothing. */
+/** The least rounds a magazine can be asked to hold. 0 asks for a magazine of any size. */
 export const MAGAZINE_STEPS = [0, 30, 40, 60] as const;
 
 /** What the player asks of every build Auto build finds. */
@@ -25,7 +28,8 @@ export interface AutoOptions {
   readonly light: boolean;
   readonly foregrip: boolean;
   readonly sight: SightChoice;
-  readonly magazine: (typeof MAGAZINE_STEPS)[number];
+  /** `null` asks for no magazine. */
+  readonly magazine: (typeof MAGAZINE_STEPS)[number] | null;
   /** The most to spend, as typed. */
   readonly budgetText: string;
   /** Search only what the player can buy. Has no effect without a profile. */
@@ -38,7 +42,7 @@ export interface AutoOptions {
 
 /**
  * What can be asked for of this gun: a control with nothing behind it is not offered. `sights`
- * and `magazines` leave out "any" and 0, which ask for nothing, so an empty list is no control.
+ * and `magazines` leave out "any" and 0, which alone are no choice, so an empty list is no control.
  */
 export interface Offered {
   readonly suppressor: boolean;
@@ -54,11 +58,11 @@ export interface Ask {
   readonly label: string;
   /** Every part that meets it. */
   readonly ids: ReadonlySet<string>;
-  /** The options without it. */
+  /** The options asking for less: a given sight or size becomes any, and any becomes none. */
   readonly clear: (options: AutoOptions) => AutoOptions;
 }
 
-type Sight = Exclude<SightChoice, "any">;
+type Sight = Exclude<SightChoice, "none" | "any">;
 const SIGHTS: readonly Sight[] = ["irons", "reddot", "mid", "far"];
 const SIGHT_LABELS: Readonly<Record<Sight, string>> = {
   irons: "iron sights",
@@ -143,7 +147,8 @@ export function offeredFor(
 /**
  * Starts from what the build has, as far as the player can get it: a kind of part is asked for
  * only when they can get one of it and what holds it, alone or with the gun. With more than one
- * sight on it, the strongest counts.
+ * sight on it, the strongest counts. With no sight or magazine on it that they can get, any will do,
+ * and none is asked for when they can get none at all.
  */
 export function optionsFrom(
   build: Readonly<Record<string, string>>,
@@ -172,13 +177,18 @@ export function optionsFrom(
     kinds,
     tree,
   );
-  const canGet = offeredFor(reachableParts(tree, partsById(gettable)), kinds, tree);
+  const inReach = reachableParts(tree, partsById(gettable));
+  const canGet = offeredFor(inReach, kinds, tree);
   return {
     suppressor: has.suppressor && canGet.suppressor,
     light: has.light && canGet.light,
     foregrip: has.foregrip && canGet.foregrip,
-    sight: has.sights.filter((s) => canGet.sights.includes(s)).at(-1) ?? "any",
-    magazine: has.magazines.filter((n) => canGet.magazines.includes(n)).at(-1) ?? 0,
+    sight:
+      has.sights.filter((s) => canGet.sights.includes(s)).at(-1) ??
+      (inReach.some((p) => sightOf(p, kinds) !== null) ? "any" : "none"),
+    magazine:
+      has.magazines.filter((n) => canGet.magazines.includes(n)).at(-1) ??
+      (inReach.some((p) => holds(p, 0)) ? 0 : null),
     budgetText: "",
     onlyBuyable: true,
     keep: [],
@@ -205,10 +215,18 @@ export function asksOf(
     ask("a suppressor", (p) => kinds.suppressor.has(p.id), { suppressor: false });
   if (options.light) ask("a light or laser", (p) => kinds.light.has(p.id), { light: false });
   if (options.foregrip) ask("a foregrip", (p) => kinds.foregrip.has(p.id), { foregrip: false });
-  if (sight !== "any")
+  if (sight === "any") {
+    const isSight = (p: AttachablePart) => sightOf(p, kinds) !== null;
+    if (reachable.some(isSight)) ask("a sight", isSight, { sight: "none" });
+  } else if (sight !== "none") {
     ask(SIGHT_LABELS[sight], (p) => sightOf(p, kinds) === sight, { sight: "any" });
-  if (magazine > 0)
+  }
+  if (magazine === 0) {
+    const isMagazine = (p: AttachablePart) => holds(p, 0);
+    if (reachable.some(isMagazine)) ask("a magazine", isMagazine, { magazine: null });
+  } else if (magazine !== null) {
     ask(`a magazine of ${magazine} rounds or more`, (p) => holds(p, magazine), { magazine: 0 });
+  }
   for (const id of options.keep.slice(0, MAX_KEPT)) {
     asks.push({
       label: `the ${reachable.find((p) => p.id === id)?.shortName ?? id}`,
