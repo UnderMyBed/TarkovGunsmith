@@ -1,6 +1,6 @@
 import type { ConsoleMessage, Page } from "@playwright/test";
 import { test, expect, expectNoLiveThirdParty, installUpstreamBoundary } from "./upstream.js";
-import { expectFitted, openM4A1With24Parts } from "./builder-helpers.js";
+import { expectFitted, openM4A1With24Parts, shareBuild, startBuild } from "./builder-helpers.js";
 import fixtureProgression from "./fixtures/tarkovtracker-progression.json" with { type: "json" };
 
 /**
@@ -17,6 +17,112 @@ const trader = (page: Page, name: string) =>
 const setting = (page: Page, name: string) => page.getByRole("radiogroup", { name });
 /** The header's link, which carries the profile on every page. */
 const header = (page: Page) => page.getByRole("banner").getByRole("link").last();
+
+/** Real quests: two under way, one failed, and steps done, beside what the profile holds. */
+const QUEST_LOG = {
+  version: 1,
+  faction: "BEAR",
+  active: ["debut", "shortage"],
+  failed: ["chemical-part-4"],
+  progress: { "59689eb886f7740d137ebfc3": 2 },
+  heldDone: ["first-in-line"],
+};
+/** Leaves the quests a player with no profile has, once, so a reload shows what the site keeps. */
+async function setQuestLog(page: Page): Promise<void> {
+  await page.goto("/profile", { waitUntil: "networkidle" });
+  await page.evaluate(
+    (log) => localStorage.setItem("tg:quest-log", log),
+    JSON.stringify(QUEST_LOG),
+  );
+  await page.reload({ waitUntil: "networkidle" });
+}
+const entry = (page: Page, key: string) =>
+  page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null") as unknown, key);
+
+test.describe("your quests", () => {
+  test("those finished without a profile move into the first one, and all go when it does", async ({
+    page,
+  }) => {
+    await setQuestLog(page);
+    await expect(setting(page, "Faction").getByRole("radio", { name: "BEAR" })).toBeChecked();
+    await page.getByRole("button", { name: "Every trader at LL2" }).click();
+    await page.reload({ waitUntil: "networkidle" });
+    expect(await entry(page, "tg:player-profile")).toMatchObject({
+      completedQuests: ["first-in-line"],
+    });
+    expect(await entry(page, "tg:quest-log")).toEqual({ ...QUEST_LOG, heldDone: [] });
+
+    await setting(page, "Faction").getByRole("radio", { name: "Not set" }).check();
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(setting(page, "Faction").getByRole("radio", { name: "Not set" })).toBeChecked();
+
+    await page.getByRole("button", { name: "Remove my profile" }).click();
+    await expect(page.getByRole("alert")).toContainText("all your quest progress");
+    await page.getByRole("alert").getByRole("button", { name: "Remove my profile" }).click();
+    expect(await entry(page, "tg:player-profile")).toBeNull();
+    expect(await entry(page, "tg:quest-log")).toBeNull();
+  });
+
+  test("go to another browser in a backup file, which asks before replacing any there", async ({
+    page,
+    browser,
+  }) => {
+    await setQuestLog(page);
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Save a backup file" }).click();
+    const file = await (await download).path();
+    await expect(page.getByText("Saved your quests.")).toBeVisible();
+
+    const context = await browser.newContext();
+    try {
+      const elsewhere = await context.newPage();
+      const escaped = await installUpstreamBoundary(elsewhere, "fresh");
+      await elsewhere.goto("/profile", { waitUntil: "networkidle" });
+      await elsewhere.getByLabel("Backup file").setInputFiles(file);
+      const bear = setting(elsewhere, "Faction").getByRole("radio", { name: "BEAR" });
+      await expect(bear).toBeChecked();
+      expect(await entry(elsewhere, "tg:quest-log")).toEqual(QUEST_LOG);
+
+      await setting(elsewhere, "Faction").getByRole("radio", { name: "USEC" }).check();
+      await elsewhere.getByLabel("Backup file").setInputFiles(file);
+      await expect(elsewhere.getByText(/2 quests under way and 1 finished/)).toBeVisible();
+      await expect(bear).not.toBeChecked();
+      await elsewhere.getByRole("button", { name: "Use the file’s quests" }).click();
+      await expect(bear).toBeChecked();
+      expectNoLiveThirdParty(escaped);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("never reach a share link, even one with the profile in it", async ({ page }) => {
+    await setQuestLog(page);
+    await page.getByRole("button", { name: "Every trader at LL4" }).click();
+    let sent = "";
+    await page.route("**/api/builds", (route) => {
+      sent = route.request().postData() ?? "";
+      return route.fulfill({ status: 201, json: { id: "abcd2345", url: "" } });
+    });
+    await startBuild(page);
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    await page.getByRole("dialog").getByRole("checkbox").check();
+    await page.keyboard.press("Escape");
+    await shareBuild(page);
+    // The profile is in it, with the finished quest that unlocks its offers, and nothing more.
+    expect(JSON.parse(sent)).toMatchObject({
+      profileSnapshot: { completedQuests: ["first-in-line"] },
+    });
+    for (const own of [
+      "debut",
+      "shortage",
+      "chemical-part-4",
+      "59689eb886f7740d137ebfc3",
+      "BEAR",
+    ]) {
+      expect(sent).not.toContain(own);
+    }
+  });
+});
 
 test.describe("your profile", () => {
   test("starts from one press, is changed setting by setting, and survives a reload", async ({
@@ -88,8 +194,9 @@ test("importing from TarkovTracker sets the level and ticks the quests", async (
   // The progression completes "I Need More Power", one of the captures' 15 quests, plus two the
   // snapshot does not hold.
   await expect(
-    page.getByText("Imported: level 25, and 1 of the 15 quests listed here."),
+    page.getByText("Imported: level 25, 1 finished quest and 0 in progress."),
   ).toBeVisible();
+  await expect(setting(page, "Faction").getByRole("radio", { name: "USEC" })).toBeChecked();
   await expect(level(page)).toHaveValue("25");
   await expect(page.getByLabel("I Need More Power")).toBeChecked();
   await expect(page.getByText("You’ve finished 1 of 15.")).toBeVisible();
