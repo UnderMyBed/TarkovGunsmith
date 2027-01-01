@@ -2,23 +2,21 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { AmmoData } from "@tarkov/data";
 import { C12, C556, C762 } from "../../test/ammo.js";
 import { capturedAmmoData } from "../../test/captured-data.js";
-import { matchesSearch } from "./search.js";
+import { searchRounds, type SearchedGun } from "./search.js";
 
 let data: AmmoData;
 beforeAll(async () => {
   data = await capturedAmmoData();
 });
 
-const found = (query: string, guns: AmmoData["guns"] = data.guns) =>
-  data.rounds.filter((r) => matchesSearch(r, query, guns));
+const found = (query: string, guns: readonly SearchedGun[] = data.guns) =>
+  searchRounds(data.rounds, query, guns);
 const names = (query: string) => found(query).map((r) => r.shortName);
-const calibers = (query: string, guns?: Parameters<typeof matchesSearch>[2]) => [
-  ...new Set(
-    data.rounds.filter((r) => matchesSearch(r, query, guns ?? data.guns)).map((r) => r.caliber),
-  ),
+const calibers = (query: string, guns?: readonly SearchedGun[]) => [
+  ...new Set(found(query, guns).map((r) => r.caliber)),
 ];
 
-describe("matchesSearch", () => {
+describe("searchRounds", () => {
   it("finds a round by name, whatever the case, spaces and hyphens", () => {
     expect(names("m855a1")).toEqual(["M855A1"]);
     expect(names("M855 A1")).toEqual(["M855A1"]);
@@ -52,6 +50,31 @@ describe("matchesSearch", () => {
     expect(calibers("416", hk)).toEqual([C556]);
     // "k4" is inside "HK 416", and no round has it.
     expect(calibers("k4", hk)).toEqual([]);
+  });
+
+  it("finds a build named in any script, or starting with a bracket", () => {
+    const named = (name: string) => [{ name, caliber: C762 }];
+    for (const [name, ...queries] of [
+      ["Ночной АК", "ночной", "НОЧНОЙ АК", "ак"],
+      ["Éclair", "éclair", "ÉCLAIR", "e\u0301clair"],
+      ["Mon éclair 2", "éclair", "éclair 2"],
+      ["(raid) Saiga_12", "(raid)", "raid", "saiga_12", "(raid) saiga"],
+      ["我的夜枪", "夜", "我的"],
+    ] as const) {
+      for (const query of queries) {
+        expect([query, calibers(query, named(name))]).toEqual([query, [C762]]);
+      }
+    }
+    expect(calibers("день", named("Ночной АК"))).toEqual([]);
+  });
+
+  it("looks for the words apart only when nothing holds them together", () => {
+    // "9" and "mm" are each in most rounds here; only the 9 mm ones hold "9mm".
+    expect(names("9mm").length).toBeGreaterThan(0);
+    expect(names("9 mm")).toEqual(names("9mm"));
+    expect(data.rounds.filter((r) => /9/.test(r.name) && /mm/.test(r.name)).length).toBeGreaterThan(
+      names("9mm").length,
+    );
   });
 
   it("matches everything when empty, and nothing it does not know", () => {

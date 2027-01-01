@@ -62,6 +62,16 @@ describe("armorPreset", () => {
     });
   });
 
+  it("takes a soft vest of the class when no plate of it is left", () => {
+    const thick = (id: string) => (v: AmmoData["vests"][number]) =>
+      v.id === id ? { ...v, soft: { ...v.soft!, armorClass: 4 } } : v;
+    const unplated = {
+      vests: data.vests.map(thick(PACA)),
+      plates: data.plates.filter((p) => p.layer.armorClass !== 4),
+    };
+    expect(armorPreset(4, unplated)).toEqual({ vestId: PACA, plateId: null });
+  });
+
   it("does not trust a preset whose class has changed", () => {
     const changed = data.plates.map((p) =>
       p.id === ELAPHROS ? { ...p, layer: { ...p.layer, armorClass: 3 } } : p,

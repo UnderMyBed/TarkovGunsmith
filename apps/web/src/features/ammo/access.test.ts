@@ -201,6 +201,38 @@ describe("roundSources", () => {
     expect(listed(ps, advanced(profileAt(3)))[0]).toEqual(["cash", "prapor", "quest"]);
   });
 
+  it("lists the lowest level first within a kind, whatever the price or the file's order", () => {
+    const [cash, barter] = m("PS", C762).sources;
+    const at = (source: AmmoSource, level: number, priceRUB: number) => ({
+      ...source,
+      level,
+      priceRUB,
+    });
+    const sources = [
+      at(barter!, 1, 900),
+      at(cash!, 4, 10),
+      at(cash!, 2, 50),
+      at(cash!, 2, 40),
+      at(barter!, 3, 5),
+      at(cash!, 1, 90),
+    ];
+    for (const round of [
+      { ...m("PS", C762), sources },
+      { ...m("PS", C762), sources: [...sources].reverse() },
+    ]) {
+      expect(
+        roundSources(round, null).map(({ source: s }) => [s.kind, s.level, s.priceRUB]),
+      ).toEqual([
+        ["cash", 1, 90],
+        ["cash", 2, 40],
+        ["cash", 2, 50],
+        ["cash", 4, 10],
+        ["barter", 1, 900],
+        ["barter", 3, 5],
+      ]);
+    }
+  });
+
   it("marks Ref and crafts as neither open nor locked", () => {
     expect(listed(m("M855A1"), null)).toEqual([
       ["barter", "ref", "untracked"],

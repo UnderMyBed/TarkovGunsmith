@@ -68,6 +68,12 @@ describe("the answer for 5.56x45 with every trader at level 2", () => {
   });
 });
 
+it("counts every pellet of a shell: Express kills through class 4 in 5", () => {
+  const express = roundNamed(data, "Express", C12);
+  expect(rowsOf([express], 4, null)[0]!.kill!.hitsToKill).toBe(5);
+  expect(rowsOf([{ ...express, projectiles: 1 }], 4, null)[0]!.kill!.hitsToKill).not.toBe(5);
+});
+
 describe("bestBuy", () => {
   it("follows each trader's own level", () => {
     const at = (gate: PriceGate) => say(bestBuy(rowsOf(inCaliber(C556), 4, gate)));
