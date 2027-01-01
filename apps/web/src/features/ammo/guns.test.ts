@@ -3,7 +3,7 @@ import type { AmmoData } from "@tarkov/data";
 import { C556, C762 } from "../../test/ammo.js";
 import { capturedAmmoData } from "../../test/captured-data.js";
 import { parseSavedBuild, type SavedBuild } from "../builds/saved-builds.js";
-import { gunChips } from "./guns.js";
+import { buildGuns, gunChips } from "./guns.js";
 
 const M4A1 = "5447a9cd4bdc2dbd208b4567";
 const PM = "5448bd6b4bdc2dfc2f8b4569";
@@ -72,5 +72,12 @@ describe("gunChips", () => {
 
   it("is empty with no builds", () => {
     expect(gunChips([], data)).toEqual([]);
+  });
+});
+
+describe("buildGuns", () => {
+  it("keeps every build, for a search by any of their names", () => {
+    const builds = [saved("a", M4A1, 1, "Old"), saved("b", M4A1, 2, "New"), saved("c", "gone", 3)];
+    expect(buildGuns(builds, data).map((g) => g.name)).toEqual(["New", "Old"]);
   });
 });

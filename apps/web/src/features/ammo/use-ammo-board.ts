@@ -1,0 +1,142 @@
+import { useMemo, useState } from "react";
+import { usePlayerProfile, type AmmoData } from "@tarkov/data";
+import { useMediaQuery } from "../builder/use-narrow-layout.js";
+import { caliberName } from "../builds/calibers.js";
+import { useSavedBuilds } from "../builds/saved-builds.js";
+import { armorClassOf, armorPreset, targetOf, type Armor, type ArmorClass } from "./armor.js";
+import { evaluateRounds, isExplosive } from "./evaluate.js";
+import { buildGuns, gunChips } from "./guns.js";
+import { bestBuy, betterRounds, workToward } from "./recommend.js";
+import { searchRounds } from "./search.js";
+import { sortRounds, type RoundSort } from "./sort.js";
+
+/** In place of a caliber: every round. */
+export const ALL_CALIBERS = "all";
+const FIRST_CALIBER = "Caliber556x45NATO";
+/** More rounds than this are cut to the first {@link FIRST_ROWS}, until asked for. */
+const LONG_LIST = 60;
+const FIRST_ROWS = 50;
+/** Below Tailwind's `xl`: a round's details open under its row instead of beside the table. */
+export const INLINE_DETAILS_QUERY = "not all and (min-width: 80rem)";
+
+const byName = new Intl.Collator("en", { numeric: true });
+
+/** What the page is asked, and everything it answers with. */
+export function useAmmoBoard(data: AmmoData) {
+  const { gate, hasProfile } = usePlayerProfile();
+  const { builds } = useSavedBuilds();
+  const inline = useMediaQuery(INLINE_DETAILS_QUERY);
+
+  const [picked, setPicked] = useState<{ caliber: string; gunId: string | null } | null>(null);
+  const [armor, setArmor] = useState<Armor | null>(() => armorPreset(4, data));
+  const [condition, setCondition] = useState(1);
+  const [search, setSearch] = useState("");
+  const [onlyBuyable, setOnlyBuyable] = useState(false);
+  const [sort, setSort] = useState<RoundSort>("kill");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+
+  const calibers = useMemo(
+    () =>
+      [...new Set(data.rounds.map((r) => r.caliber))]
+        .map((id) => ({ id, name: caliberName(id) }))
+        .sort((a, b) => byName.compare(a.name, b.name)),
+    [data],
+  );
+  const { chips, guns } = useMemo(() => {
+    const fed = new Set(calibers.map((c) => c.id));
+    const known = { guns: data.guns.filter((gun) => fed.has(gun.caliber)) };
+    return { chips: gunChips(builds, known), guns: [...known.guns, ...buildGuns(builds, known)] };
+  }, [builds, calibers, data]);
+
+  const query = search.trim();
+  const caliber = picked?.caliber ?? chips[0]?.caliber ?? FIRST_CALIBER;
+  const chip =
+    chips.find((c) => c.gunId === picked?.gunId) ?? chips.find((c) => c.caliber === caliber);
+
+  // The slow part. It does not depend on the search, the sort or the caliber.
+  const rows = useMemo(
+    () => evaluateRounds(data.rounds, targetOf(armor, data, condition), gate),
+    [data, armor, condition, gate],
+  );
+  const answer = useMemo(() => {
+    if (query !== "" || caliber === ALL_CALIBERS) return null;
+    const own = rows.filter((row) => row.round.caliber === caliber);
+    const best = bestBuy(own);
+    const steps = workToward(own);
+    // Grenades are not judged by hits, so a caliber of them has no best round.
+    if (best === null && steps.length === 0 && own.some((r) => isExplosive(r.round))) return null;
+    return { best, steps, better: betterRounds(own) };
+  }, [rows, caliber, query]);
+  const { list, hidden } = useMemo(() => {
+    const found = query === "" ? null : new Set(searchRounds(data.rounds, query, guns));
+    const all = rows.filter(({ round }) =>
+      found === null ? caliber === ALL_CALIBERS || round.caliber === caliber : found.has(round),
+    );
+    const kept = onlyBuyable ? all.filter((row) => row.access.status === "buyable") : all;
+    return { list: sortRounds(kept, sort), hidden: all.length - kept.length };
+  }, [data, rows, guns, caliber, query, onlyBuyable, sort]);
+
+  const isCut = !showAll && list.length > LONG_LIST;
+  const fallback = inline ? undefined : (list.find((r) => r === answer?.best) ?? list[0]);
+  const open = list.find((row) => row.round.id === selected) ?? fallback ?? null;
+
+  /** A change of subject: whatever was open or spread out belongs to the last one. */
+  const startOver = () => {
+    setSelected(null);
+    setShowAll(false);
+  };
+
+  return {
+    gate,
+    hasProfile,
+    inline,
+    calibers,
+    chips,
+    caliber,
+    /** The gun whose caliber is shown; none while searching. */
+    activeGun: query === "" ? (chip?.gunId ?? null) : null,
+    /** Whether the caliber shown is one of the player's guns'. */
+    isOwnCaliber: chip !== undefined,
+    armor,
+    armorClass: armorClassOf(armor, data),
+    condition,
+    search,
+    query,
+    onlyBuyable,
+    sort,
+    answer,
+    list,
+    hidden,
+    shown: isCut ? list.slice(0, FIRST_ROWS) : list,
+    isCut,
+    open,
+    setArmor,
+    setArmorClass: (cls: ArmorClass) => setArmor(armorPreset(cls, data)),
+    setCondition,
+    setSort,
+    pickCaliber: (next: string, gunId: string | null = null) => {
+      setPicked({ caliber: next, gunId });
+      setSearch("");
+      startOver();
+    },
+    setSearch: (text: string) => {
+      setSearch(text);
+      startOver();
+    },
+    setOnlyBuyable: (on: boolean) => {
+      setOnlyBuyable(on);
+      setSelected(null);
+    },
+    showAll: () => setShowAll(true),
+    /** Opens a round from the table. Pressing an open one under its row closes it. */
+    toggle: (id: string) => setSelected(inline && open?.round.id === id ? null : id),
+    /** Opens a round named above the table, even if the table was leaving it out. */
+    reveal: (id: string) => {
+      if (!list.some((row) => row.round.id === id)) setOnlyBuyable(false);
+      setSelected(id);
+    },
+  };
+}
+
+export type AmmoBoardState = ReturnType<typeof useAmmoBoard>;

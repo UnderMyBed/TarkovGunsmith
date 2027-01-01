@@ -70,6 +70,7 @@ Each folder's own comments explain how it works. This is where things are, and t
 | Quest check                  | `builder/quest/`                | It says no build can pass only when the solver proved it.                                                               |
 | Shared build, `/builder/:id` | `builder/shared-build-page.tsx` | Read-only. Checked against the reader's profile, or the author's when the reader has none.                              |
 | Compare, `/builder/compare`  | `builder/compare/`              | Read-only.                                                                                                              |
+| Ammo, `/ammo`                | `ammo/`                         | The `.ts` files hold the rules. `use-ammo-board.ts` simulates only when the armor or profile changes.                   |
 | Profile, `/profile`          | `profile/`                      | With none set, everything counts as unlocked and pages say so.                                                          |
 
 ## E2E tests (Playwright)

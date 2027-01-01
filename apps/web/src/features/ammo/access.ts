@@ -142,6 +142,12 @@ export function questToDo({ quest }: AmmoSource, gate: PriceGate): string | null
   return done ? null : quest.name;
 }
 
+/** Whether a round's text leaves out that its source comes after a quest. */
+export function needsQuestToo({ source, text }: RoundAccess, gate: PriceGate): boolean {
+  const quest = source && questToDo(source, gate);
+  return quest !== null && !text.includes(quest);
+}
+
 /** "Peacekeeper LL2", or "Prapor LL2 trade". */
 function offerText({ kind, seller, level }: AmmoSource): string {
   return `${traderLabel(seller)} LL${level}${kind === "barter" ? " trade" : ""}`;

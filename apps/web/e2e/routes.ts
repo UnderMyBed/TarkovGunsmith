@@ -10,6 +10,7 @@ export const ROUTES: ReadonlyArray<{
 }> = [
   { path: "/", contains: "Build the" },
   { path: "/builds", contains: "Start a new one" },
+  { path: "/ammo", contains: "Best you can buy now" },
   { path: "/profile", contains: "Your profile" },
   { path: "/builder/compare", contains: "A build someone shared" },
 ];

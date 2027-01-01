@@ -74,6 +74,14 @@
   --color-better: #8ec5ff;
   --color-worse: #f2a272;
 
+  /* How good a chance is, from poor to fair: from 1 to 3, then `better`. The number is always
+   * written on it: in `chance-foreground` on 3 and `better`. `chance-bar` is a chart's other bars. */
+  --color-chance-1: #2b3746;
+  --color-chance-2: #38506a;
+  --color-chance-3: #6f9dcb;
+  --color-chance-foreground: #0c1a28;
+  --color-chance-bar: #4b647e;
+
   /* Errors. Always paired with wording, never colour alone. */
   --color-destructive: #f28b82;
   --color-destructive-foreground: #2a0e0e;

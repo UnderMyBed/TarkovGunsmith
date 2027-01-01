@@ -13,15 +13,24 @@ export interface GunChip {
   readonly caliber: string;
 }
 
-/** The guns of the player's last changed builds, one chip each. A gun not in the data has none. */
-export function gunChips(builds: readonly SavedBuild[], data: Pick<AmmoData, "guns">): GunChip[] {
+/** The player's builds, last changed first, by the gun each is of. One not in the data is left out. */
+export function buildGuns(builds: readonly SavedBuild[], data: Pick<AmmoData, "guns">): GunChip[] {
   const guns = new Map(data.guns.map((gun) => [gun.id, gun]));
+  return [...builds]
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .flatMap(({ id: buildId, build }) => {
+      const gun = guns.get(build.weaponId);
+      if (gun === undefined) return [];
+      const name = ("name" in build && build.name?.trim()) || gun.shortName;
+      return [{ buildId, gunId: gun.id, name, caliber: gun.caliber }];
+    });
+}
+
+/** The first four guns of {@link buildGuns}, one chip each, named after its last changed build. */
+export function gunChips(builds: readonly SavedBuild[], data: Pick<AmmoData, "guns">): GunChip[] {
   const chips = new Map<string, GunChip>();
-  for (const { id: buildId, build } of [...builds].sort((a, b) => b.updatedAt - a.updatedAt)) {
-    const gun = guns.get(build.weaponId);
-    if (gun === undefined || chips.has(gun.id)) continue;
-    const name = ("name" in build && build.name?.trim()) || gun.shortName;
-    chips.set(gun.id, { buildId, gunId: gun.id, name, caliber: gun.caliber });
+  for (const gun of buildGuns(builds, data)) {
+    if (!chips.has(gun.gunId)) chips.set(gun.gunId, gun);
   }
   return [...chips.values()].slice(0, MAX_CHIPS);
 }

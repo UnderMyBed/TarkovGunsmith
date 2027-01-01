@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdcRouteImport } from './routes/adc'
 import { Route as AecRouteImport } from './routes/aec'
+import { Route as AmmoRouteImport } from './routes/ammo'
 import { Route as CalcRouteImport } from './routes/calc'
 import { Route as ChartsRouteImport } from './routes/charts'
 import { Route as DataRouteImport } from './routes/data'
@@ -39,6 +40,11 @@ const AdcRoute = AdcRouteImport.update({
 const AecRoute = AecRouteImport.update({
   id: '/aec',
   path: '/aec',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AmmoRoute = AmmoRouteImport.update({
+  id: '/ammo',
+  path: '/ammo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CalcRoute = CalcRouteImport.update({
@@ -111,6 +117,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/adc': typeof AdcRoute
   '/aec': typeof AecRoute
+  '/ammo': typeof AmmoRoute
   '/calc': typeof CalcRoute
   '/charts': typeof ChartsRoute
   '/data': typeof DataRoute
@@ -129,6 +136,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/adc': typeof AdcRoute
   '/aec': typeof AecRoute
+  '/ammo': typeof AmmoRoute
   '/calc': typeof CalcRoute
   '/charts': typeof ChartsRoute
   '/data': typeof DataRoute
@@ -148,6 +156,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/adc': typeof AdcRoute
   '/aec': typeof AecRoute
+  '/ammo': typeof AmmoRoute
   '/calc': typeof CalcRoute
   '/charts': typeof ChartsRoute
   '/data': typeof DataRoute
@@ -168,6 +177,7 @@ export interface FileRouteTypes {
     | '/'
     | '/adc'
     | '/aec'
+    | '/ammo'
     | '/calc'
     | '/charts'
     | '/data'
@@ -186,6 +196,7 @@ export interface FileRouteTypes {
     | '/'
     | '/adc'
     | '/aec'
+    | '/ammo'
     | '/calc'
     | '/charts'
     | '/data'
@@ -204,6 +215,7 @@ export interface FileRouteTypes {
     | '/'
     | '/adc'
     | '/aec'
+    | '/ammo'
     | '/calc'
     | '/charts'
     | '/data'
@@ -223,6 +235,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdcRoute: typeof AdcRoute
   AecRoute: typeof AecRoute
+  AmmoRoute: typeof AmmoRoute
   CalcRoute: typeof CalcRoute
   ChartsRoute: typeof ChartsRoute
   DataRoute: typeof DataRoute
@@ -258,6 +271,13 @@ declare module '@tanstack/react-router' {
       path: '/aec'
       fullPath: '/aec'
       preLoaderRoute: typeof AecRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ammo': {
+      id: '/ammo'
+      path: '/ammo'
+      fullPath: '/ammo'
+      preLoaderRoute: typeof AmmoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/calc': {
@@ -370,6 +390,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdcRoute: AdcRoute,
   AecRoute: AecRoute,
+  AmmoRoute: AmmoRoute,
   CalcRoute: CalcRoute,
   ChartsRoute: ChartsRoute,
   DataRoute: DataRoute,
