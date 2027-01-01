@@ -2,23 +2,18 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
-import type { PlayerProfile, TaskListItem } from "@tarkov/data";
+import {
+  clearPlayerProfile,
+  DEFAULT_PROFILE,
+  setPlayerProfile,
+  type ImportQuest,
+} from "@tarkov/data";
 import { useTarkovTrackerSync } from "./useTarkovTrackerSync.js";
 
 const STORAGE_KEY = "tg:tarkovtracker-token";
 
-const profile: PlayerProfile = {
-  mode: "advanced",
-  traders: { prapor: 1, therapist: 1, skier: 1, peacekeeper: 1, mechanic: 1, ragman: 1, jaeger: 1 },
-  flea: false,
-  level: 1,
-  completedQuests: [],
-};
-
 function renderSync() {
-  return renderHook(() =>
-    useTarkovTrackerSync({ profile, onChange: vi.fn(), tasks: [] as never[] }),
-  );
+  return renderHook(() => useTarkovTrackerSync({ onImport: vi.fn(), quests: [] }));
 }
 
 beforeEach(() => localStorage.clear());
@@ -77,65 +72,59 @@ describe("useTarkovTrackerSync — the quest list loads after the progression", 
     gameEdition: 1,
     pmcFaction: "USEC",
   };
-  const tasks: TaskListItem[] = [
-    {
-      id: "5a03296886f774569778596a",
-      name: "I Need More Power",
-      normalizedName: "i-need-more-power",
-      kappaRequired: false,
-      trader: { normalizedName: "peacekeeper" },
-    },
+  const quests: ImportQuest[] = [
+    { id: "5a03296886f774569778596a", slug: "i-need-more-power", steps: [] },
   ];
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it("waits in syncing, then finishes once the tasks arrive instead of sticking", async () => {
+  it("waits in syncing, then finishes once the quests arrive instead of sticking", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(new Response(JSON.stringify(progression), { status: 200 })),
     );
-    const onChange = vi.fn();
+    const onImport = vi.fn();
     const { result, rerender } = renderHook(
-      ({ list }: { list: TaskListItem[] | undefined }) =>
-        useTarkovTrackerSync({ profile, onChange, tasks: list }),
-      { initialProps: { list: undefined as TaskListItem[] | undefined } },
+      ({ list }: { list: ImportQuest[] | undefined }) =>
+        useTarkovTrackerSync({ onImport, quests: list }),
+      { initialProps: { list: undefined as ImportQuest[] | undefined } },
     );
 
     await act(() => result.current.connect("tt-token"));
     expect(result.current.state).toBe("syncing");
-    expect(onChange).not.toHaveBeenCalled();
+    expect(onImport).not.toHaveBeenCalled();
 
-    rerender({ list: tasks });
+    rerender({ list: quests });
     expect(result.current.detail).toMatchObject({
       state: "synced",
-      questCount: 1,
-      questTotal: 1,
+      doneCount: 1,
+      startedCount: 0,
       playerLevel: 30,
     });
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange.mock.calls[0]![0]).toMatchObject({
-      completedQuests: ["i-need-more-power"],
+    expect(onImport).toHaveBeenCalledTimes(1);
+    expect(onImport.mock.calls[0]![0]).toMatchObject({
+      done: ["i-need-more-power"],
       level: 30,
       flea: true,
     });
-    // A progression parked for the task list keeps what started it.
-    expect(onChange.mock.calls[0]![1]).toBe("connect");
+    // A progression parked for the quest list keeps what started it.
+    expect(onImport.mock.calls[0]![1]).toBe("connect");
 
-    // A later task-list change does not replay the finished sync.
-    rerender({ list: [...tasks] });
-    expect(onChange).toHaveBeenCalledTimes(1);
+    // A later quest-list change does not replay the finished sync.
+    rerender({ list: [...quests] });
+    expect(onImport).toHaveBeenCalledTimes(1);
   });
 
   const ok = () => new Response(JSON.stringify(progression), { status: 200 });
 
-  function renderWith(initial: { list?: TaskListItem[]; error?: Error | null }) {
-    const onChange = vi.fn();
+  function renderWith(initial: { list?: ImportQuest[]; error?: Error | null }) {
+    const onImport = vi.fn();
     const rendered = renderHook(
-      ({ list, error }: { list?: TaskListItem[]; error?: Error | null }) =>
-        useTarkovTrackerSync({ profile, onChange, tasks: list, tasksError: error ?? null }),
+      ({ list, error }: { list?: ImportQuest[]; error?: Error | null }) =>
+        useTarkovTrackerSync({ onImport, quests: list, questsError: error ?? null }),
       { initialProps: initial },
     );
-    return { onChange, ...rendered };
+    return { onImport, ...rendered };
   }
 
   it("says a sync was a connect or a re-sync, so only a connect is applied as a choice", async () => {
@@ -143,11 +132,11 @@ describe("useTarkovTrackerSync — the quest list loads after the progression", 
       "fetch",
       vi.fn().mockImplementation(() => Promise.resolve(ok())),
     );
-    const { result, onChange } = renderWith({ list: tasks });
+    const { result, onImport } = renderWith({ list: quests });
 
     await act(() => result.current.connect("tt-token"));
     await act(() => result.current.reSync());
-    expect(onChange.mock.calls.map((call) => call[1] as unknown)).toEqual(["connect", "resync"]);
+    expect(onImport.mock.calls.map((call) => call[1] as unknown)).toEqual(["connect", "resync"]);
   });
 
   it("drops a progression that arrives after the page has closed", async () => {
@@ -156,7 +145,7 @@ describe("useTarkovTrackerSync — the quest list loads after the progression", 
       "fetch",
       vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
     );
-    const { result, onChange, unmount } = renderWith({ list: tasks });
+    const { result, onImport, unmount } = renderWith({ list: quests });
     let syncing: Promise<void> = Promise.resolve();
     act(() => {
       syncing = result.current.connect("tt-token");
@@ -164,7 +153,7 @@ describe("useTarkovTrackerSync — the quest list loads after the progression", 
     unmount();
     answer(ok());
     await syncing;
-    expect(onChange).not.toHaveBeenCalled();
+    expect(onImport).not.toHaveBeenCalled();
     // The import can be run again without pasting it.
     expect(localStorage.getItem(STORAGE_KEY)).toBe("tt-token");
   });
@@ -175,7 +164,7 @@ describe("useTarkovTrackerSync — the quest list loads after the progression", 
       "fetch",
       vi.fn(() => Promise.resolve(new Response("{}", { status: answers.shift()! }))),
     );
-    const { result } = renderWith({ list: tasks });
+    const { result } = renderWith({ list: quests });
     await act(() => result.current.connect("tt-token"));
     expect(localStorage.getItem(STORAGE_KEY)).toBe("tt-token");
     await act(() => result.current.reSync());
@@ -189,7 +178,7 @@ describe("useTarkovTrackerSync — the quest list loads after the progression", 
       "fetch",
       vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
     );
-    const { result, onChange } = renderWith({ list: tasks });
+    const { result, onImport } = renderWith({ list: quests });
 
     let syncing: Promise<void> = Promise.resolve();
     act(() => {
@@ -203,7 +192,28 @@ describe("useTarkovTrackerSync — the quest list loads after the progression", 
     });
 
     expect(result.current.state).toBe("disconnected");
-    expect(onChange).not.toHaveBeenCalled();
+    expect(onImport).not.toHaveBeenCalled();
+  });
+
+  it("does not bring back a profile the player removed while it was on its way", async () => {
+    let answer: (r: Response) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
+    );
+    setPlayerProfile(DEFAULT_PROFILE);
+    const { result, onImport } = renderWith({ list: quests });
+    let syncing: Promise<void> = Promise.resolve();
+    act(() => {
+      syncing = result.current.connect("tt-token");
+    });
+    clearPlayerProfile();
+    await act(async () => {
+      answer(ok());
+      await syncing;
+    });
+    expect(onImport).not.toHaveBeenCalled();
+    expect(result.current.state).toBe("connected");
   });
 
   it("never lets a parked older progression turn a newer sync's error into synced", async () => {
@@ -212,36 +222,36 @@ describe("useTarkovTrackerSync — the quest list loads after the progression", 
       .mockResolvedValueOnce(ok())
       .mockRejectedValueOnce(new TypeError("offline"));
     vi.stubGlobal("fetch", fetchMock);
-    const { result, rerender, onChange } = renderWith({});
+    const { result, rerender, onImport } = renderWith({});
 
     await act(() => result.current.connect("tt-token"));
-    expect(result.current.state).toBe("syncing"); // parked: no task list yet
+    expect(result.current.state).toBe("syncing"); // parked: no quest list yet
     await act(() => result.current.reSync());
     expect(result.current.state).toBe("error");
 
-    rerender({ list: tasks });
+    rerender({ list: quests });
     expect(result.current.state).toBe("error");
-    expect(onChange).not.toHaveBeenCalled();
+    expect(onImport).not.toHaveBeenCalled();
   });
 
-  it("fails a parked progression when the task list fails to load, instead of syncing forever", async () => {
+  it("fails a parked progression when the quest list fails to load, instead of syncing forever", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(ok()));
-    const { result, rerender, onChange } = renderWith({});
+    const { result, rerender, onImport } = renderWith({});
 
     await act(() => result.current.connect("tt-token"));
     expect(result.current.state).toBe("syncing");
 
     rerender({ error: new Error("snapshot unavailable") });
     expect(result.current.detail).toMatchObject({ state: "error", kind: "quest-list" });
-    expect(onChange).not.toHaveBeenCalled();
+    expect(onImport).not.toHaveBeenCalled();
   });
 
-  it("fails at once when the task list has already failed by the time the progression arrives", async () => {
+  it("fails at once when the quest list has already failed by the time the progression arrives", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(ok()));
-    const { result, onChange } = renderWith({ error: new Error("snapshot unavailable") });
+    const { result, onImport } = renderWith({ error: new Error("snapshot unavailable") });
 
     await act(() => result.current.connect("tt-token"));
     expect(result.current.detail).toMatchObject({ state: "error", kind: "quest-list" });
-    expect(onChange).not.toHaveBeenCalled();
+    expect(onImport).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,13 @@
 import { useId, useState, type ReactNode } from "react";
-import { setPlayerProfile, usePlayerProfile, useTasks } from "@tarkov/data";
+import {
+  mergeImport,
+  readPlayerProfile,
+  readQuestProgress,
+  setPlayerProfile,
+  setQuestProgress,
+  type ImportedProgress,
+  type SyncCause,
+} from "@tarkov/data";
 import { Button, Input } from "@tarkov/ui";
 import {
   useTarkovTrackerSync,
@@ -7,6 +15,7 @@ import {
   type UseTarkovTrackerSyncResult,
 } from "./useTarkovTrackerSync.js";
 import { Panel } from "./panel.js";
+import { useImportQuests } from "./use-import-quests.js";
 import { useKeptFocus } from "./use-kept-focus.js";
 
 const ERRORS: Record<SyncErrorKind, string> = {
@@ -19,34 +28,36 @@ const ERRORS: Record<SyncErrorKind, string> = {
   "quest-list": "Our quest list didn’t load, so nothing was imported. Reload the page.",
 };
 
+/** Adds an import to the player's progress as it is stored now, whenever it was asked for. */
+function applyImport(imported: ImportedProgress, cause: SyncCause): void {
+  const { profile, hasProfile } = readPlayerProfile();
+  const { level, flea } = imported;
+  // The first import is also what sets the profile, checked against the quests it brings.
+  const mode = cause === "connect" || !hasProfile ? "advanced" : profile.mode;
+  setPlayerProfile({ ...profile, level, flea, mode });
+  setQuestProgress(mergeImport(readQuestProgress().progress, imported, cause));
+}
+
 /**
- * Brings the player's level and finished quests over from TarkovTracker. The first import is also
- * what sets the profile, checked against the quests it brings. A later one refreshes those and
- * leaves the rest as the player has it.
+ * Brings the player's level, faction and quests over from TarkovTracker. Importing again catches
+ * up with it, and keeps what the player has done here.
  */
 export function TarkovTrackerCard() {
-  const { profile, hasProfile } = usePlayerProfile();
-  const tasks = useTasks();
-  const sync = useTarkovTrackerSync({
-    profile,
-    onChange: (next, cause) =>
-      setPlayerProfile(cause === "connect" || !hasProfile ? { ...next, mode: "advanced" } : next),
-    tasks: tasks.data,
-    tasksError: tasks.error,
-  });
+  const { quests, error } = useImportQuests();
+  const sync = useTarkovTrackerSync({ onImport: applyImport, quests, questsError: error });
   const { detail } = sync;
   const rest = useKeptFocus<HTMLDivElement>(detail.state);
   return (
     <Panel title="Import from TarkovTracker">
       <p className="text-sm text-[var(--color-foreground-2)]">
-        Paste a read-only token to bring in your level and finished quests. Trader levels
-        aren&apos;t in it, so set those yourself.
+        Paste a read-only token to bring in your level, faction and quests. What you&apos;ve ticked
+        off here stays. Trader levels aren&apos;t in it, so set those yourself.
       </p>
       <div ref={rest} tabIndex={-1} className="flex flex-col gap-3 outline-none">
         {/* Always here, so what it comes to say is announced. */}
         <p role="status" className="text-sm empty:hidden">
           {detail.state === "synced" &&
-            `Imported: level ${detail.playerLevel}, and ${detail.questCount} of the ${detail.questTotal} quests listed here.`}
+            `Imported: level ${detail.playerLevel}, ${detail.doneCount} finished ${detail.doneCount === 1 ? "quest" : "quests"} and ${detail.startedCount} in progress.`}
           {detail.state === "connected" &&
             "Your token is saved in this browser. Import again to catch up with your progress."}
         </p>

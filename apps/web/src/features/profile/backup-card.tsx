@@ -1,13 +1,17 @@
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  clearPlayerProfile,
-  setPlayerProfile,
-  usePlayerProfile,
-  type PlayerProfile,
-} from "@tarkov/data";
+import { clearPlayerProfile, usePlayerProfile, type QuestProgress } from "@tarkov/data";
 import { Button } from "@tarkov/ui";
-import { addBuilds, readBackup, writeBackup, type AddedBuilds } from "../builds/backup.js";
+import {
+  addBuilds,
+  questsToSave,
+  readBackup,
+  replaceProgress,
+  takeProgress,
+  writeBackup,
+  type AddedBuilds,
+  type Offer,
+} from "../builds/backup.js";
 import { useSavedBuilds } from "../builds/saved-builds.js";
 import { Panel, Setting } from "./panel.js";
 import { useKeptFocus } from "./use-kept-focus.js";
@@ -33,12 +37,20 @@ function report({ added, same, refused }: AddedBuilds, unreadable: number): stri
 }
 
 /** What went into a backup file, and what couldn't. */
-function savedText(hasProfile: boolean, count: number, unreadable: number): string {
-  const what = [...(hasProfile ? ["your profile"] : []), ...(count > 0 ? [builds(count)] : [])];
+function savedText(
+  { profile, quests }: { profile: boolean; quests: boolean },
+  count: number,
+  unreadable: number,
+): string {
+  const what = [
+    ...(profile ? ["your profile"] : []),
+    ...(quests ? ["your quests"] : []),
+    ...(count > 0 ? [builds(count)] : []),
+  ];
   const lines = [
     what.length === 0
-      ? "The file is empty: there’s no profile or build here yet."
-      : `Saved ${what.join(" and ")}.`,
+      ? "The file is empty: there’s no profile, quest or build here yet."
+      : `Saved ${new Intl.ListFormat("en-GB").format(what)}.`,
   ];
   if (unreadable > 0) {
     lines.push(
@@ -48,20 +60,33 @@ function savedText(hasProfile: boolean, count: number, unreadable: number): stri
   return lines.join(" ");
 }
 
+const questsText = ({ active, done }: QuestProgress) =>
+  `${active.length} ${active.length === 1 ? "quest" : "quests"} under way and ${done.length} finished`;
+
+/** Asks whether what the file has should take the place of the player's own. */
+function offerText({ profile, quests }: Offer): string {
+  if (profile === null) {
+    return `The file also has ${questsText(quests)}. Use its quests in place of yours?`;
+  }
+  const withQuests = quests === null ? "" : `, with ${questsText(quests)}`;
+  return `The file also has a profile: ${profileText(profile)}${withQuests}. Use it in place of yours?`;
+}
+
 /** What is kept in this browser, and taking it elsewhere. */
 export function BackupCard() {
   const { profile, hasProfile } = usePlayerProfile();
   const saved = useSavedBuilds();
   const file = useRef<HTMLInputElement>(null);
   const [said, setSaid] = useState<{ text: string; failed: boolean } | null>(null);
-  /** The file's profile, while the player decides between it and theirs. */
-  const [offered, setOffered] = useState<PlayerProfile | null>(null);
+  /** What the file has, while the player decides between it and theirs. */
+  const [offered, setOffered] = useState<Offer | null>(null);
   const [removing, setRemoving] = useState(false);
   const rest = useKeptFocus<HTMLDivElement>(`${offered !== null} ${removing}`);
 
   const save = () => {
     const now = new Date();
-    const text = writeBackup(hasProfile ? profile : null, now);
+    const mine = hasProfile ? profile : null;
+    const text = writeBackup(mine, now);
     const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     const link = document.createElement("a");
     link.href = url;
@@ -70,7 +95,11 @@ export function BackupCard() {
     // The download has the blob by the next task; revoking in this one cancels it in some browsers.
     setTimeout(() => URL.revokeObjectURL(url), 0);
     setSaid({
-      text: savedText(hasProfile, saved.builds.length, saved.unreadable),
+      text: savedText(
+        { profile: hasProfile, quests: questsToSave(mine) !== null },
+        saved.builds.length,
+        saved.unreadable,
+      ),
       failed: saved.unreadable > 0,
     });
   };
@@ -83,17 +112,22 @@ export function BackupCard() {
       return;
     }
     const result = addBuilds(backup.builds);
-    setSaid({ text: report(result, backup.unreadable), failed: result.refused > 0 });
-    if (backup.profile === null) return;
-    if (!hasProfile) setPlayerProfile(backup.profile);
-    else if (JSON.stringify(backup.profile) !== JSON.stringify(profile)) setOffered(backup.profile);
+    setSaid({
+      text:
+        report(result, backup.unreadable) +
+        (backup.questsUnreadable
+          ? " The quests in the file can’t be read by this version of the site."
+          : ""),
+      failed: result.refused > 0 || backup.questsUnreadable,
+    });
+    setOffered(takeProgress(backup));
   };
 
   return (
     <Panel title="On this device">
       <p className="text-sm text-[var(--color-foreground-2)]">
-        Your profile and builds are kept in this browser only. Clearing its data deletes them, so
-        save a backup file now and then, or to move to another device.
+        Your profile, quests and builds are kept in this browser only. Clearing its data deletes
+        them, so save a backup file now and then, or to move to another device.
       </p>
       <Setting label="Saved builds">
         <Link
@@ -134,13 +168,19 @@ export function BackupCard() {
         </p>
         {offered !== null && (
           <Question
-            text={`The file also has a profile: ${profileText(offered)}. Use it in place of yours?`}
-            yes="Use the file’s profile"
+            text={offerText(offered)}
+            yes={offered.profile === null ? "Use the file’s quests" : "Use the file’s profile"}
             no="Keep mine"
             onYes={() => {
-              setPlayerProfile(offered);
+              replaceProgress(offered);
               setOffered(null);
-              setSaid({ text: "Your profile is now the file’s.", failed: false });
+              setSaid({
+                text:
+                  offered.profile === null
+                    ? "Your quests are now the file’s."
+                    : "Your profile is now the file’s.",
+                failed: false,
+              });
             }}
             onNo={() => setOffered(null)}
           />
@@ -148,13 +188,13 @@ export function BackupCard() {
         {hasProfile &&
           (removing ? (
             <Question
-              text="Remove your level, traders and quests from this browser? Your builds stay."
+              text="Remove your level, traders and all your quest progress from this browser? That’s your quest list, what you’ve finished and your step counts. Your builds stay."
               yes="Remove my profile"
               no="Keep it"
               onYes={() => {
                 clearPlayerProfile();
                 setRemoving(false);
-                setSaid({ text: "Your profile was removed.", failed: false });
+                setSaid({ text: "Your profile and quests were removed.", failed: false });
               }}
               onNo={() => setRemoving(false)}
             />

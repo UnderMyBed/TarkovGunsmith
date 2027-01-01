@@ -1,20 +1,27 @@
 import { useMemo, useState } from "react";
-import { useTasks, type PlayerProfile } from "@tarkov/data";
+import { readQuestProgress, setQuestProgress, useQuestProgress, useTasks } from "@tarkov/data";
 import { Input, focusRing, cn } from "@tarkov/ui";
 import { Panel } from "./panel.js";
 
+/** A quest is finished, failed or the player's: ticking one here takes it off the other lists. */
+function setFinished(quest: string, on: boolean): void {
+  const { progress } = readQuestProgress();
+  const others = (list: readonly string[]) => list.filter((slug) => slug !== quest);
+  setQuestProgress({
+    ...progress,
+    done: on ? [...others(progress.done), quest] : others(progress.done),
+    active: on ? others(progress.active) : progress.active,
+    failed: on ? others(progress.failed) : progress.failed,
+  });
+}
+
 /** The quests that open an offer, or ask for a gun, to tick off. */
-export function QuestList({
-  profile,
-  onChange,
-}: {
-  profile: PlayerProfile;
-  onChange: (next: PlayerProfile) => void;
-}) {
+export function QuestList() {
   const tasks = useTasks();
   const [search, setSearch] = useState("");
   const [hideDone, setHideDone] = useState(false);
-  const done = useMemo(() => new Set(profile.completedQuests ?? []), [profile.completedQuests]);
+  const finished = useQuestProgress().progress.done;
+  const done = useMemo(() => new Set(finished), [finished]);
   const all = tasks.data ?? [];
   const words = search.trim().toLowerCase();
   const shown = all.filter(
@@ -23,18 +30,14 @@ export function QuestList({
   // A quest ticked before the data dropped it stays stored, and isn't counted.
   const count = all.filter((t) => done.has(t.normalizedName)).length;
 
-  const toggle = (quest: string, on: boolean) => {
-    const next = new Set(done);
-    if (on) next.add(quest);
-    else next.delete(quest);
-    onChange({ ...profile, completedQuests: [...next] });
-  };
-
   return (
     <Panel title="Quests you’ve finished">
       <p className="text-sm text-[var(--color-foreground-2)]">
         Only the quests that unlock guns, parts or ammo, or ask for a gun.{" "}
-        {all.length > 0 && `You’ve finished ${count} of ${all.length}.`}
+        {all.length > 0 && `You’ve finished ${count} of ${all.length}.`}{" "}
+        <a href="/quests" className="text-[var(--color-primary-text)] underline underline-offset-2">
+          See all your quests
+        </a>
       </p>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <Input
@@ -76,7 +79,7 @@ export function QuestList({
                 <input
                   type="checkbox"
                   checked={done.has(t.normalizedName)}
-                  onChange={(e) => toggle(t.normalizedName, e.target.checked)}
+                  onChange={(e) => setFinished(t.normalizedName, e.target.checked)}
                   className={cn("h-5 w-5 shrink-0 accent-[var(--color-primary)]", focusRing)}
                 />
                 {t.name}

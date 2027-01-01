@@ -1,45 +1,112 @@
-import type { TaskListItem } from "../queries/tasks.js";
-import { buildIdMap } from "./quest-id-map.js";
-import type { MapResult, RawProgression } from "./types.js";
+import { FLEA_UNLOCK_LEVEL } from "../hooks/usePlayerProfile.js";
+import type { QuestProgress } from "../hooks/useQuestProgress.js";
+import type { Faction } from "../quest-log/log.js";
+import type { RawProgression } from "./types.js";
+
+/** What an import needs to know of a quest. The quest data's own quests are these. */
+export interface ImportQuest {
+  /** Upstream's id, which TarkovTracker uses too. */
+  readonly id: string;
+  readonly slug: string;
+  /** `ids` are the objectives a step stands for; its progress is stored under the last. */
+  readonly steps: readonly { readonly ids: readonly string[]; readonly count: number }[];
+}
+
+/** A TarkovTracker progression in this site's terms. */
+export interface ImportedProgress {
+  /** Within `PlayerProfile.level`'s range: a level outside it would not be read back. */
+  readonly level: number;
+  /** Whether that level opens the flea market. */
+  readonly flea: boolean;
+  readonly faction: Faction;
+  readonly done: readonly string[];
+  readonly failed: readonly string[];
+  /** Quests with something done that are neither. TarkovTracker doesn't say which are active. */
+  readonly started: readonly string[];
+  readonly progress: Readonly<Record<string, number>>;
+}
 
 /**
- * Pure mapper: TarkovTracker progression + the snapshot's task list → the subset of
- * `PlayerProfile` we can derive (completedQuests + flea + level).
- *
- * - Skips tasks that are incomplete / invalid / failed (per spec §6.2).
- * - Keeps only tasks in `tasks`. The snapshot's list holds just the quests that gate an
- *   offer, so a veteran's hundreds of other completions never reach the profile; any other
- *   id is one the Builder has no use for, and is not counted.
+ * What started an import: the player pasting a token (`connect`), which asks for what it says to
+ * be applied, or another import with the stored token, which catches up with it.
  */
-export function mapRawToProfile(raw: RawProgression, tasks: readonly TaskListItem[]): MapResult {
-  const idMap = buildIdMap(tasks);
-  const normalized: string[] = [];
+export type SyncCause = "connect" | "resync";
 
-  for (const entry of raw.tasksProgress) {
-    if (!entry.complete || entry.invalid === true || entry.failed === true) continue;
-    const slug = idMap[entry.id];
-    if (slug !== undefined) normalized.push(slug);
+/** Reads a progression against the quests we know. Ones we don't, and `invalid` entries, are skipped. */
+export function mapProgression(
+  raw: RawProgression,
+  quests: readonly ImportQuest[],
+): ImportedProgress {
+  const entries = new Map(raw.tasksProgress.map((t) => [t.id, t]));
+  const objectives = new Map(raw.taskObjectivesProgress.map((o) => [o.id, o]));
+  const done: string[] = [];
+  const failed: string[] = [];
+  const started: string[] = [];
+  const progress: Record<string, number> = {};
+
+  for (const { id, slug, steps } of quests) {
+    const entry = entries.get(id);
+    if (entry?.invalid) continue;
+    let some = false;
+    for (const { ids, count } of steps) {
+      const key = ids.at(-1);
+      // Whichever of a step's objectives is further: all found and none handed over is still
+      // nothing left to look for.
+      const got = Math.max(
+        0,
+        ...ids.map((objective) => {
+          const o = objectives.get(objective);
+          if (o === undefined || o.invalid) return 0;
+          return o.complete ? count : Math.min(count, Math.floor(o.count ?? 0));
+        }),
+      );
+      if (key === undefined || got === 0) continue;
+      progress[key] = got;
+      some = true;
+    }
+    if (entry?.failed) failed.push(slug);
+    else if (entry?.complete) done.push(slug);
+    else if (some) started.push(slug);
   }
 
   return {
-    profile: {
-      completedQuests: normalized,
-      // The `>= 20` flea-unlock threshold is carried over from the original mapper and is
-      // UNVERIFIED against the live game — BSG has moved this level between patches. It is
-      // a separate concern from `level` below, which is the raw PMC level the per-offer
-      // `minLevelForFlea` gate in `itemAvailability` reads. Left as-is deliberately;
-      // changing it is a behaviour change that wants its own check against upstream.
-      flea: raw.playerLevel >= 20,
-      // TarkovTracker's schema allows 0 (`playerLevel: z.number().int().nonnegative()`),
-      // while `PlayerProfile.level`'s range is 1–99. Clamp to both bounds rather than hand
-      // `PlayerProfile.parse` a value it would reject — a rejected profile is a silent
-      // reset, not a visible error.
-      level: Math.min(99, Math.max(1, raw.playerLevel)),
-    },
-    meta: {
-      questCount: normalized.length,
-      questTotal: tasks.length,
-      playerLevel: raw.playerLevel,
-    },
+    flea: raw.playerLevel >= FLEA_UNLOCK_LEVEL,
+    level: Math.min(99, Math.max(1, raw.playerLevel)),
+    faction: raw.pmcFaction,
+    done,
+    failed,
+    started,
+    progress,
+  };
+}
+
+const union = (a: readonly string[], b: readonly string[]) => [...new Set([...a, ...b])];
+const without = (a: readonly string[], b: readonly string[]) => {
+  const gone = new Set(b);
+  return a.filter((slug) => !gone.has(slug));
+};
+
+/**
+ * The player's quests with an import added. TarkovTracker settles the quests it has finished or
+ * failed; nothing else of the player's is taken away, and of two step counts the further stays.
+ */
+export function mergeImport(
+  mine: QuestProgress,
+  theirs: ImportedProgress,
+  cause: SyncCause,
+): QuestProgress {
+  const done = union(without(mine.done, theirs.failed), theirs.done);
+  const failed = union(without(mine.failed, theirs.done), theirs.failed);
+  const progress = { ...mine.progress };
+  for (const [step, count] of Object.entries(theirs.progress)) {
+    progress[step] = Math.max(count, progress[step] ?? 0);
+  }
+  return {
+    // TarkovTracker says USEC for a player who never chose, so a later import leaves a choice alone.
+    faction: cause === "connect" ? theirs.faction : (mine.faction ?? theirs.faction),
+    active: without(union(mine.active, theirs.started), [...done, ...failed]),
+    failed,
+    progress,
+    done,
   };
 }

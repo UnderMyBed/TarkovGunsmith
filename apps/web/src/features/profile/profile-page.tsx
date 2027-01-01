@@ -1,9 +1,13 @@
 import { useId, useState } from "react";
 import {
   loyaltyProfile,
+  readPlayerProfile,
+  readQuestProgress,
   setPlayerProfile,
+  setQuestProgress,
   useBuilderSnapshot,
   usePlayerProfile,
+  useQuestProgress,
   type LoyaltyLevel,
   type PlayerProfile,
 } from "@tarkov/data";
@@ -36,13 +40,22 @@ const YES_NO = [
   { value: "yes", label: "Yes" },
   { value: "no", label: "No" },
 ] as const;
+const FACTIONS = [
+  { value: "USEC", label: "USEC" },
+  { value: "BEAR", label: "BEAR" },
+  { value: "none", label: "Not set" },
+] as const;
+
+/** Changes the profile as it is stored now: another tab may have changed the rest of it. */
+const set = (change: Partial<PlayerProfile>) =>
+  setPlayerProfile({ ...readPlayerProfile().profile, ...change });
 
 /** `/profile`: what the player has reached, which every page checks a build against. */
 export function ProfilePage() {
-  const { profile, hasProfile, isStored } = usePlayerProfile();
+  const { profile, hasProfile } = usePlayerProfile();
+  const { progress, isStored } = useQuestProgress();
   const dataAsOf = useBuilderSnapshot().data?.dataAsOf;
   const settings = useKeptFocus<HTMLDivElement>(String(hasProfile));
-  const set = (change: Partial<PlayerProfile>) => setPlayerProfile({ ...profile, ...change });
   return (
     <div className={PAGE}>
       <div>
@@ -75,7 +88,7 @@ export function ProfilePage() {
                 variant="secondary"
                 className="h-11"
                 aria-label={`Every trader at LL${ll}`}
-                onClick={() => setPlayerProfile(loyaltyProfile(ll, profile))}
+                onClick={() => setPlayerProfile(loyaltyProfile(ll, readPlayerProfile().profile))}
               >
                 LL{ll}
               </Button>
@@ -105,7 +118,9 @@ export function ProfilePage() {
                 label={`${traderLabel(trader)}'s level`}
                 options={LEVEL_OPTIONS}
                 value={hasProfile ? (profile.traders[trader] as LoyaltyLevel) : null}
-                onChange={(level) => set({ traders: { ...profile.traders, [trader]: level } })}
+                onChange={(level) =>
+                  set({ traders: { ...readPlayerProfile().profile.traders, [trader]: level } })
+                }
               />
             </Setting>
           ))}
@@ -113,6 +128,19 @@ export function ProfilePage() {
         <div className="flex min-w-0 flex-col gap-5">
           <Panel title="You">
             <LevelSetting level={profile.level} onChange={(level) => set({ level })} />
+            <Setting label="Faction" note="Some quests are only for one side.">
+              <Segmented
+                label="Faction"
+                options={FACTIONS}
+                value={progress.faction ?? "none"}
+                onChange={(faction) =>
+                  setQuestProgress({
+                    ...readQuestProgress().progress,
+                    faction: faction === "none" ? null : faction,
+                  })
+                }
+              />
+            </Setting>
             <Setting
               label="Use the flea market"
               note={profile.flea ? "Items that need a higher level stay locked." : undefined}
@@ -144,7 +172,7 @@ export function ProfilePage() {
           <BackupCard />
         </div>
       </div>
-      {profile.mode === "advanced" && <QuestList profile={profile} onChange={setPlayerProfile} />}
+      {profile.mode === "advanced" && <QuestList />}
       {dataAsOf !== undefined && (
         <footer className="text-13 text-[var(--color-muted-foreground)]">
           Data from tarkov.dev, {dataDate(dataAsOf)}.

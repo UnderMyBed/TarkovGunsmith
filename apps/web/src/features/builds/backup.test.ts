@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  clearPlayerProfile,
+  readPlayerProfile,
+  readQuestProgress,
+  setPlayerProfile,
+  setQuestProgress,
+  type QuestProgress,
+} from "@tarkov/data";
 import { LL2_PROFILE } from "../../test/m4a1-24.js";
-import { addBuilds, readBackup, writeBackup } from "./backup.js";
+import { addBuilds, readBackup, takeProgress, replaceProgress, writeBackup } from "./backup.js";
 import { readSavedBuilds, saveEdit, type BuildEdit } from "./saved-builds.js";
 
 const edit = (name: string, more: Partial<BuildEdit> = {}): BuildEdit => ({
@@ -20,7 +28,10 @@ const names = () =>
     .builds.map((b) => ("name" in b.build ? b.build.name : undefined))
     .sort();
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  clearPlayerProfile();
+  localStorage.clear();
+});
 
 describe("a backup file", () => {
   it("brings the profile and every build back to an empty browser", () => {
@@ -37,7 +48,13 @@ describe("a backup file", () => {
   });
 
   it("says nothing about a profile when there was none", () => {
-    expect(readBackup(writeBackup(null))).toEqual({ profile: null, builds: [], unreadable: 0 });
+    expect(readBackup(writeBackup(null))).toEqual({
+      profile: null,
+      quests: null,
+      questsUnreadable: false,
+      builds: [],
+      unreadable: 0,
+    });
   });
 
   it("adds a build that differs beside the one here, once", () => {
@@ -96,5 +113,115 @@ describe("a backup file", () => {
     for (const text of ["", "{}", "[1]", '{"tarkovGunsmithBackup":2}']) {
       expect(readBackup(text)).toBeNull();
     }
+  });
+});
+
+describe("the player's progress in a backup file", () => {
+  const FILE: QuestProgress = {
+    faction: "BEAR",
+    active: ["debut", "shortage"],
+    failed: ["chemical-part-4"],
+    progress: { "59689eb886f7740d137ebfc3": 2 },
+    done: ["first-in-line"],
+  };
+  const MINE: QuestProgress = {
+    faction: "USEC",
+    active: ["crisis"],
+    failed: [],
+    progress: { "60f028f85caf08029e0d6277": 9 },
+    done: ["first-in-line", "the-survivalist-path-thrifty"],
+  };
+  const progress = () => readQuestProgress().progress;
+  const level = () => readPlayerProfile().profile.level;
+
+  /** A file written by a browser with these, leaving this one empty. */
+  function fileOf(profile: typeof LL2_PROFILE | null, quests: QuestProgress | null) {
+    if (profile) setPlayerProfile(profile);
+    if (quests) setQuestProgress(quests);
+    const here = readPlayerProfile();
+    const text = writeBackup(here.hasProfile ? here.profile : null);
+    clearPlayerProfile();
+    return readBackup(text)!;
+  }
+
+  it("comes back whole to an empty browser, with a profile or without", () => {
+    const file = fileOf(LL2_PROFILE, FILE);
+    expect(takeProgress(file)).toBeNull();
+    expect(progress()).toEqual(FILE);
+    expect(level()).toBe(26);
+
+    clearPlayerProfile();
+    const without = fileOf(null, FILE);
+    expect(takeProgress(without)).toBeNull();
+    expect(progress()).toEqual(FILE);
+    expect(readPlayerProfile().hasProfile).toBe(false);
+  });
+
+  it("asks nothing when the same is already here", () => {
+    const file = fileOf(LL2_PROFILE, FILE);
+    takeProgress(file);
+    expect(takeProgress(file)).toBeNull();
+  });
+
+  it("changes nothing of the player's until they say so, then takes the file's", () => {
+    const file = fileOf({ ...LL2_PROFILE, level: 40 }, FILE);
+    setPlayerProfile(LL2_PROFILE);
+    setQuestProgress(MINE);
+    const offer = takeProgress(file)!;
+    expect(offer).toMatchObject({ profile: { level: 40 }, quests: FILE });
+    expect(progress()).toEqual(MINE);
+    expect(level()).toBe(26);
+    replaceProgress(offer);
+    expect(progress()).toEqual(FILE);
+    expect(level()).toBe(40);
+  });
+
+  it("offers only the quests when the profiles match", () => {
+    const file = fileOf(LL2_PROFILE, { ...FILE, done: MINE.done });
+    setPlayerProfile(LL2_PROFILE);
+    setQuestProgress(MINE);
+    const offer = takeProgress(file)!;
+    expect(offer.profile).toBeNull();
+    replaceProgress(offer);
+    expect(progress()).toEqual({ ...FILE, done: MINE.done });
+    expect(level()).toBe(26);
+  });
+
+  it("gives a player with no profile the file's, keeping the quests they have", () => {
+    const file = fileOf(LL2_PROFILE, { ...FILE, done: ["crisis", "textile-part-1-bear"] });
+    setQuestProgress(MINE);
+    const offer = takeProgress(file);
+    expect(level()).toBe(26);
+    // Theirs is still on their list, though the file has it finished.
+    expect(progress()).toEqual({ ...MINE, done: ["textile-part-1-bear", ...MINE.done] });
+    expect(offer).toMatchObject({
+      profile: null,
+      quests: { active: FILE.active, failed: FILE.failed },
+    });
+  });
+  it("loads a file from before it held quests, and keeps the player's", () => {
+    const old = JSON.stringify({
+      tarkovGunsmithBackup: 1,
+      savedAt: "2026-12-01T00:00:00.000Z",
+      profile: { ...LL2_PROFILE, level: 40, completedQuests: ["crisis"] },
+      builds: [],
+    });
+    const file = readBackup(old)!;
+    expect(file).toMatchObject({ quests: null, questsUnreadable: false });
+    setPlayerProfile(LL2_PROFILE);
+    setQuestProgress(MINE);
+    replaceProgress(takeProgress(file)!);
+    expect(progress()).toEqual({ ...MINE, active: [], done: ["crisis"] });
+    expect(level()).toBe(40);
+  });
+
+  it("says when a file's quests are of a later version, and reads the rest", () => {
+    const text = writeBackup(LL2_PROFILE);
+    const later = { ...(JSON.parse(text) as object), quests: { version: 2 } };
+    expect(readBackup(JSON.stringify(later))).toMatchObject({
+      profile: LL2_PROFILE,
+      quests: null,
+      questsUnreadable: true,
+    });
   });
 });

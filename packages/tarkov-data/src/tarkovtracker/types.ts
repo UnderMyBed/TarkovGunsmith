@@ -7,6 +7,11 @@ const taskProgress = z.object({
   failed: z.boolean().optional(),
 });
 
+const objectiveProgress = taskProgress.extend({
+  /** How many of them are done. One it can't read counts as missing, not as a failed import. */
+  count: z.number().optional().catch(undefined),
+});
+
 const hideoutProgress = z.object({
   id: z.string().min(1),
   complete: z.boolean(),
@@ -18,7 +23,7 @@ const hideoutProgress = z.object({
  */
 export const RawProgressionSchema = z.object({
   tasksProgress: z.array(taskProgress),
-  taskObjectivesProgress: z.array(taskProgress),
+  taskObjectivesProgress: z.array(objectiveProgress),
   hideoutModulesProgress: z.array(hideoutProgress),
   hideoutPartsProgress: z.array(hideoutProgress),
   displayName: z.string(),
@@ -29,19 +34,3 @@ export const RawProgressionSchema = z.object({
 });
 
 export type RawProgression = z.infer<typeof RawProgressionSchema>;
-
-export interface MapResult {
-  profile: {
-    completedQuests: string[];
-    flea: boolean;
-    /** Clamped into `PlayerProfile.level`'s 1–99 range — see `mapRawToProfile`. */
-    level: number;
-  };
-  meta: {
-    /** Completed quests among the ones given: the quests that gate an offer. */
-    questCount: number;
-    /** How many quests were given, so a count reads as "x of y". */
-    questTotal: number;
-    playerLevel: number;
-  };
-}

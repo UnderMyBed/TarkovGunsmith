@@ -16,4 +16,18 @@ describe("RawProgressionSchema", () => {
       expect(result.error.issues.some((i) => i.path[0] === "tasksProgress")).toBe(true);
     }
   });
+
+  it("takes an objective's count when there is one it can read", () => {
+    const counts = [{ count: 4 }, {}, { count: null }, { count: "4" }];
+    const parsed = RawProgressionSchema.parse({
+      ...rawFixture,
+      taskObjectivesProgress: counts.map((c) => ({ id: "o", complete: false, ...c })),
+    });
+    expect(parsed.taskObjectivesProgress.map((o) => o.count)).toEqual([
+      4,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
 });

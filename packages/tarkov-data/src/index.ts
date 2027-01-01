@@ -244,10 +244,17 @@ export {
   FLEA_UNLOCK_LEVEL,
   clearPlayerProfile,
   loyaltyProfile,
+  readPlayerProfile,
   setPlayerProfile,
   usePlayerProfile,
 } from "./hooks/usePlayerProfile.js";
 export type { LoyaltyLevel, PlayerProfileState } from "./hooks/usePlayerProfile.js";
+
+// Quest log
+export { toQuestLog } from "./quest-log/log.js";
+export type { Faction, QuestLog } from "./quest-log/log.js";
+export { readQuestProgress, setQuestProgress, useQuestProgress } from "./hooks/useQuestProgress.js";
+export type { QuestProgress, QuestProgressState } from "./hooks/useQuestProgress.js";
 
 // Presets
 export { presetRecordSchema, selectWeaponPreset, selectWeaponPresets } from "./queries/presets.js";
@@ -273,12 +280,17 @@ export type { MountedMagazine } from "./ballistic-adapters.js";
 // TarkovTracker integration
 export {
   fetchProgression,
-  mapRawToProfile,
-  buildIdMap,
+  mapProgression,
+  mergeImport,
   RawProgressionSchema,
   TokenInvalidError,
   RateLimitedError,
   NetworkError,
   ShapeMismatchError,
 } from "./tarkovtracker/index.js";
-export type { RawProgression, MapResult } from "./tarkovtracker/index.js";
+export type {
+  ImportedProgress,
+  ImportQuest,
+  RawProgression,
+  SyncCause,
+} from "./tarkovtracker/index.js";
