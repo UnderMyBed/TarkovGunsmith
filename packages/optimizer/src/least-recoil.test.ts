@@ -8,7 +8,7 @@ import {
   SMALL_WEAPON_PRICE,
 } from "./__fixtures__/small-weapon.js";
 import { tinyTree, type SlotSpec } from "./__fixtures__/tree.js";
-import { leastRecoil } from "./least-recoil.js";
+import { leastRecoil, PACKED_LIMITS } from "./least-recoil.js";
 import type { LeastRecoilInput, LeastRecoilResult, OptimizationConstraints } from "./types.js";
 
 /* What the random weapons of `least-recoil.property.test.ts` don't pin: each rule by itself. */
@@ -223,6 +223,40 @@ describe("leastRecoil", () => {
         part("cheap", { recoil: -0.0001, price: 0 }),
       );
       expect(partsOf(least(50, pair))).toEqual({ a: "steady" });
+    });
+  });
+
+  describe("ranks builds right up to the limits it allows for", () => {
+    it("tells one part apart at the most recoil", () => {
+      for (const sign of [-1, 1]) {
+        const heavy = withParts(
+          [
+            part("heavy", { recoil: sign * PACKED_LIMITS.recoil, price: 1_000_001 }),
+            part("free", { ergonomics: 5, price: 0 }),
+          ],
+          [
+            { nameId: "a", items: ["heavy"], required: true },
+            { nameId: "b", items: ["free"] },
+          ],
+        );
+        expect(partsOf(least(50, heavy))).toEqual({ a: "heavy" });
+      }
+    });
+
+    it("puts the least recoil before the most parts, all of unknown price", () => {
+      const ids = Array.from({ length: PACKED_LIMITS.parts - 1 }, (_, i) => `p${i}`);
+      const slots = ids.map((id) => ({ nameId: id, items: [id], required: true }));
+      const rack = withParts(
+        [
+          part("rack", { recoil: -0.0001, price: null }),
+          ...ids.map((id) => part(id, { price: null })),
+          part("plain", { price: 0 }),
+        ],
+        [{ nameId: "a", items: [["rack", slots], "plain"], required: true }],
+      );
+      const found = partsOf(least(50, rack));
+      expect(found).toHaveProperty("a", "rack");
+      expect(Object.keys(found)).toHaveLength(PACKED_LIMITS.parts);
     });
   });
 

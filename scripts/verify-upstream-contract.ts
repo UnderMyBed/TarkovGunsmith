@@ -67,6 +67,7 @@ import type { WeaponListItem } from "../packages/tarkov-data/src/queries/weaponL
 import { presetRecordSchema } from "../packages/tarkov-data/src/queries/presets.js";
 import type { BuilderPrices, BuilderSnapshot } from "../packages/tarkov-data/src/snapshot/types.js";
 import type { PlayerProfile } from "../packages/tarkov-data/src/build-schema.js";
+import { PACKED_LIMITS } from "../packages/optimizer/src/least-recoil.js";
 import { optimize } from "../packages/optimizer/src/optimize.js";
 import { partsById, type AttachablePart } from "../packages/tarkov-data/src/queries/parts.js";
 import { resolveBuild } from "../packages/tarkov-data/src/build-core/resolve.js";
@@ -668,15 +669,16 @@ function slotGraphMaximum(
 }
 
 /**
- * Two facts `weaponSpec`'s MOA and the optimizer's max-accuracy search rest on, over every
- * weapon's slot graph with conflicts ignored (so a weapon passes only if no chain of allowed
- * items breaks them):
+ * Facts `weaponSpec`'s MOA and the optimizer rest on, over every weapon's slot graph with conflicts
+ * ignored (so a weapon passes only if no chain of allowed items breaks them):
  *
  * - no weapon can mount two barrels — a build's dispersion is the weapon's plus ONE barrel's,
  *   and the optimizer throws on a slot graph where a build could hold two;
  * - the summed `accuracyModifier` of any build lies in (-1, 1) — so no build's MOA is negative,
  *   and a build whose MOA is 0 whatever its modifiers beats every other, which the optimizer
- *   takes as given (`packages/optimizer/src/solve.ts`).
+ *   takes as given (`packages/optimizer/src/solve.ts`);
+ * - no build holds more parts, or sums to more recoil either way, than the one number
+ *   `leastRecoil` ranks builds by has room for (`PACKED_LIMITS`).
  */
 function checkSlotGraphBounds(
   doc: ItemsDocument,
@@ -719,6 +721,32 @@ function checkSlotGraphBounds(
   notes.push(
     `summed accuracyModifier per build within [${sumMin.toFixed(3)}, ${sumMax.toFixed(3)}] (conflicts ignored)`,
   );
+
+  const recoil = (id: string) => {
+    const part = byId.get(id);
+    return part === undefined ? 0 : adaptMod(part).recoilModifier;
+  };
+  const reaches = (value: (id: string) => number, limit: number) => {
+    const maximum = slotGraphMaximum(graph, value);
+    const all = weapons.map((w) => ({ name: w.shortName, value: maximum(w.id) }));
+    const over = all.filter((w) => w.value > limit).map((w) => w.name);
+    const most = all.reduce((a, b) => (b.value > a.value ? b : a));
+    return { over, most: `${Number(most.value.toFixed(4))} (${most.name})` };
+  };
+  for (const [what, value, limit] of [
+    ["parts", (id: string) => (byId.has(id) ? 1 : 0), PACKED_LIMITS.parts],
+    ["recoil up", recoil, PACKED_LIMITS.recoil],
+    ["recoil down", (id: string) => -recoil(id), PACKED_LIMITS.recoil],
+  ] as const) {
+    const { over, most } = reaches(value, limit);
+    check(
+      `bounds/packed-${what.replace(" ", "-")}`,
+      over.length === 0,
+      `${over.length} weapon(s) can pass leastRecoil's limit of ${limit}, up to ${most}: ` +
+        over.slice(0, 5).join(", "),
+    );
+    notes.push(`${what} per build: at most ${most} of ${limit} (conflicts ignored)`);
+  }
 }
 
 const LL4: PlayerProfile = {

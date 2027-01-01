@@ -15,12 +15,19 @@ import type { LeastRecoilInput, LeastRecoilResult } from "./types.js";
 /*
  * A build's stat is one whole number that ranks it by recoil, then price, then part count: the sum
  * of (recoil in ten-thousandths × RECOIL_STEP + roubles) × COUNT_STEP + 1 over its parts, and the
- * gun's roubles. That keeps the three apart up to 99 parts, whose prices and the gun's, at
- * PRICE_CAP each, are under RECOIL_STEP; and up to a recoil of 4.5 the stat is below 2^53, so exact.
+ * gun's roubles. That keeps the three apart within PACKED_LIMITS: 99 parts add less than
+ * COUNT_STEP, and their prices and the gun's, at PRICE_CAP each, less than RECOIL_STEP; and up to
+ * a recoil of 4.5 the stat is below 2^53, so exact.
  */
 const RECOIL_SCALE = 1e4;
 const RECOIL_STEP = 2e9;
 const COUNT_STEP = 100;
+
+/**
+ * The most parts a build may hold, and the most its recoil modifiers may sum to either way, for
+ * the stat to be right. `pnpm verify:upstream` checks that no live weapon can pass them.
+ */
+export const PACKED_LIMITS = { parts: COUNT_STEP - 1, recoil: 4.5 };
 
 /** What a part counts for when its price is unknown: more than any real build costs. */
 const PRICE_CAP = 1.9e7;
