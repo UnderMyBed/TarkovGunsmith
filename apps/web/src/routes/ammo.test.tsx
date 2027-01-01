@@ -222,8 +222,9 @@ describe("the table", () => {
     await user.click(screen.getByRole("button", { name: "R69" }));
     await user.click(screen.getByRole("button", { name: /^Damage/ }));
     expect(screen.getByRole("button", { name: "R69" })).toHaveAttribute("aria-pressed", "true");
+    // Nor does the list shorten under the player when they move on from it.
     await user.click(screen.getByRole("button", { name: "R9" }));
-    expect(rounds()).toHaveLength(50);
+    expect(rounds()).toHaveLength(70);
   });
 
   it("reads out what the switch leaves", async () => {

@@ -66,7 +66,7 @@ export function useAmmoBoard(data: AmmoData) {
   const { armor, condition, sort, onlyBuyable } = choices;
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  const [limit, setLimit] = useState(FIRST_ROWS);
 
   const calibers = useMemo(
     () =>
@@ -118,14 +118,14 @@ export function useAmmoBoard(data: AmmoData) {
   const open = list.find((row) => row.round.id === selected) ?? fallback ?? null;
   // An open round is never in the part left out.
   const shown =
-    showAll || list.length <= LONG_LIST
+    list.length <= LONG_LIST
       ? list
-      : list.slice(0, Math.max(FIRST_ROWS, open === null ? 0 : list.indexOf(open) + 1));
+      : list.slice(0, Math.max(limit, open === null ? 0 : list.indexOf(open) + 1));
 
   /** A change of subject: whatever was open or spread out belongs to the last one. */
   const startOver = () => {
     setSelected(null);
-    setShowAll(false);
+    setLimit(FIRST_ROWS);
   };
 
   return {
@@ -171,9 +171,13 @@ export function useAmmoBoard(data: AmmoData) {
       choose({ onlyBuyable: on });
       setSelected(null);
     },
-    showAll: () => setShowAll(true),
+    showAll: () => setLimit(Infinity),
     /** Opens a round from the table. Pressing an open one under its row closes it. */
-    toggle: (id: string) => setSelected(inline && open?.round.id === id ? null : id),
+    toggle: (id: string) => {
+      // The list must not shorten, and move the page, when the round that lengthened it closes.
+      setLimit(Math.max(limit, shown.length));
+      setSelected(inline && open?.round.id === id ? null : id);
+    },
     /** Opens a round named above the table, even if the table was leaving it out. */
     reveal: (id: string) => {
       if (!list.some((row) => row.round.id === id)) choose({ onlyBuyable: false });
