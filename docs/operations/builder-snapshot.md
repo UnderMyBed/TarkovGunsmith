@@ -61,8 +61,8 @@ Generation is strict for everything a file holds. For the ammo data, see [below]
 For the snapshot, that is everything it holds or derives from:
 
 - every trader and task, and their names (the snapshot keeps only the tasks that gate one of its
-  offers, the Gunsmith quests and the quests before those, and fails when that is more than a
-  profile can record, 1024);
+  offers or a round that a trader the profile tracks sells or barters, the Gunsmith quests and the
+  quests before those, and fails when that is more than a profile can record, 1024);
 - every Gunsmith quest: its guns, limits, parts, part types, level, traders and earlier quests;
 - every buildable weapon, with its MOA, velocity, range and fire-rate fields, and its default
   ammo resolved to that cartridge's `shortName` and `initialSpeed` (a weapon whose default ammo
@@ -75,7 +75,8 @@ For the snapshot, that is everything it holds or derives from:
 - every buildable weapon's presets: each must place into the slot graph, and a weapon with
   presets must have exactly one default;
 - every offer on those: trader, quest gate, loyalty level and price fields;
-- every barter rewarding one of them or a preset of one, and each of its ingredients.
+- every barter rewarding one of them or a preset of one, and each of its ingredients;
+- every trader offer of a round, and every barter rewarding one, for the quests they need.
 
 Every item a weapon's slots reach must be a part, two copies of one seller's trader offer must
 agree on price, and no name may still be a translation key. Records the Builder never reads
@@ -170,8 +171,10 @@ page." rather than misreading the new file.
 - A round's sources are its trader offers, barters and crafts. Prices are roubles per round at
   the time of the build; nothing refreshes them, so show them with `dataAsOf`.
 - A barter or craft is priced from what it takes: each item at the cheaper of its trader offers
-  and its flea price (unless it is banned from the flea). If an item has neither, as GP coins
-  have not, the price is `null`. A craft's tools are handed back, so they are not counted.
+  and its flea price (unless it is banned from the flea). That is the day's average, or the lowest
+  listing when there is none: a price that stands for a whole release must not follow one cheap
+  listing. If an item has neither, as GP coins have not, the price is `null`. A craft's tools are
+  handed back, so they are not counted.
 - Vests with the same short name, soft armor and plates are listed once, under the lowest id.
 - A gun's caliber is that of its default ammo. A gun whose ammo upstream publishes no figures for
   (the RShG-2) is left out.

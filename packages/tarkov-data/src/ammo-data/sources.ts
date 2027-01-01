@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { extractPrices, fleaPriceFromTuple, priceTupleOf } from "../prices/table.js";
+import { extractPrices } from "../prices/table.js";
 import type { BarterItem } from "../queries/barters.js";
 import { craftSchema, stationSchema } from "../queries/crafts.js";
 import { createOfferCollector } from "../queries/shared/buy-for.js";
@@ -17,6 +17,7 @@ import type { AmmoSource } from "./types.js";
 /** What a barter or craft takes, with the prices it can be valued at. */
 const ingredientSchema = namedItemSchema.extend({
   types: z.array(z.string()),
+  avg24hPrice: z.number().nullable(),
   lastLowPrice: z.number().nullable(),
   buyFromTrader: z.array(z.object({ priceRUB: z.number() })),
 });
@@ -34,7 +35,9 @@ function ingredientReader(items: Readonly<Record<string, unknown>>, fail: Fail) 
     const item = read(ingredientSchema, raw, `items/${id}`, fail);
     if (item === null) return null;
     checkItemNames(item, fail);
-    const flea = item.types.includes("noFlea") ? null : fleaPriceFromTuple(priceTupleOf(item));
+    // The day's average, where the live prices use the lowest listing: this price stands for a
+    // whole release, so one cheap listing must not set it.
+    const flea = item.types.includes("noFlea") ? null : (item.avg24hPrice ?? item.lastLowPrice);
     const prices = item.buyFromTrader.map((offer) => offer.priceRUB);
     if (flea !== null) prices.push(flea);
     return {
