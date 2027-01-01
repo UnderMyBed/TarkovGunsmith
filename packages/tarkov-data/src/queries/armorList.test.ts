@@ -31,7 +31,7 @@ describe("fetchArmorList", () => {
     const list = await fetchArmorList(fixtureClient());
     const ids = new Set(list.map((a) => a.id));
     const rejected = Object.values(fixture.document.data.items).filter(
-      (i) => i.properties?.propertiesType !== "ItemPropertiesArmor",
+      (i) => !("properties" in i) || i.properties?.propertiesType !== "ItemPropertiesArmor",
     );
     expect(rejected.length).toBeGreaterThan(0);
     for (const item of rejected) expect(ids.has(item.id)).toBe(false);
