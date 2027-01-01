@@ -78,11 +78,11 @@ function HomePage() {
       >
         <div>
           <h2 className="font-bold text-20 leading-tight text-[var(--color-foreground)]">
-            Lock the parts you want. Auto build picks the rest.
+            Say what the gun must have. Auto build picks the rest.
           </h2>
           <p className="mt-1 text-13 leading-[1.5] text-[var(--color-muted-foreground)]">
-            It finds the best builds between high ergonomics and low recoil, inside your budget and
-            from what you can buy.
+            Keep the parts you want and leave others out. It finds the best builds between high
+            ergonomics and low recoil, from what you can buy.
           </p>
         </div>
         <Link

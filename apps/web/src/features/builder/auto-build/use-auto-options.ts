@@ -66,14 +66,15 @@ export function parseBudget(text: string): number | null {
 
 const NO_ASKS: readonly Ask[] = [];
 
-/** What was last asked for each build, by its id, until the page is reloaded. */
+/** What the player last asked for each build, by its id, until the page is reloaded. */
 export const optionsThisVisit = new Map<string, AutoOptions>();
 
 /**
- * What the player asks of Auto build and what it found. The answers last for as long as the caller
- * is on screen, the options for the visit. They start from the build as it is when Auto build is first `open`, and it solves
- * only while it is. Only the gun, the locked parts and the options are searched with, so changing a
- * part that is not locked asks nothing again.
+ * What the player asks of Auto build and what it found. The options start from the build as it is
+ * each time Auto build is `open`ed, until the player changes one: then theirs last for the visit.
+ * It solves only while it is open, and the answers last for as long as the caller is on screen.
+ * Only the gun, the locked parts and the options are searched with: a build that asks for the same
+ * asks nothing again.
  */
 export function useAutoOptions(
   builder: UseBuilderStateResult,
@@ -82,7 +83,9 @@ export function useAutoOptions(
   id: string,
 ): AutoOptionsState {
   const kinds = usePartKinds();
-  const [options, setOptions] = useState<AutoOptions | null>(null);
+  const [own, setOwn] = useState(() => optionsThisVisit.get(id) ?? null);
+  const [start, setStart] = useState<AutoOptions | null>(null);
+  const [started, setStarted] = useState(false);
   const [picked, setPicked] = useState<{ input: AutoBuildInput; point: AutoPoint } | null>(null);
 
   const presets = builder.weaponPresets;
@@ -93,22 +96,22 @@ export function useAutoOptions(
     [reachable, kinds, bench],
   );
   // What the player can get is not known before prices are: an item nobody lists can't be bought.
-  if (options === null && open && kinds !== undefined && builder.prices.state !== "loading") {
+  if (open && !started && kinds !== undefined && builder.prices.state !== "loading") {
     const build = builder.resolved?.attachments ?? builder.attachments;
-    setOptions(
-      optionsThisVisit.get(id) ??
-        optionsFrom(build, reachable, kinds, builder.gate, { ...bench, presets }),
-    );
+    setStarted(true);
+    setStart(optionsFrom(build, reachable, kinds, builder.gate, { ...bench, presets }));
+  } else if (!open && started) {
+    setStarted(false);
   }
+  const options = start && (own ?? start);
   // A locked part is kept, wherever it was locked, so it is no longer one to leave out.
   const lockedIds = builder.locked.map((path) => builder.attachments[path]);
-  if (options?.leaveOut.some((part) => lockedIds.includes(part))) {
-    const leaveOut = options.leaveOut.filter((part) => !lockedIds.includes(part));
-    setOptions({ ...options, leaveOut });
+  if (own?.leaveOut.some((part) => lockedIds.includes(part))) {
+    setOwn({ ...own, leaveOut: own.leaveOut.filter((part) => !lockedIds.includes(part)) });
   }
   useEffect(() => {
-    if (options !== null) optionsThisVisit.set(id, options);
-  }, [id, options]);
+    if (own !== null) optionsThisVisit.set(id, own);
+  }, [id, own]);
 
   const budgetText = options?.budgetText ?? "";
   const typed = parseBudget(budgetText);
@@ -165,7 +168,7 @@ export function useAutoOptions(
     run,
     curve,
     options,
-    change: (to) => setOptions((now) => now && to(now)),
+    change: (to) => setOwn((now) => start && to(now ?? start)),
     offered,
     reachable,
     asks: must?.asks ?? NO_ASKS,

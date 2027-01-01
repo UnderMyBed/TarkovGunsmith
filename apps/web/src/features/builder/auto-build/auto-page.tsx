@@ -3,6 +3,7 @@ import { itemAvailability, resolveBuild } from "@tarkov/data";
 import type { WeaponSpec } from "@tarkov/ballistics";
 import { Button, Skeleton, cn, focusRing } from "@tarkov/ui";
 import { priceBench } from "../bench/bench-price.js";
+import { parentPath } from "../bench/areas.js";
 import type { BenchParts } from "../bench/swap-options.js";
 import { lacksBarrel } from "../bench/warnings.js";
 import { coversOf } from "../build-price.js";
@@ -93,22 +94,23 @@ export function AutoPage({
       </div>
       <section
         aria-label="Best builds"
-        className={cn(PANEL, "@container sm:col-start-2 sm:row-start-1")}
+        className={cn(
+          PANEL,
+          "@container sm:col-start-2 sm:row-start-1",
+          // Nothing is picked, so the column beside it is free.
+          stopped && "lg:col-end-4",
+        )}
       >
         <h2
           ref={headline}
           tabIndex={-1}
-          className={cn(
-            "rounded-[var(--radius)] text-15 font-semibold leading-snug",
-            !stopped && curve.length !== 1 && "@max-[23rem]:min-h-[2lh]",
-            focusRing,
-          )}
+          className={cn("rounded-[var(--radius)] text-15 font-semibold leading-snug", focusRing)}
         >
           {headlineOf(run, curve)}
         </h2>
         {run.error !== null ? (
           <div role="alert" className="mt-3 text-sm">
-            <p className="text-[var(--color-destructive)]">{run.error}</p>
+            <p>Something went wrong while finding builds. Your build hasn&apos;t changed.</p>
             <Button
               variant="secondary"
               className="mt-3 h-11"
@@ -125,6 +127,7 @@ export function AutoPage({
             failure={failure}
             auto={auto}
             hasProfile={gate !== null}
+            locks={builder.locked.length}
             nameAt={(path) => nameOf(builder.attachments[path] ?? "")}
             dispatch={builder.dispatch}
             onActed={toHeadline}
@@ -138,7 +141,7 @@ export function AutoPage({
                 Recoil runs up the side, lowest at the top.
               </span>
             </p>
-            {(!run.done || picks.length > 0) && (
+            {(!run.done || (curve.length > 1 && picks.length > 0)) && (
               <Picks picks={picks} chosen={chosen?.key ?? null} onPick={auto.select} />
             )}
             <CurveChart
@@ -153,7 +156,7 @@ export function AutoPage({
             {run.done && missed > 0 && (
               <p className="mt-2 text-13 text-[var(--color-worse)]">
                 {missed === 1 ? "One search" : `${missed} searches`} ran out of time, so
-                {curve.length > 0 ? " the chart has gaps" : " there is nothing to show"}. Locking
+                {curve.length > 0 ? " the chart has gaps" : " there is nothing to show"}. Keeping
                 more parts makes {missed === 1 ? "it" : "them"} quicker.
               </p>
             )}
@@ -165,7 +168,7 @@ export function AutoPage({
           aria-label="The build you picked"
           className={cn(
             PANEL,
-            "sm:col-start-1 sm:row-start-3 lg:top-4 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:[@media(min-height:44rem)]:sticky",
+            "sm:col-start-1 sm:row-start-3 lg:col-start-3 lg:row-start-1 min-[85rem]:top-4 min-[85rem]:row-end-3 min-[85rem]:[@media(min-height:44rem)]:sticky",
           )}
         >
           {chosen === undefined || details === undefined ? (
@@ -207,7 +210,7 @@ export function AutoPage({
           aria-label="Parts in this build"
           className={cn(
             PANEL,
-            "@container sm:col-start-2 sm:row-span-2 sm:row-start-2 lg:row-span-1",
+            "@container sm:col-start-2 sm:row-start-2 sm:row-end-4 lg:col-end-4 lg:row-end-3 min-[85rem]:col-end-3",
           )}
         >
           <h2 className={HEADING}>Parts in this build</h2>
@@ -239,6 +242,8 @@ function detailsOf(
   const on = resolveBuild(tree, attachments, parts).placed.map((p) => p.part);
   const price = pricesReady ? priceBench(gate, weapon, on, presets) : null;
   const paths = Object.keys(attachments);
+  const isLeftOut = (path: string | null): boolean =>
+    path !== null && (leaveOut.includes(mine[path] ?? "") || isLeftOut(parentPath(path)));
   return {
     rows: partRows(
       tree,
@@ -256,9 +261,9 @@ function detailsOf(
     same:
       paths.length === Object.keys(mine).length &&
       paths.every((path) => mine[path] === attachments[path]),
-    // What the player left out is off because they said so.
+    // What the player left out is off because they said so, with all that sits on it.
     stripped: strippedKinds(
-      Object.fromEntries(Object.entries(mine).filter(([, id]) => !leaveOut.includes(id))),
+      Object.fromEntries(Object.entries(mine).filter(([path]) => !isLeftOut(path))),
       [{ attachments }],
     ),
   };
@@ -301,6 +306,7 @@ function Picks({
               on
                 ? "border-[var(--color-primary)] bg-[var(--color-selected)]"
                 : "border-[var(--color-border-strong)] enabled:hover:border-[var(--color-primary)]",
+              point === null && "text-[var(--color-muted-foreground)]",
               focusRing,
             )}
           >
@@ -309,7 +315,7 @@ function Picks({
               {after !== undefined && <span className="@max-[28rem]:hidden">nomics{after}</span>}
             </span>
             {point === null ? (
-              <span className="block font-mono text-11 @min-[28rem]:text-12">&nbsp;</span>
+              <Skeleton width="80%" height="0.75rem" className="my-0.5 @min-[28rem]:my-[3px]" />
             ) : (
               <>
                 <span

@@ -112,6 +112,33 @@ describe("useAutoOptions", () => {
     expect(workers).toHaveLength(1);
   });
 
+  it("starts from the build as it is each time it opens, until the player changes an option", () => {
+    const bare = builderWith({ attachments: {} });
+    const { result, rerender, unmount, reply } = setup({ builder: builderWith(), open: true });
+    reply(1);
+    // The same build asks the same, so what was found stays.
+    rerender({ builder: builderWith(), open: false });
+    rerender({ builder: builderWith(), open: true });
+    expect(result.current.run.answers).toHaveLength(1);
+    rerender({ builder: bare, open: false });
+    rerender({ builder: bare, open: true });
+    expect(result.current.options).toMatchObject({ suppressor: false, light: false });
+
+    act(() => result.current.change((o) => ({ ...o, light: true })));
+    rerender({ builder: builderWith(), open: false });
+    rerender({ builder: builderWith(), open: true });
+    expect(result.current.options).toMatchObject({ suppressor: false, light: true });
+    unmount();
+    const again = setup({ builder: builderWith(), open: true });
+    expect(again.result.current.options).toMatchObject({ suppressor: false, light: true });
+  });
+
+  it("remembers nothing for the visit that the player did not change", () => {
+    setup({ builder: builderWith(), open: true }).unmount();
+    const { result } = setup({ builder: builderWith({ attachments: {} }), open: true });
+    expect(result.current.options).toMatchObject({ suppressor: false, light: false });
+  });
+
   it("never shows old answers against an option changed while they stream in", () => {
     const { result, reply } = setup({ builder: builderWith(), open: true });
     reply(1);

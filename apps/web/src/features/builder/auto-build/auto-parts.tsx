@@ -60,7 +60,8 @@ export function AutoParts({
                     : buyLine(availability, questName)}
               </span>
             </span>
-            <span className="text-right text-12">
+            {/* A part with an effect has colours of its own. */}
+            <span className="text-right text-12 text-[var(--color-muted-foreground)]">
               <span aria-hidden>
                 <TileEffect part={part} />
               </span>

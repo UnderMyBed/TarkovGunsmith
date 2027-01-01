@@ -112,6 +112,32 @@ test.describe("Auto build", () => {
     await expect(options.getByRole("radio", { name: "60" })).toBeChecked();
   });
 
+  test("the applied build has the part that was kept and not the one left out", async ({
+    page,
+  }) => {
+    await openM4A1With24Parts(page);
+    await openAutoBuild(page);
+    // By itself it picks the other way round.
+    const parts = autoPanel(page, "parts");
+    await expect(parts.getByTitle(/PRS GEN2 stock/)).toHaveCount(1);
+    await expect(parts.getByTitle(/Colt A2 pistol grip/)).toHaveCount(0);
+
+    const options = autoPanel(page, "options");
+    const search = options.getByRole("searchbox", { name: "Parts to keep or leave out" });
+    await search.fill("colt a2 pistol grip");
+    await options.getByRole("button", { name: /^Keep / }).click();
+    await search.fill("prs gen2");
+    await options.getByRole("button", { name: /^Leave out / }).click();
+    await expect(
+      options.getByRole("list", { name: "Kept and left out" }).getByRole("listitem"),
+    ).toHaveCount(2);
+    await expect(parts.getByTitle(/Colt A2 pistol grip/)).toHaveCount(1);
+    await applyAutoBuild(page);
+    const fitted = Object.values(await fittedNames(page)).join("; ");
+    expect(fitted).toContain("Colt A2 pistol grip");
+    expect(fitted).not.toContain("PRS GEN2");
+  });
+
   test("a spend limit nothing fits says so, and clearing it brings the builds back", async ({
     page,
   }) => {
@@ -120,7 +146,7 @@ test.describe("Auto build", () => {
     const limit = autoPanel(page, "options").getByRole("textbox", { name: "What you'll spend" });
     await limit.fill("1");
     const alert = autoPanel(page, "builds").getByRole("alert");
-    await expect(alert).toContainText(/costs ₽[\d,]+, over the ₽1 budget\./);
+    await expect(alert).toContainText("No build with everything you asked for fits your ₽1 limit.");
     await expect(autoPanel(page, "result")).toHaveCount(0);
     await alert.getByRole("button", { name: "Clear the spend limit" }).click();
     await expectAutoBuilds(page);

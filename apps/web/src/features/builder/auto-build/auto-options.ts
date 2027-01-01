@@ -56,8 +56,10 @@ export interface Offered {
 
 /** One must-have, as the solver and a refusal read it. */
 export interface Ask {
-  /** Reads on from "Don't ask for". */
+  /** Reads on from "Don't ask for", or "Don't keep" for a part that is `kept`. */
   readonly label: string;
+  /** One part the player asked to keep, rather than any of a kind. */
+  readonly kept?: true;
   /** Every part that meets it. */
   readonly ids: ReadonlySet<string>;
   /** The options asking for less: a given sight or size becomes any, and any becomes none. */
@@ -232,6 +234,7 @@ export function asksOf(
   }
   for (const id of options.keep.slice(0, MAX_KEPT)) {
     asks.push({
+      kept: true,
       label: `the ${reachable.find((p) => p.id === id)?.shortName ?? id}`,
       ids: new Set([id]),
       clear: (o) => ({ ...o, keep: o.keep.filter((kept) => kept !== id) }),

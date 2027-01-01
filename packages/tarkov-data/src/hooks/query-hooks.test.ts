@@ -14,6 +14,7 @@
 // just not wired into `eslint.config.js` yet) is separate work — see `eslint.config.js`'s own
 // top-of-array comment.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { onlineManager } from "@tanstack/react-query";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { withTarkovProvider, withQueryClient } from "../__test-utils__/query-wrapper.js";
 import { fixtureClient } from "../__fixtures__/client.js";
@@ -300,6 +301,23 @@ describe("useWeaponTree", () => {
     const tree = await resolveBuilderHook(() => useWeaponTree(M4A1_ID));
     expect(tree?.weaponId).toBe(M4A1_ID);
     expect(tree?.slots).toEqual(snapshotWeaponTree(snapshot, M4A1_ID).slots);
+  });
+
+  it("keeps the tree it has when the browser comes back online", async () => {
+    const data = await fixtureBuilderData();
+    const snapshot = vi.fn(() => data.snapshot());
+    const { result } = renderHook(() => useWeaponTree(M4A1_ID), {
+      wrapper: withTarkovProvider(fixtureClient(), { ...data, snapshot }),
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    const tree = result.current.data;
+    act(() => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    await act(() => new Promise((r) => setTimeout(r, 10)));
+    expect(snapshot).toHaveBeenCalledTimes(1);
+    expect(result.current.data).toBe(tree);
   });
 
   it("stays disabled (never loads) when weaponId is empty", async () => {

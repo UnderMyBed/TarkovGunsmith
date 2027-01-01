@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { WorkbenchAction } from "@tarkov/data";
 import { Button } from "@tarkov/ui";
 import { listNames } from "../bench/areas.js";
+import { formatRub } from "../build-price.js";
 import type { AutoOptions } from "./auto-options.js";
 import type { AutoFailure } from "./auto-text.js";
 import type { AutoOptionsState } from "./use-auto-options.js";
@@ -11,6 +12,7 @@ export function AutoRefusal({
   failure,
   auto,
   hasProfile,
+  locks,
   nameAt,
   dispatch,
   onActed,
@@ -18,6 +20,8 @@ export function AutoRefusal({
   failure: AutoFailure;
   auto: AutoOptionsState;
   hasProfile: boolean;
+  /** How many parts of the build are locked. */
+  locks: number;
   /** The name of your part at a path. */
   nameAt: (path: string) => string;
   dispatch: (action: WorkbenchAction) => void;
@@ -48,11 +52,24 @@ export function AutoRefusal({
       dispatch({ type: "setLocks", paths, locked: false }),
     );
   const named = failure.reason === "needs-conflict" ? failure.needs.map((i) => asks[i]!) : [];
-  const blamed = failure.reason === "needs-conflict" || failure.reason === "excluded-conflict";
+  // Only one cause is named, but what is left out may be what stands in its way.
+  const conflict =
+    failure.reason === "lock-conflict" ||
+    failure.reason === "needs-conflict" ||
+    failure.reason === "excluded-conflict";
 
   return (
     <div role="alert" className="mt-3 text-sm">
-      <p>{reasonOf(failure, { canWiden, limited: budget !== null, irons, leavesOut })}</p>
+      <p>
+        {reasonOf(failure, {
+          canWiden,
+          budget,
+          irons,
+          leavesOut,
+          needs: asks.length > 0,
+          locks: locks > 0,
+        })}
+      </p>
       {failure.reason === "needs-conflict" && !failure.alone && (
         <p className="mt-1.5">
           These have to go together: {listNames(named.map((ask) => ask.label))}.
@@ -69,14 +86,16 @@ export function AutoRefusal({
           (failure.alone ? failure.paths.map((path) => unlock([path])) : unlock(failure.paths))}
         {failure.reason === "needs-conflict" &&
           (failure.alone
-            ? named.map((ask) => change(ask.label, `Don't ask for ${ask.label}`, ask.clear))
+            ? named.map((ask) =>
+                change(ask.label, `Don't ${ask.kept ? "keep" : "ask for"} ${ask.label}`, ask.clear),
+              )
             : change("all", "Ask for none of these", (o) =>
                 named.reduce((now, ask) => ask.clear(now), o),
               ))}
-        {failure.reason === "excluded-conflict" &&
+        {conflict &&
           leavesOut &&
           change("leaveOut", "Allow the parts you left out", (o) => ({ ...o, leaveOut: [] }))}
-        {blamed &&
+        {conflict &&
           irons &&
           !named.some((ask) => ask.label === "iron sights") &&
           change("irons", "Don't ask for iron sights", (o) => ({ ...o, sight: "any" }))}
@@ -89,19 +108,26 @@ export function AutoRefusal({
   );
 }
 
-/** The solver's reason, less what it says about running it again: that happens by itself. */
-function reasonOf(
-  failure: AutoFailure,
-  is: {
-    readonly canWiden: boolean;
-    readonly limited: boolean;
-    readonly irons: boolean;
-    readonly leavesOut: boolean;
-  },
-): string {
-  const known = is.limited ? " with a known price" : "";
+interface Asked {
+  readonly canWiden: boolean;
+  readonly budget: number | null;
+  readonly irons: boolean;
+  readonly leavesOut: boolean;
+  /** Something has to be on every build. */
+  readonly needs: boolean;
+  readonly locks: boolean;
+}
+
+/** The solver's reason in the page's words, where its own speak of a budget or a profile. */
+function reasonOf(failure: AutoFailure, is: Asked): string {
+  const known = is.budget === null ? "" : " with a known price";
+  if (failure.reason === "infeasible-budget" && is.budget !== null) {
+    return overLimit(failure, is, formatRub(is.budget));
+  }
   if (failure.reason === "lock-conflict") {
-    return `No complete build${is.canWiden ? " you can buy" : ""}${known} keeps every part you locked.`;
+    const which = among(is.needs, is.leavesOut, "everything else");
+    const both = known !== "" && which !== "" ? " and" : "";
+    return `No complete build${is.canWiden ? " you can buy" : ""}${known}${both}${which} keeps every part you locked.`;
   }
   // Asking for iron sights leaves every optic out, which is not the player's own doing.
   if (failure.reason === "excluded-conflict" && is.irons) {
@@ -109,3 +135,18 @@ function reasonOf(
   }
   return failure.message;
 }
+
+/** Why no build fits the limit. */
+function overLimit(
+  { cause }: Extract<AutoFailure, { reason: "infeasible-budget" }>,
+  is: Asked,
+  limit: string,
+): string {
+  return cause === "over-budget"
+    ? `No build${among(is.needs || is.locks, is.leavesOut, "everything")} fits your ${limit} limit.`
+    : `No complete build has a known price, so none can be shown to fit your ${limit} limit.`;
+}
+
+/** Which builds a sentence speaks of, to follow "build": the search looks at no others. */
+const among = (asked: boolean, leavesOut: boolean, everything: string) =>
+  asked ? ` with ${everything} you asked for` : leavesOut ? " without the parts you left out" : "";

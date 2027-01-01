@@ -52,10 +52,12 @@ export function AutoOptionsForm({
         className="flex items-center justify-between gap-3 rounded-[var(--radius-panel)] border border-[var(--color-border)] bg-[var(--color-card)] p-3 sm:hidden"
       >
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold">Must have</h2>
-          <p className="text-13 text-[var(--color-muted-foreground)]">
-            {off ? "Waiting for prices" : unbroken(summaryOf(options, auto.budget, kept.size))}
-          </p>
+          <h2 className="text-sm font-semibold">{open ? "Your options" : "Must have"}</h2>
+          {!open && (
+            <p className="text-13 text-[var(--color-muted-foreground)]">
+              {off ? "Waiting for prices" : unbroken(summaryOf(options, auto.budget, kept.size))}
+            </p>
+          )}
         </div>
         <Button
           variant="secondary"
@@ -218,7 +220,7 @@ function Spend({
         }}
         aria-invalid={auto.budgetUnread}
         aria-describedby={note === null ? undefined : `${id}-note`}
-        className="mt-2 h-11 sm:h-[38px]"
+        className="mt-2 h-11 lg:h-[38px]"
       />
       {note !== null && (
         <p
@@ -285,7 +287,7 @@ function PartChoice({
           input.current?.focus();
         }}
         className={cn(
-          "flex min-h-8 max-w-full items-center gap-1.5 rounded-[var(--radius)] border px-2.5 py-1 text-left text-13 font-semibold max-sm:min-h-11",
+          "flex min-h-8 max-w-full items-center gap-1.5 rounded-[var(--radius)] border px-2.5 py-1 text-left text-13 font-semibold max-lg:min-h-11",
           verb === "Keep"
             ? "border-[var(--color-primary)] bg-[var(--color-selected)]"
             : "border-[var(--color-border-strong)] bg-[var(--color-background)]",
@@ -323,7 +325,7 @@ function PartChoice({
         value={search}
         disabled={disabled}
         onChange={(e) => setSearch(e.target.value)}
-        className="mt-2 h-11 sm:h-[38px]"
+        className="mt-2 h-11 lg:h-[38px]"
       />
       <p role="status" className="sr-only">
         {found !== null && (found.length === 1 ? "1 part found" : `${found.length} parts found`)}
@@ -337,7 +339,7 @@ function PartChoice({
               which is how the keyboard gets there. */}
           <ul
             aria-label="Parts found"
-            className="max-h-[12.5rem] overflow-y-auto overscroll-contain px-0.5"
+            className="max-h-[12.5rem] overflow-y-auto sm:max-h-[26rem] overscroll-contain px-0.5"
           >
             {found.slice(0, SHOWN).map((part) => (
               <li
@@ -410,7 +412,7 @@ function Toggle({
       disabled={disabled}
       onClick={() => onToggle(!on)}
       className={cn(
-        "h-7 px-2 text-12 max-sm:h-11",
+        "h-7 px-2 text-12 max-lg:h-11",
         on &&
           "border-[var(--color-primary)] bg-[var(--color-selected)] font-semibold text-[var(--color-primary-text)]",
       )}
@@ -438,7 +440,7 @@ function Switch({
   children: string;
 }) {
   return (
-    <label className="relative flex min-h-[38px] items-center justify-between gap-3 text-sm max-sm:min-h-11">
+    <label className="relative flex min-h-[38px] items-center justify-between gap-3 text-sm max-lg:min-h-11">
       <input
         type="checkbox"
         role="switch"
@@ -489,7 +491,7 @@ function Choice<T extends string | number>({
               onChange={() => onChange(choice.value)}
               className={OVERLAY}
             />
-            <span className="flex h-9 flex-1 items-center justify-center whitespace-nowrap px-1.5 peer-checked:bg-[var(--color-selected)] peer-checked:font-semibold peer-checked:text-[var(--color-primary-text)] max-sm:h-11">
+            <span className="flex h-9 flex-1 items-center justify-center whitespace-nowrap px-1.5 peer-checked:bg-[var(--color-selected)] peer-checked:font-semibold peer-checked:text-[var(--color-primary-text)] max-lg:h-11">
               {choice.label}
             </span>
           </label>

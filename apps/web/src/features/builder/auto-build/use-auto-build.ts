@@ -9,7 +9,7 @@ export interface AutoBuildRun {
   readonly answers: readonly AutoAnswer[];
   /** Whether every answer is in, or none is coming. */
   readonly done: boolean;
-  /** Why the run stopped, when it broke. */
+  /** Why the run stopped, when it broke: for the console, not for the player. */
   readonly error: string | null;
   /** Ask again, after an error. */
   readonly retry: () => void;
@@ -24,7 +24,7 @@ const NOTHING_YET: Progress = { answers: [], done: false, error: null };
  * long as it does, so closing it and opening it again asks only what is still unanswered.
  *
  * A worker that fails to start, crashes, or whose reply cannot be read ends the run with the
- * reason: there is no fallback to the main thread, where it would freeze the page.
+ * reason, which is logged: there is no fallback to the main thread, where it would freeze the page.
  *
  * `input` is `null` while there is nothing to solve yet. Its identity is what counts as a change.
  */
@@ -60,6 +60,7 @@ export function useAutoBuild(
     const end = (error: string | null, abandoned = false) => {
       ended = true;
       worker?.terminate();
+      if (error !== null) console.error("Auto build failed", error);
       track(
         "optimizer_run",
         autoBuildRunAttrs(

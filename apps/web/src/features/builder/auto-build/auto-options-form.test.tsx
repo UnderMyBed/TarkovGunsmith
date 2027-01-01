@@ -55,6 +55,18 @@ function setup(over: Partial<AutoOptions>, count: number, magazines: readonly nu
 const ids = (count: number) => Array.from({ length: count }, (_, i) => `p${i}`);
 
 describe("AutoOptionsForm", () => {
+  it("sums up what was asked for only while the options are folded away", async () => {
+    const { user } = setup({ suppressor: true }, 0);
+    const card = within(screen.getByRole("region", { name: "What you asked for" }));
+    expect(card.getByRole("heading", { name: "Must have" })).toBeInTheDocument();
+    expect(card.getByText("Suppressor")).toBeInTheDocument();
+    await user.click(card.getByRole("button", { name: "Change" }));
+    expect(card.getByRole("heading", { name: "Your options" })).toBeInTheDocument();
+    expect(card.queryByText("Suppressor")).not.toBeInTheDocument();
+    await user.click(card.getByRole("button", { name: "Done" }));
+    expect(card.getByText("Suppressor")).toBeInTheDocument();
+  });
+
   it("keeps no more parts than it can search with, and says why", async () => {
     const { user, change, options } = setup({ keep: ids(MAX_KEPT) }, MAX_KEPT + 1);
     expect(
