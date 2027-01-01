@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.32.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.31.0...v1.32.0) (2027-01-01)
+
+
+### Features
+
+* add the Ammo page, the best round to buy against an armor ([#348](https://github.com/UnderMyBed/TarkovGunsmith/issues/348)) ([9307216](https://github.com/UnderMyBed/TarkovGunsmith/commit/93072161d1456978809ec271b75179767f14e5ec))
+
+
+### Bug Fixes
+
+* **web:** escape every match in the ammo search's pattern ([#349](https://github.com/UnderMyBed/TarkovGunsmith/issues/349)) ([21387f5](https://github.com/UnderMyBed/TarkovGunsmith/commit/21387f5ebbe2be4f4ac71943ecac2f2a16d20e59))
+
 ## [1.31.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.30.0...v1.31.0) (2027-01-01)
 
 
