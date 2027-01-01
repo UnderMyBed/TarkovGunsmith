@@ -252,6 +252,22 @@ async function main(): Promise<void> {
     `magazine loadModifier [${loadRange.join(", ")}], malfunctionChance [${malfRange.join(", ")}] (fractions)`,
   );
 
+  // A sight is offered by its greatest magnification, where 1 means it does not magnify.
+  const zooms = propsOfType("ItemPropertiesScope").flatMap((p) => {
+    const levels = p["zoomLevels"];
+    return (Array.isArray(levels) ? levels.flat() : []).filter(
+      (v): v is number => typeof v === "number",
+    );
+  });
+  const zoomMin = Math.min(...zooms);
+  const zoomMax = Math.max(...zooms);
+  check(
+    "unit/zoomLevels",
+    zoomMin === 1 && zoomMax > 6 && zoomMax <= 100,
+    `expected magnifications from 1 up to between 6 and 100, got [${zoomMin}, ${zoomMax}]`,
+  );
+  notes.push(`scope zoomLevels range [${zoomMin}, ${zoomMax}] (magnification)`);
+
   const strayStats: string[] = [];
   for (const item of items) {
     const props = item.properties;

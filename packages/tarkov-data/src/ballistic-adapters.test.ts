@@ -94,6 +94,7 @@ const HAMR_SCOPE: AttachablePart = {
     accuracyModifier: 0,
     velocity: 0,
     sightingRange: 800,
+    zoom: 4,
   },
 };
 
