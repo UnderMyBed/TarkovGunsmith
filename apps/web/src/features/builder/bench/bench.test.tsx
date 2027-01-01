@@ -5,7 +5,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { staticBuilderDataSource, type BuilderDataSource } from "@tarkov/data";
 import { capturedBench } from "../../../test/bench.js";
-import { cardFor, fittedParts, optionFor, statOf } from "../../../test/build-page.js";
+import { cardFor, fittedParts, isLocked, optionFor, statOf } from "../../../test/build-page.js";
 import { capturedBuilderData } from "../../../test/captured-data.js";
 import { LL2_PROFILE, M4A1, M4A1_24 } from "../../../test/m4a1-24.js";
 import { stubMatchMedia } from "../../../test/match-media.js";
@@ -44,31 +44,38 @@ const MK10 = /Alexander Arms MK10/;
 describe("the board", () => {
   it("groups every part and open slot by area, and says what each part does", async () => {
     await open();
-    const area = (name: string) => screen.getByRole("region", { name }).textContent;
-    expect(area("Barrel")).toContain("4 fitted");
-    expect(area("Lights")).toContain("2 fitted, 2 open");
-    expect(cardFor("Barrel:")).toHaveTextContent(/AR-15 10.3"−2 ergo, −6.2 recoil/);
+    const zone = (name: string) => within(screen.getByRole("region", { name }));
+    expect(zone("Barrel").getAllByRole("listitem")).toHaveLength(4);
+    expect(zone("Handguard, lights").getAllByRole("listitem")).toHaveLength(10);
+    expect(zone("Handguard, lights").getByText("2 open")).toBeInTheDocument();
+    expect(cardFor("Barrel:")).toHaveTextContent(/^BarrelAR-15 10.3"−2 −5.2%$/);
+    expect(cardFor("Barrel:")).toHaveAccessibleName('Barrel: AR-15 10.3", −2 ergo, −5.2% recoil');
     // A part on another area's part says where it sits.
-    expect(cardFor("Sight: MPR45")).toHaveTextContent("On LVOA-S, −1 ergo");
-    expect(cardFor("Magazine:")).toHaveTextContent("Needs Mechanic LL4");
+    expect(cardFor("Sight: MPR45")).toHaveAccessibleName("Sight: MPR45, On LVOA-S, −1 ergo");
+    expect(cardFor("Magazine:")).toHaveTextContent("Can't buy yet");
+    expect(cardFor("Magazine:")).toHaveAccessibleName("Magazine: PMAG D60, Needs Mechanic LL4");
     expect(cardFor("Add latch")).toHaveTextContent("1 fit");
   });
 
   it("is one list to the keyboard: arrows move, Enter opens, Escape comes back", async () => {
     const user = await open();
     cardFor("Barrel:").focus();
-    await user.keyboard("{ArrowDown}");
+    await user.keyboard("{ArrowLeft}");
     expect(cardFor("Muzzle: DT Hybrid")).toHaveFocus();
-    await user.keyboard("{ArrowUp}{ArrowUp}");
+    await user.keyboard("{ArrowDown}{ArrowRight}{ArrowUp}");
     expect(cardFor("Barrel:")).toHaveFocus();
     await user.keyboard("{End}");
     expect(cardFor("Stock:")).toHaveFocus();
     await user.keyboard("{Home}");
-    expect(cardFor("Barrel:")).toHaveFocus();
-    // One stop for the whole board, and Tab reaches the card's own lock.
+    expect(cardFor("Sight: BRAVO4")).toHaveFocus();
+    cardFor("Barrel:").focus();
+    // One stop for the whole board.
     await user.tab();
-    expect(screen.getByRole("button", { name: 'Lock AR-15 10.3"' })).toHaveFocus();
+    expect(screen.getByRole("region", { name: "All parts" })).not.toContainElement(
+      document.activeElement as HTMLElement,
+    );
     await user.tab({ shift: true });
+    expect(cardFor("Barrel:")).toHaveFocus();
     await user.keyboard("{Enter}");
     const panel = screen.getByRole("region", { name: "Barrel: parts that fit" });
     expect(panel).toHaveFocus();
@@ -76,20 +83,16 @@ describe("the board", () => {
     expect(cardFor("Barrel:")).toHaveFocus();
   });
 
-  it("an area's label selects its first part", async () => {
+  it("locks a part from its panel, marks it on the board, and undo unlocks it", async () => {
     const user = await open();
-    await user.click(screen.getByRole("button", { name: "Stock 1" }));
-    expect(cardFor("Stock:")).toHaveFocus();
-    expect(screen.getByRole("heading", { level: 2, name: "Stock" })).toBeInTheDocument();
-  });
-
-  it("locks a part, and undo unlocks it", async () => {
-    const user = await open();
-    const lock = () => screen.getByRole("button", { name: "Lock UBR GEN2" });
-    await user.click(lock());
-    expect(lock()).toHaveAttribute("aria-pressed", "true");
+    await user.click(cardFor("Stock:"));
+    await user.click(screen.getByRole("button", { name: "Lock UBR GEN2" }));
+    expect(screen.getByRole("button", { name: "Unlock UBR GEN2" })).toBeInTheDocument();
+    expect(isLocked(cardFor("Stock:"))).toBe(true);
+    expect(cardFor("Stock:")).toHaveAccessibleName(/, Locked$/);
     await user.click(undo());
-    expect(lock()).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Lock UBR GEN2" })).toBeInTheDocument();
+    expect(isLocked(cardFor("Stock:"))).toBe(false);
     expect(undo()).toBeDisabled();
   });
 });
@@ -146,6 +149,7 @@ describe("swapping a part", () => {
 
   it("warns first about a locked part that would come off", async () => {
     const user = await open();
+    await user.click(cardFor("Sight or mount: PK-06"));
     await user.click(screen.getByRole("button", { name: "Lock PK-06" }));
     await user.click(cardFor("Handguard:"));
     await user.click(fit(MK10));
@@ -179,6 +183,19 @@ describe("swapping a part", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(cardFor("Add upper receiver")).toBeInTheDocument();
     expect(screen.getByText("Change undone. 1 left to undo.")).toBeInTheDocument();
+  });
+
+  it("drops the question when a preset replaces the build, and undo does not ask it again", async () => {
+    const user = await open();
+    await user.click(cardFor("Handguard:"));
+    await user.click(fit(MK10));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Preset"), "Empty");
+    await user.click(screen.getByRole("button", { name: "Replace" }));
+    await user.click(undo());
+    expect(fittedParts()).toHaveLength(24);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(undo()).toBeDisabled();
   });
 
   it("says what the price in a question leaves out", async () => {
@@ -217,7 +234,7 @@ describe("problems", () => {
     const user = await open();
     const problems = screen.getByRole("list", { name: "Problems with this build" });
     expect(problems).toHaveTextContent("PMAG D60 needs Mechanic LL4, and you have LL2.");
-    expect(statOf("Price").nextElementSibling).toHaveTextContent("No PMAG D60");
+    expect(statOf("Price").nextElementSibling).toHaveTextContent("Without PMAG D60");
     await user.click(
       within(problems).getByRole("button", { name: "See what you can fit instead" }),
     );

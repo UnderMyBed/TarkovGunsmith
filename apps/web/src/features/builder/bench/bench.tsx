@@ -1,31 +1,23 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import {
-  itemAvailability,
-  planRefit,
-  presetAvailability,
-  resolveBuild,
-  useGunsmith,
-  visibleSlots,
-} from "@tarkov/data";
+import { itemAvailability, planRefit, resolveBuild, useGunsmith, visibleSlots } from "@tarkov/data";
 import type { WeaponSpec } from "@tarkov/ballistics";
 import { Button, cn, focusRing } from "@tarkov/ui";
 import { dataDate } from "../../nav/data-date.js";
 import { AutoPanel } from "../auto-build/auto-panel.js";
 import type { AutoPoint } from "../auto-build/curve.js";
 import { useAutoPanel } from "../auto-build/use-auto-panel.js";
-import { PresetSelect } from "../preset-select.js";
 import { PricesLine } from "../prices-line.js";
 import { useQuestName } from "../quest-names.js";
 import type { UseBuilderStateResult } from "../useBuilderState.js";
 import { useNarrowLayout } from "../use-narrow-layout.js";
-import { AREAS, areaOf, slotTitles, type Area } from "./areas.js";
+import { slotTitles } from "./areas.js";
 import { AsideTray } from "./aside-tray.js";
 import { priceBench } from "./bench-price.js";
 import { benchStats, priceStat } from "./bench-stats.js";
-import { BuildPicture } from "./build-picture.js";
+import { BuildStrip, PictureNote } from "./build-strip.js";
 import { PartsBoard, cardId } from "./parts-board.js";
 import { closestPicture } from "./picture.js";
-import { MoreStats, StatRow } from "./stat-row.js";
+import { MoreStats } from "./stat-row.js";
 import { SwapDialog, type BuildFigures } from "./swap-dialog.js";
 import { specOf, type BenchParts, type SwapFilter } from "./swap-options.js";
 import { BuyPanel } from "../buy/buy-panel.js";
@@ -63,7 +55,7 @@ interface AskedSwap {
 }
 
 /**
- * The build on the bench: its picture, stats, problems and parts, with the panel that swaps the
+ * The build on the bench: its stats, problems and parts, with the panel that swaps the
  * selected part. With room for one column only, the parts and the panel take turns: selecting a
  * part opens the panel, and leaving it comes back to that part.
  */
@@ -75,12 +67,13 @@ export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProp
   const [asked, setAsked] = useState<AskedSwap | null>(null);
   const { attachments, gate, resolved, dispatch } = builder;
   const { tree, parts, weapon } = bench;
-  // A question is about the build it was asked of. Undo is outside the bench, and may since have
-  // taken away its slot, or moved another part into its place in the tray.
-  const pending =
-    asked !== null && asked.attachments === attachments && asked.aside === builder.aside
-      ? asked.swap
-      : null;
+  // A question is about the build it was asked of. Undo and the preset menu are outside the bench,
+  // and may since have taken away its slot, or moved another part into its place in the tray. It
+  // is dropped then, not hidden: undoing the change would otherwise ask it again.
+  const stale =
+    asked !== null && (asked.attachments !== attachments || asked.aside !== builder.aside);
+  if (stale) setAsked(null);
+  const pending = stale ? null : (asked?.swap ?? null);
 
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [view, setView] = useState<"parts" | "panel">("parts");
@@ -115,7 +108,12 @@ export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProp
         ? panelRef.current
         : document.getElementById(cardId(boardId, focus.path));
     target?.focus({ preventScroll: true });
-    target?.scrollIntoView?.({ block: focus.to === "panel" ? "start" : "center" });
+    // Scrolled to a frame later: a board that has just come back lays itself out to its real width
+    // only after this runs.
+    const frame = requestAnimationFrame(() =>
+      target?.scrollIntoView?.({ block: focus.to === "panel" ? "start" : "center" }),
+    );
+    return () => cancelAnimationFrame(frame);
   }, [focus, boardId]);
 
   if (slot === null || resolved === null) {
@@ -209,19 +207,6 @@ export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProp
     if (action.buyable) setFilter((f) => ({ ...f, buyable: true }));
   };
 
-  const areas = AREAS.map((area) => {
-    const own = slots.filter((s) => areaOf(s.path) === area);
-    return { area, own, fitted: own.filter((s) => attachments[s.path] !== undefined).length };
-  }).filter((a) => a.own.length > 0);
-  const openArea = (area: Area) => {
-    const path = areas.find((a) => a.area === area)?.own[0]?.path;
-    if (path === undefined) return;
-    setAsked(null);
-    setSelectedPath(path);
-    setView("parts");
-    setFocus({ to: "card", path });
-  };
-
   const clashes = new Map(
     resolved.conflicts.flatMap(({ a, b }) => [
       [a.path, nameOf(b.itemId)] as const,
@@ -229,22 +214,26 @@ export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProp
     ]),
   );
 
+  const picture = closestPicture(weapon, builder.weaponPresets, resolved.attachments);
+
   const board = (
-    <div className="px-4 pb-4 pt-3.5">
+    <div className="@container grid min-w-0 content-start gap-2.5">
+      <p className="px-0.5 text-12 text-[var(--color-muted-foreground)]">
+        Each part&apos;s effect: ergonomics, then recoil. Higher ergonomics and lower recoil are
+        better.
+      </p>
       <PartsBoard
         id={boardId}
         slots={slots}
         titles={titles}
         attachments={attachments}
         parts={parts}
-        baseRecoil={weapon.properties.recoilVertical}
         selected={slot.path}
         locked={builder.locked}
         cannotBuy={pricesIn?.leftOut ?? []}
         availabilityOf={availabilityOf}
         clashOf={(path) => clashes.get(path) ?? null}
         onSelect={select}
-        onToggleLock={(path) => dispatch({ type: "toggleLock", path })}
       />
       <AsideTray
         aside={builder.aside}
@@ -257,9 +246,10 @@ export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProp
           setFocus({ to: "card", path: slot.path });
         }}
       />
-      <p className="mt-3 text-13 text-[var(--color-bench-ink-2)]">
-        A closed lock means Auto build leaves that part alone.
-      </p>
+      <div className="grid px-0.5">
+        <PictureNote picture={picture} parts={builder.attachedCount} whose="your" />
+        <MoreStats spec={spec} magazine={builder.magazine} />
+      </div>
     </div>
   );
 
@@ -342,6 +332,8 @@ export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProp
         );
         setFocus({ to: "panel" });
       }}
+      locked={builder.locked.includes(slot.path)}
+      onToggleLock={() => dispatch({ type: "toggleLock", path: slot.path })}
       onEscape={() => backToCard(slot.path)}
       question={
         question !== null &&
@@ -366,55 +358,20 @@ export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProp
       <p role="status" className="sr-only">
         {said}
       </p>
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px]">
-        <div className="@container min-w-0 overflow-clip rounded-[var(--radius-panel)] bg-[var(--color-bench)]">
-          <BuildPicture
-            weapon={weapon}
-            picture={closestPicture(weapon, builder.weaponPresets, resolved.attachments)}
-            parts={builder.attachedCount}
-            areas={areas}
-            current={areaOf(slot.path)}
-            onArea={openArea}
-          />
-          <StatRow stats={stats} />
-          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 border-t border-[var(--color-border)] bg-[var(--color-muted)] px-4 py-1.5">
-            <div className="min-w-0 flex-[1_1_16rem]">
-              <MoreStats spec={spec} magazine={builder.magazine} />
-            </div>
-            <div className="min-w-0 max-w-full flex-[0_1_20rem]">
-              <PresetSelect
-                presets={builder.weaponPresets}
-                tree={tree}
-                known={parts}
-                attachments={attachments}
-                getAvailability={(id) => {
-                  const preset = builder.weaponPresets.find((p) => p.id === id);
-                  return preset ? presetAvailability(preset, gate) : null;
-                }}
-                onApply={(next) => {
-                  setAsked(null);
-                  builder.applyPreset(next);
-                }}
-              />
-            </div>
-          </div>
-          <WarningBar warnings={warnings} onAct={act} />
-          {narrow && (
-            <div
-              role="group"
-              aria-label="View"
-              className="flex gap-2 bg-[var(--color-muted)] px-4 py-3"
-            >
-              <ViewButton on={view === "parts"} onClick={() => backToCard(slot.path)}>
-                All parts
-              </ViewButton>
-              <ViewButton on={view === "panel"} onClick={() => setView("panel")}>
-                Swap, auto, buy
-              </ViewButton>
-            </div>
-          )}
-          {(!narrow || view === "parts") && board}
+      <BuildStrip weapon={weapon} picture={picture} stats={stats} />
+      <WarningBar warnings={warnings} onAct={act} />
+      {narrow && (
+        <div role="group" aria-label="View" className="flex gap-2">
+          <ViewButton on={view === "parts"} onClick={() => backToCard(slot.path)}>
+            All parts
+          </ViewButton>
+          <ViewButton on={view === "panel"} onClick={() => setView("panel")}>
+            Swap, auto, buy
+          </ViewButton>
         </div>
+      )}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_388px]">
+        {(!narrow || view === "parts") && board}
         {(!narrow || view === "panel") && (
           <div className="flex min-w-0 flex-col rounded-[var(--radius-panel)] border border-[var(--color-border)] bg-[var(--color-card)] lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)]">
             <PanelTabs

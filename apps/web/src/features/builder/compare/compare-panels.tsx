@@ -177,7 +177,7 @@ function Part({
   const a = itemAvailability(part, gate);
   return (
     <div className="flex min-w-0 gap-2.5" title={part.name}>
-      <PartPicture itemId={part.id} className="h-11 w-11 bg-[var(--color-bench)]" />
+      <PartPicture itemId={part.id} className="h-11 w-11" />
       <div className="min-w-0 text-13 leading-snug text-[var(--color-muted-foreground)]">
         <p className="break-words text-sm text-[var(--color-foreground)]">
           <span className="sr-only">{side.name}: </span>

@@ -76,7 +76,7 @@ export function headlineOf(
 export function scopeLine(locked: number, fitted: number): string {
   const free = fitted - locked;
   if (locked === 0)
-    return "Nothing is locked, so it may change any part. Lock what you want to keep.";
+    return "Nothing is locked, so it may change any part. To keep one, pick it and press Lock.";
   const keeps =
     free === 0
       ? `It keeps ${locked === 1 ? "your one part" : `all ${locked} parts`}, and can only fill open slots.`

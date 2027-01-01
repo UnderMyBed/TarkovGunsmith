@@ -122,7 +122,7 @@ export function PresetSelect({
           id={id}
           value={current?.id ?? CUSTOM}
           onChange={(e) => choose(e.target.value)}
-          className="h-9 min-w-0 max-w-full flex-1 rounded-[var(--radius)] border border-[var(--color-border-strong)] bg-[var(--color-input)] px-2 text-13 text-[var(--color-foreground)]"
+          className="h-11 min-w-0 max-w-full flex-1 rounded-[var(--radius)] border border-[var(--color-border-strong)] bg-[var(--color-input)] px-2 text-13 text-[var(--color-foreground)]"
         >
           {current === undefined && (
             <option value={CUSTOM} disabled>
@@ -139,10 +139,10 @@ export function PresetSelect({
       {pending !== undefined && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
           <span>Replace your current parts with {pending.label}?</span>
-          <Button size="sm" variant="destructive" onClick={() => confirm(pending)}>
+          <Button className="h-11" variant="destructive" onClick={() => confirm(pending)}>
             Replace
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setPendingId(null)}>
+          <Button className="h-11" variant="ghost" onClick={() => setPendingId(null)}>
             Keep current parts
           </Button>
         </div>

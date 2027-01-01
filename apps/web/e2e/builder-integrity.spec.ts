@@ -1,6 +1,6 @@
 import { test, expect } from "./upstream.js";
 import {
-  card,
+  cardButton,
   expectFitted,
   openShared,
   problems,
@@ -127,7 +127,9 @@ test.describe("Builder build integrity", () => {
     // Flagged, not removed: both parts stay on the weapon.
     await expectFitted(page, 5);
     await expect(problems(page)).toContainText("ADAR wood and M4SS can't be fitted together.");
-    await expect(card(page, "mod_pistol_grip")).toContainText("Clashes with M4SS");
-    await expect(card(page, "mod_stock/mod_stock_000")).toContainText("Clashes with ADAR wood");
+    await expect(cardButton(page, "mod_pistol_grip")).toHaveAccessibleName(/, Clashes with M4SS$/);
+    await expect(cardButton(page, "mod_stock/mod_stock_000")).toHaveAccessibleName(
+      /, Clashes with ADAR wood$/,
+    );
   });
 });

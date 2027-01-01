@@ -6,12 +6,15 @@ export function BuildHeading({
   name,
   fallback,
   onRename,
+  beside,
   children,
 }: {
   name: string;
   /** Shown for a build with no name. */
   fallback: string;
   onRename: (name: string) => void;
+  /** Shown beside the name. On a phone it goes under the actions. */
+  beside?: ReactNode;
   children: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
@@ -53,7 +56,7 @@ export function BuildHeading({
         </form>
       ) : (
         <div className="flex min-w-0 items-center gap-1">
-          <h1 className="min-w-0 break-words text-[27px] font-bold leading-[1.15]">
+          <h1 className="min-w-0 break-words text-22 font-bold leading-[1.15]">
             {name || fallback}
           </h1>
           <Button
@@ -66,7 +69,10 @@ export function BuildHeading({
           </Button>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2 sm:ml-auto">{children}</div>
+      <div className="min-w-0 max-sm:order-last max-sm:w-full sm:w-64">{beside}</div>
+      <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:*:flex-1 sm:ml-auto">
+        {children}
+      </div>
     </div>
   );
 }

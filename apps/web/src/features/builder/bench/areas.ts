@@ -1,6 +1,6 @@
 import { type SlotNode } from "@tarkov/data";
 
-/** The six areas of a gun its parts are grouped by, in board order. */
+/** The six areas of a gun its parts are grouped by. */
 export const AREAS = ["Barrel", "Lights", "Handguard", "Sights", "Body", "Stock"] as const;
 export type Area = (typeof AREAS)[number];
 
@@ -95,16 +95,14 @@ export function takesSight(path: string): boolean {
   return /^mod_(scope|sight)/.test(slotKind(path));
 }
 
-/** How far a slot is indented on the board: how many of the parts it sits on share its area. */
-export function indentOf(path: string): number {
-  const area = areaOf(path);
-  let depth = 0;
-  for (let p = parentPath(path); p !== null && areaOf(p) === area; p = parentPath(p)) depth++;
-  return Math.min(depth, 3);
-}
-
 /** "A", "A and B", "A, B and C". */
 export function listNames(names: readonly string[]): string {
   if (names.length < 2) return names.join("");
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/** A slot's title short enough for its tile: without its number, which the panel shows. */
+export function tileTitle(title: string): string {
+  const name = title.replace(/ \d+$/, "");
+  return { "Sight or mount": "On the sight", "Charging handle": "Charging" }[name] ?? name;
 }

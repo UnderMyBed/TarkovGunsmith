@@ -1,6 +1,6 @@
 # TarkovGunsmith
 
-**Ballistics calculator, weapon builder, and ammo-vs-armor analysis for Escape from Tarkov.**
+**A weapon builder for Escape from Tarkov that knows what you can buy.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![CI](https://github.com/UnderMyBed/TarkovGunsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/UnderMyBed/TarkovGunsmith/actions/workflows/ci.yml)
@@ -8,13 +8,15 @@
 
 🔗 **[Try it live →](https://tarkov-gunsmith-web.pages.dev)**
 
-![TarkovGunsmith builder view](./docs/assets/hero.png)
+![The build page: an M4A1 laid out as its parts, with its stats and the parts that fit](./docs/assets/hero.png)
 
 ## What it does
 
 - **Weapon builder (`/builds`)** — pick a gun, fit parts that go on it, and see what each one changes before you fit it. Your builds are kept in your browser.
 - **Your profile (`/profile`)** — set your level and traders once, and every page shows what you can buy.
 - **Auto build** — lock the parts you want, set a budget if you have one, and see the best builds from most ergonomic to least recoil.
+- **Buy list** — everything left to buy for a build, and who sells it.
+- **Gunsmith quests** — check a build against a quest, or have one found that passes.
 - **Compare (`/builder/compare`)** — put two builds side by side: their stats, and the parts that differ.
 - **Share builds** — every build gets a short URL. Send it to your squad. Import on any device.
 
