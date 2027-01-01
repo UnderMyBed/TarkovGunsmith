@@ -38,37 +38,36 @@ const class3Fresh: BallisticArmor = {
 
 describe("simulateShot", () => {
   it("penetrates when penetration power overwhelms armor", () => {
-    // M855 (pen 31) vs Class 3 fresh (effective 30). delta=1 → chance=1.
+    // M855 (pen 31) vs fresh class 3 (resistance 30.18): chance = 0.919275.
     const result = simulateShot(m855, class3Fresh, 15);
     expect(result.didPenetrate).toBe(true);
     expect(result.damage).toBe(54);
-    // Certain penetration → the penetrated branch alone:
-    // 31 × 0.37 × clamp(31/3*10, 0.5, 0.9)=0.9 × 0.45 = 4.64535
-    expect(result.armorDamage).toBeCloseTo(4.64535, 5);
-    expect(result.remainingDurability).toBeCloseTo(100 - 4.64535, 5);
+    // 31 × 0.37 × 0.45 × (0.919275 × 0.9 + 0.080725 × 1.1) = 4.728682
+    expect(result.armorDamage).toBeCloseTo(4.728682, 5);
+    expect(result.remainingDurability).toBeCloseTo(100 - 4.728682, 5);
     expect(result.residualPenetration).toBe(31);
   });
 
   it("blends both branches when penetration is uncertain", () => {
-    // M855 (pen 31) vs Class 4 fresh (effective 40). delta=-9 → chance = 0.4.
+    // M855 (pen 31) vs Class 4 fresh (resistance 40.24): chance = 0.132861.
     // blocked    = 31 × 0.37 × 1.1 × 0.1875 = 2.3656875
     // penetrated = 31 × 0.37 × 0.9 × 0.1875 = 1.9355625
-    // expected   = 0.4 × 1.9355625 + 0.6 × 2.3656875 = 2.1936375
+    // expected   = 0.132861 × 1.9355625 + 0.867139 × 2.3656875 = 2.308541
     const result = simulateShot(m855, class4Fresh, 15);
     expect(result.didPenetrate).toBe(false);
     expect(result.damage).toBeLessThan(54);
     expect(result.damage).toBeGreaterThan(0);
-    expect(result.armorDamage).toBeCloseTo(2.1936375, 6);
+    expect(result.armorDamage).toBeCloseTo(2.308541, 5);
   });
 
   it("damages armor more when the shot is more likely to be blocked", () => {
     // The old behaviour halved armor damage on a deflection. The ground truth
     // has the opposite sign — see docs/operations/data-api-audit.md §G.
-    const certainPenetration = simulateShot(m855, class3Fresh, 15);
+    const likelyPenetration = simulateShot(m855, class3Fresh, 15);
     const likelyBlocked = simulateShot(m855, class4Fresh, 15);
     const perDurabilityPoint = (r: { armorDamage: number }, destr: number) => r.armorDamage / destr;
     expect(perDurabilityPoint(likelyBlocked, 0.1875)).toBeGreaterThan(
-      perDurabilityPoint(certainPenetration, 0.45),
+      perDurabilityPoint(likelyPenetration, 0.45),
     );
   });
 
