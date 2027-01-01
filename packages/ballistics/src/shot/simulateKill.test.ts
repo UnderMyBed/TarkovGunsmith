@@ -14,7 +14,7 @@ import { simulateKill } from "./simulateKill.js";
 
 const CHEST = 85;
 
-/** A shot's chance in the pins below, where `n` zeros in a row read as `...none(n)`. */
+/** Shots with no chance of a kill. */
 const none = (shots: number): number[] => Array.from({ length: shots }, () => 0);
 
 const withoutBlunt = (plate: ArmorLayer | null): ArmorLayer | null =>
@@ -206,7 +206,7 @@ describe("simulateKill", () => {
   );
 
   it("lands a shell's pellets one after another", () => {
-    const target = { plate: ELAPHROS_PLATE, soft: AVS_SOFT, health: CHEST };
+    const target = { plate: null, soft: PACA_SOFT, health: CHEST };
     const shell = simulateKill({ ammo: AMMO.BUCKSHOT_7MM, ...target });
     const pellet = simulateKill({
       ammo: { ...AMMO.BUCKSHOT_7MM, projectileCount: 1 },

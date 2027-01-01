@@ -1,7 +1,8 @@
 # ADR-0003: Model armor as plates plus soft panels, not as one monolithic layer
 
 **Date:** 2026-08-19
-**Status:** Accepted — implementation deliberately deferred, see "Sequencing"
+**Status:** Accepted — implemented for the Ammo page by `simulateKill`; the parked pages still use
+the single-layer model, see "Sequencing"
 **Supersedes:** N/A
 **Superseded by:** N/A
 
@@ -128,14 +129,15 @@ that we are feeding the formula the wrong _item_. That is settled by the documen
 
 ## Sequencing
 
-The decision is accepted; the implementation is **not** scheduled by this ADR. It is a milestone,
-not a PR, and it should be scoped as one — a tracker epic, and a decision about the `/matrix`
-presentation question before any code is written.
+`simulateKill` in `@tarkov/ballistics` implements the decision for the Ammo page. It takes a plate
+and a soft vest as separate `ArmorLayer`s, resolves each hit against them in order, and returns the
+chance that the target is dead after each hit. It departs from point 2 in one way: a round the
+plate stops still deals blunt damage, scaled by the plate's `bluntThroughput`.
 
-**In the interim, `/matrix` carries a visible caveat** stating that armor is modelled as a single
-layer and that plate-equipped vests will therefore read as more durable than they are. Shipping a
-known 4–17× bias without saying so is not acceptable, and the caveat is cheap where the fix is
-not.
+The parked calculator, simulator, armor, matrix and chart pages still use the single-layer
+`BallisticArmor`. Moving one of them to layers needs an answer to how it shows more than one layer,
+and until then **`/matrix` carries a visible caveat** that armor is modelled as a single layer and
+that plate-equipped vests read as more durable than they are.
 
 ## References
 
