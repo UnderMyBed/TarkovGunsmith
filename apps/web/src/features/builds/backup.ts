@@ -1,5 +1,14 @@
 import { z } from "zod";
-import { PlayerProfile } from "@tarkov/data";
+import {
+  PlayerProfile,
+  readPlayerProfile,
+  readQuestProgress,
+  setPlayerProfile,
+  setQuestProgress,
+  toQuestLog,
+  type QuestLog,
+  type QuestProgress,
+} from "@tarkov/data";
 import {
   checkSavedBuild,
   isStored,
@@ -10,9 +19,13 @@ import {
   type SavedBuild,
 } from "./saved-builds.js";
 
-/** What a backup file holds: the profile, `null` when none was set, and every build. */
+/** What a backup file holds: the profile, `null` when none was set, the quests and every build. */
 export interface Backup {
   readonly profile: PlayerProfile | null;
+  /** `null` when the file has none, as one from before it held quests does. */
+  readonly quests: QuestProgress | null;
+  /** Whether the file has quests this version can't read. */
+  readonly questsUnreadable: boolean;
   readonly builds: readonly SavedBuild[];
   /** Builds in the file this version can't read. */
   readonly unreadable: number;
@@ -21,14 +34,39 @@ export interface Backup {
 const fileSchema = z.object({
   tarkovGunsmithBackup: z.literal(1),
   profile: PlayerProfile.nullable(),
+  quests: z.unknown().optional(),
   builds: z.array(z.object({ id: z.string().regex(/^[\w-]{1,64}$/) }).passthrough()),
 });
+
+/** Whether there are any quests in it, under way, failed or finished. */
+export const hasQuests = ({ active, failed, progress, done }: QuestProgress) =>
+  active.length + failed.length + done.length + Object.keys(progress).length > 0;
+
+const without = (list: readonly string[], ...taken: (readonly string[])[]) => {
+  const gone = new Set(taken.flat());
+  return list.filter((slug) => !gone.has(slug));
+};
+const union = (...lists: (readonly string[])[]) => [...new Set(lists.flat())];
+
+/** The quest log as a file holds it beside `profile`; `null` when there is nothing in it. */
+export function questsToSave(profile: PlayerProfile | null): QuestLog | null {
+  const { progress } = readQuestProgress();
+  const { done, ...lists } = progress;
+  if (!hasQuests(progress) && lists.faction === null) return null;
+  return { version: 1, ...lists, heldDone: without(done, profile?.completedQuests ?? []) };
+}
 
 /** The backup file's text. The TarkovTracker token is not in it: it is a key to an account. */
 export function writeBackup(profile: PlayerProfile | null, savedAt: Date = new Date()): string {
   const builds = readSavedBuilds().builds.map((b) => ({ id: b.id, ...toEntry(b) }));
   return JSON.stringify(
-    { tarkovGunsmithBackup: 1, savedAt: savedAt.toISOString(), profile, builds },
+    {
+      tarkovGunsmithBackup: 1,
+      savedAt: savedAt.toISOString(),
+      profile,
+      quests: questsToSave(profile),
+      builds,
+    },
     null,
     1,
   );
@@ -47,11 +85,100 @@ export function readBackup(text: string): Backup | null {
   const builds = file.data.builds
     .map((entry) => checkSavedBuild(entry.id, entry))
     .filter((b) => b !== null);
+  const { profile } = file.data;
+  const log = toQuestLog(file.data.quests);
   return {
-    profile: file.data.profile,
+    profile,
+    quests: log && {
+      faction: log.faction,
+      active: log.active,
+      failed: log.failed,
+      progress: log.progress,
+      done: union(profile?.completedQuests ?? [], log.heldDone),
+    },
+    questsUnreadable: log === null && (file.data.quests ?? null) !== null,
     builds,
     unreadable: file.data.builds.length - builds.length,
   };
+}
+
+/** What a file has that would take the place of the player's own. */
+export type Offer =
+  | { readonly profile: PlayerProfile; readonly quests: QuestProgress | null }
+  | { readonly profile: null; readonly quests: QuestProgress };
+
+export interface TakenProgress {
+  /** What the player now has from the file. */
+  readonly took: { readonly profile: boolean; readonly quests: boolean };
+  /** The rest, which is theirs to decide on with {@link replaceProgress}. */
+  readonly offer: Offer | null;
+}
+
+/**
+ * Takes the profile and quests of a file as far as the player has none. What it takes is added:
+ * the player's own stay, but one the file has finished is finished.
+ */
+export function takeProgress({ profile, quests }: Backup): TakenProgress {
+  const here = readPlayerProfile();
+  const mine = readQuestProgress().progress;
+  const listed = quests !== null && hasQuests(quests) ? quests : null;
+  const offer = (rest: Offer | null): TakenProgress => ({
+    took: {
+      profile: profile !== null && !here.hasProfile,
+      quests: !sameQuests(mine, readQuestProgress().progress),
+    },
+    offer: rest,
+  });
+
+  if (profile !== null && here.hasProfile) {
+    const listsNone = listed === null && (profile.completedQuests ?? []).length === 0;
+    // A file with no quests changes none, so they are no difference to ask about.
+    const compared = listsNone ? { ...profile, completedQuests: [...mine.done] } : profile;
+    const own = { ...here.profile, completedQuests: [...mine.done] };
+    if (!sameProfile(compared, own)) return offer({ profile, quests: listed });
+  }
+  if (profile !== null && !here.hasProfile) setPlayerProfile(profile);
+
+  const now = readQuestProgress().progress;
+  const faction = now.faction ?? quests?.faction ?? null;
+  if (listed === null) {
+    if (faction !== now.faction) setQuestProgress({ ...now, faction });
+    return offer(null);
+  }
+  if (sameQuests(now, listed) && now.faction === listed.faction) return offer(null);
+  const hasLists = hasQuests({ ...now, done: [] }) || now.faction !== null;
+  const adds = now.done.length === 0 || without(listed.done, now.done).length === 0;
+  if (hasLists || !adds) return offer({ profile: null, quests: listed });
+  setQuestProgress({ ...listed, done: union(now.done, listed.done) });
+  return offer(null);
+}
+
+/** Puts a file's profile and quests in place of the player's. Where it lists none, theirs stay. */
+export function replaceProgress({ profile, quests }: Offer): void {
+  const mine = readQuestProgress().progress;
+  const finished = profile?.completedQuests ?? [];
+  const next = quests ?? { ...mine, done: finished.length > 0 ? finished : mine.done };
+  if (profile !== null) setPlayerProfile({ ...profile, completedQuests: [...next.done] });
+  setQuestProgress(next);
+}
+
+const sorted = (list: readonly string[] = []) => [...list].sort();
+
+function sameProfile(a: PlayerProfile, b: PlayerProfile): boolean {
+  const text = (p: PlayerProfile) =>
+    JSON.stringify({ ...p, completedQuests: sorted(p.completedQuests) });
+  return text(a) === text(b);
+}
+
+function sameQuests(a: QuestProgress, b: QuestProgress): boolean {
+  const text = ({ active, failed, progress, done }: QuestProgress) =>
+    JSON.stringify([
+      sorted(active),
+      sorted(failed),
+      sorted(done),
+      sorted(Object.entries(progress).map(([step, count]) => `${step} ${count}`)),
+    ]);
+  return text(a) === text(b);
 }
 
 export interface AddedBuilds {

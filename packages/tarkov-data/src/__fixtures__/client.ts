@@ -5,6 +5,7 @@ import tasksFixture from "./tasks-sample.json" with { type: "json" };
 import tradersFixture from "./traders-sample.json" with { type: "json" };
 import bartersFixture from "./barters-sample.json" with { type: "json" };
 import craftsFixture from "./crafts-sample.json" with { type: "json" };
+import mapsFixture from "./maps-sample.json" with { type: "json" };
 import hideoutFixture from "./hideout-sample.json" with { type: "json" };
 
 export interface Capture {
@@ -19,6 +20,7 @@ const FIXTURES: Record<string, Capture> = {
   barters: bartersFixture,
   crafts: craftsFixture,
   hideout: hideoutFixture,
+  maps: mapsFixture,
 };
 
 /**

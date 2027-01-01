@@ -24,6 +24,13 @@ describe("fetchProgression", () => {
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer abc123");
   });
 
+  it("reads a progression that isn't in an envelope too", async () => {
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce(
+      new Response(JSON.stringify(rawFixture.data), { status: 200 }),
+    );
+    expect((await fetchProgression("abc123")).playerLevel).toBe(25);
+  });
+
   it("throws TokenInvalidError on 401", async () => {
     vi.mocked(globalThis.fetch).mockResolvedValueOnce(new Response("", { status: 401 }));
     await expect(fetchProgression("bad")).rejects.toBeInstanceOf(TokenInvalidError);

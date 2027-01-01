@@ -1,11 +1,16 @@
 import { useId, useState, type ReactNode } from "react";
-import { setPlayerProfile, usePlayerProfile, useTasks } from "@tarkov/data";
-import { Button, Input } from "@tarkov/ui";
 import {
-  useTarkovTrackerSync,
-  type SyncErrorKind,
-  type UseTarkovTrackerSyncResult,
-} from "./useTarkovTrackerSync.js";
+  mergeImport,
+  readPlayerProfile,
+  readQuestProgress,
+  setPlayerProfile,
+  setQuestProgress,
+  useQuestData,
+  type ImportedProgress,
+  type SyncCause,
+} from "@tarkov/data";
+import { Button, Input } from "@tarkov/ui";
+import { useTarkovTrackerSync, type SyncErrorKind } from "./useTarkovTrackerSync.js";
 import { Panel } from "./panel.js";
 import { useKeptFocus } from "./use-kept-focus.js";
 
@@ -19,65 +24,98 @@ const ERRORS: Record<SyncErrorKind, string> = {
   "quest-list": "Our quest list didn’t load, so nothing was imported. Reload the page.",
 };
 
+/** Adds an import to the player's progress as it is stored now, whenever it was asked for. */
+function applyImport(imported: ImportedProgress, cause: SyncCause): void {
+  const { profile, hasProfile } = readPlayerProfile();
+  const { level, flea } = imported;
+  // The first import is also what sets the profile, checked against the quests it brings.
+  const mode = cause === "connect" || !hasProfile ? "advanced" : profile.mode;
+  setPlayerProfile({ ...profile, level, flea, mode });
+  setQuestProgress(mergeImport(readQuestProgress().progress, imported));
+}
+
 /**
- * Brings the player's level and finished quests over from TarkovTracker. The first import is also
- * what sets the profile, checked against the quests it brings. A later one refreshes those and
- * leaves the rest as the player has it.
+ * Brings the player's level, faction and quests over from TarkovTracker. Importing again catches
+ * up with it, and keeps what the player has done here.
  */
 export function TarkovTrackerCard() {
-  const { profile, hasProfile } = usePlayerProfile();
-  const tasks = useTasks();
+  // The quest data is a large file, so it's loaded beside the first import and not with the page.
+  const [asked, setAsked] = useState(false);
+  const { data, error } = useQuestData({ enabled: asked });
   const sync = useTarkovTrackerSync({
-    profile,
-    onChange: (next, cause) =>
-      setPlayerProfile(cause === "connect" || !hasProfile ? { ...next, mode: "advanced" } : next),
-    tasks: tasks.data,
-    tasksError: tasks.error,
+    onImport: applyImport,
+    quests: data?.quests,
+    questsError: error,
   });
+  const connect = (token: string) => {
+    setAsked(true);
+    void sync.connect(token);
+  };
+  const again = () => {
+    setAsked(true);
+    void sync.reSync();
+  };
   const { detail } = sync;
   const rest = useKeptFocus<HTMLDivElement>(detail.state);
   return (
     <Panel title="Import from TarkovTracker">
       <p className="text-sm text-[var(--color-foreground-2)]">
-        Paste a read-only token to bring in your level and finished quests. Trader levels
-        aren&apos;t in it, so set those yourself.
+        Paste a read-only token to bring in your level, faction and quests. Quests you&apos;ve
+        finished here stay finished, unless TarkovTracker has them failed. Trader levels aren&apos;t
+        in it, so set those yourself.
       </p>
       <div ref={rest} tabIndex={-1} className="flex flex-col gap-3 outline-none">
         {/* Always here, so what it comes to say is announced. */}
         <p role="status" className="text-sm empty:hidden">
           {detail.state === "synced" &&
-            `Imported: level ${detail.playerLevel}, and ${detail.questCount} of the ${detail.questTotal} quests listed here.`}
+            `Imported: level ${detail.playerLevel}, ${detail.doneCount} of ${detail.questCount} quests finished${
+              detail.failedCount === 0
+                ? ` and ${detail.startedCount} in progress`
+                : `, ${detail.startedCount} in progress and ${detail.failedCount} failed`
+            }.`}
           {detail.state === "connected" &&
             "Your token is saved in this browser. Import again to catch up with your progress."}
         </p>
         {detail.state === "disconnected" || detail.state === "syncing" ? (
-          <TokenForm busy={detail.state === "syncing"} onImport={(t) => void sync.connect(t)} />
+          <TokenForm busy={detail.state === "syncing"} onImport={connect} />
         ) : detail.state === "error" ? (
           <>
             <p role="alert" className="text-sm text-[var(--color-destructive)]">
               {ERRORS[detail.kind]}
             </p>
             {detail.kind === "token-invalid" ? (
-              <TokenForm busy={false} onImport={(t) => void sync.connect(t)} />
+              <TokenForm busy={false} onImport={connect} />
             ) : (
-              <Again sync={sync}>Try again</Again>
+              <Again onAgain={again} onForget={() => sync.disconnect()}>
+                Try again
+              </Again>
             )}
           </>
         ) : (
-          <Again sync={sync}>Import again</Again>
+          <Again onAgain={again} onForget={() => sync.disconnect()}>
+            Import again
+          </Again>
         )}
       </div>
     </Panel>
   );
 }
 
-function Again({ sync, children }: { sync: UseTarkovTrackerSyncResult; children: ReactNode }) {
+function Again({
+  onAgain,
+  onForget,
+  children,
+}: {
+  onAgain: () => void;
+  onForget: () => void;
+  children: ReactNode;
+}) {
   return (
     <div className="flex flex-wrap gap-2">
-      <Button className="h-11" onClick={() => void sync.reSync()}>
+      <Button className="h-11" onClick={onAgain}>
         {children}
       </Button>
-      <Button variant="secondary" className="h-11" onClick={() => sync.disconnect()}>
+      <Button variant="secondary" className="h-11" onClick={onForget}>
         Forget the token
       </Button>
     </div>

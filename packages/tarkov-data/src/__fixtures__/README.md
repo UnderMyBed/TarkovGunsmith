@@ -1,6 +1,6 @@
 # Upstream fixtures
 
-Trimmed captures of `json.tarkov.dev/regular/{items,tasks,traders,barters,crafts,hideout}` and
+Trimmed captures of `json.tarkov.dev/regular/{items,tasks,traders,barters,crafts,hideout,maps}` and
 their `_en` siblings, taken 2026-08-18 unless noted below. `barters-sample.json`, and the presets,
 signal items and barter ingredients added to `items-sample.json` alongside it, were captured
 2026-10-16. Each `*-sample.json` is `{ document, lang }` — `document` is the raw upstream envelope
@@ -11,7 +11,7 @@ used to call went down for over a month; tests that need a live API stop being t
 that happens.
 
 Three consumers read them: this package's unit tests via `client.ts`; every `apps/web` build
-other than the release deploy, which generates the Builder snapshot and the ammo data from them
+other than the release deploy, which generates the Builder snapshot, ammo data and quest data from them
 (`apps/web/scripts/builder-snapshot.ts`); and the Playwright suite via
 `apps/web/e2e/upstream-fixtures.ts`, which serves the raw envelopes to the browser. Trimming an
 item out of `items-sample.json` can therefore empty a picker in an e2e spec —
@@ -66,8 +66,24 @@ Workbench, the only station that makes a captured round):
   take. A craft's tools are left out, since nothing reads them;
 - the quest "Psycho Sniper", which opens a round in `preset-oracle-sample.json`.
 
-The captures have to stay closed: a round, vest or craft added here needs the quests, plates and
-ingredients it names added too, or the generator reports them as missing.
+Captured 2026-12-30 for the quest data, with `maps-sample.json` (every map, by name only) and the
+prestige levels in `tasks-sample.json`:
+
+- the quests a player has part-way through, and every quest before them;
+- quests that fail each other (the Chemical line, both Battery Changes), that wait for a failed or
+  an accepted one (Loyalty Buyout, Big Customer), and that share a name (the New Beginnings);
+- a quest of each side, one in Arena, one that asks for a low standing with Fence, and one that
+  lists a hand-over before its find (Vitamins);
+- "Chemical - Part 1", recaptured 2027-01-01 with the eight missing quests of the nine it waits for
+  three of: upstream then named that list (`questPool`) in place of a game variable. Quests
+  captured before then keep their `globalVariable`, as two live quests still do;
+- every item, station and trader they name. An item only a quest names has no fields but its id and
+  names, and `types` if it is a key. A part that a captured gun takes is captured in full, for the Builder.
+
+Fields nothing reads are left out of those quests, as are all but three items of a sale.
+
+The captures have to stay closed: a round, vest, craft or quest added here needs the quests, plates,
+ingredients and items it names added too, or the generators report them as missing.
 
 `legacy-buy-for.json` pins what the offer resolver returned for the fixture weapons and parts
 captured before offers were split from prices (main at `2b8c53b`, over these same captures).

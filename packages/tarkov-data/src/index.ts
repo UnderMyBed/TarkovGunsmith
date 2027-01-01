@@ -131,6 +131,22 @@ export { AMMO_BUDGET, AMMO_FLOORS } from "./ammo-data/limits.js";
 export { parseAmmoData } from "./ammo-data/load.js";
 export { useAmmoData } from "./hooks/useAmmoData.js";
 
+// Quest data (build-time game data)
+export type {
+  Quest,
+  QuestData,
+  QuestItems,
+  QuestRewards,
+  QuestStatus,
+  QuestStep,
+  QuestUnlock,
+} from "./quest-data/types.js";
+export { buildQuestData, fetchQuestDocuments } from "./quest-data/generate.js";
+export { QUEST_BUDGET, QUEST_FLOORS } from "./quest-data/limits.js";
+export { packQuestData } from "./quest-data/packed.js";
+export { parseQuestData } from "./quest-data/load.js";
+export { useQuestData } from "./hooks/useQuestData.js";
+
 // Builder snapshot (build-time game data)
 export { BUILDER_SNAPSHOT_SCHEMA } from "./snapshot/types.js";
 export type {
@@ -244,10 +260,18 @@ export {
   FLEA_UNLOCK_LEVEL,
   clearPlayerProfile,
   loyaltyProfile,
+  readPlayerProfile,
   setPlayerProfile,
   usePlayerProfile,
 } from "./hooks/usePlayerProfile.js";
 export type { LoyaltyLevel, PlayerProfileState } from "./hooks/usePlayerProfile.js";
+
+// Quest log
+export { toQuestLog } from "./quest-log/log.js";
+export { unreadableQuestLog } from "./quest-log/store.js";
+export type { Faction, QuestLog } from "./quest-log/log.js";
+export { readQuestProgress, setQuestProgress, useQuestProgress } from "./hooks/useQuestProgress.js";
+export type { QuestProgress, QuestProgressState } from "./hooks/useQuestProgress.js";
 
 // Presets
 export { presetRecordSchema, selectWeaponPreset, selectWeaponPresets } from "./queries/presets.js";
@@ -273,12 +297,17 @@ export type { MountedMagazine } from "./ballistic-adapters.js";
 // TarkovTracker integration
 export {
   fetchProgression,
-  mapRawToProfile,
-  buildIdMap,
+  mapProgression,
+  mergeImport,
   RawProgressionSchema,
   TokenInvalidError,
   RateLimitedError,
   NetworkError,
   ShapeMismatchError,
 } from "./tarkovtracker/index.js";
-export type { RawProgression, MapResult } from "./tarkovtracker/index.js";
+export type {
+  ImportedProgress,
+  ImportQuest,
+  RawProgression,
+  SyncCause,
+} from "./tarkovtracker/index.js";

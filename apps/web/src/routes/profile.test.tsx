@@ -3,10 +3,18 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { staticBuilderDataSource, type BuilderDataSource } from "@tarkov/data";
+import {
+  clearPlayerProfile,
+  readQuestProgress,
+  setPlayerProfile,
+  setQuestProgress,
+  staticBuilderDataSource,
+  type BuilderDataSource,
+  type QuestProgress,
+} from "@tarkov/data";
 import { readBackup, writeBackup } from "../features/builds/backup.js";
 import { readSavedBuilds } from "../features/builds/saved-builds.js";
-import { capturedBuilderData } from "../test/captured-data.js";
+import { capturedBuilderData, capturedQuestData } from "../test/captured-data.js";
 import { LL2_PROFILE, M4A1 } from "../test/m4a1-24.js";
 import { renderRoute } from "../test/render-route.js";
 import { saveTestBuild, setTestProfile } from "../test/saved-build.js";
@@ -14,14 +22,24 @@ import { saveTestBuild, setTestProfile } from "../test/saved-build.js";
 let builderData: BuilderDataSource;
 beforeAll(async () => {
   const { snapshot, prices } = await capturedBuilderData();
-  builderData = staticBuilderDataSource(snapshot, prices);
+  builderData = staticBuilderDataSource(snapshot, prices, undefined, await capturedQuestData());
 });
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  clearPlayerProfile();
   localStorage.clear();
 });
+
+const QUESTS: QuestProgress = {
+  faction: "BEAR",
+  active: ["crisis", "shortage"],
+  failed: [],
+  progress: { "60f028f85caf08029e0d6277": 9 },
+  done: ["debut"],
+};
+const quests = () => readQuestProgress().progress;
 
 async function open() {
   await renderRoute("/profile", { builderData });
@@ -104,7 +122,7 @@ describe("the profile", () => {
     const box = await quests.findByRole("checkbox", { name: "Gunsmith - M4A1" });
     await user.click(box);
     expect(stored()).toMatchObject({ mode: "advanced", completedQuests: ["gunsmith-m4a1-usec"] });
-    expect(quests.getByText(/You’ve finished 1 of \d+\./)).toBeInTheDocument();
+    expect(quests.getByText(/You’ve finished 1 of these \d+\./)).toBeInTheDocument();
 
     await user.type(quests.getByRole("searchbox"), "gunsmith - m4");
     expect(quests.getAllByRole("listitem")).toHaveLength(1);
@@ -115,11 +133,89 @@ describe("the profile", () => {
     expect(stored()).toMatchObject({ completedQuests: [] });
   });
 
+  it("leaves the other side's quests out of the list and its count", async () => {
+    setTestProfile({ ...LL2_PROFILE, mode: "advanced" });
+    const user = await open();
+    const quests = within(screen.getByRole("region", { name: "Quests you’ve finished" }));
+    await quests.findByRole("checkbox", { name: "Gunsmith - M4A1" });
+    const all = quests.getAllByRole("listitem").length;
+    await user.click(group("Faction").getByRole("radio", { name: "BEAR" }));
+    expect(quests.queryByRole("checkbox", { name: "Gunsmith - M4A1" })).toBeNull();
+    expect(
+      quests.getByText(`You’ve finished 0 of these ${all - 1}.`, { exact: false }),
+    ).toBeInTheDocument();
+    await user.click(group("Faction").getByRole("radio", { name: "USEC" }));
+    expect(quests.getAllByRole("listitem")).toHaveLength(all);
+  });
+
+  it("sets a faction and unsets it, and makes no profile for it", async () => {
+    const user = await open();
+    expect(chosen("Faction")).toEqual(["Not set"]);
+    await user.click(group("Faction").getByRole("radio", { name: "BEAR" }));
+    expect(chosen("Faction")).toEqual(["BEAR"]);
+    expect(quests().faction).toBe("BEAR");
+    expect(stored()).toBeNull();
+    await user.click(group("Faction").getByRole("radio", { name: "Not set" }));
+    expect(quests().faction).toBeNull();
+  });
+
+  it("says so when the browser won't keep the quests", async () => {
+    const user = await open();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    await user.click(group("Faction").getByRole("radio", { name: "USEC" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Your changes aren't being saved");
+  });
+
+  it("says to reload when a later version's quests are stored, and doesn't blame storage", async () => {
+    localStorage.setItem("tg:quest-log", '{"version":2}');
+    const user = await open();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(group("Faction").getByRole("radio", { name: "USEC" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/newer version of the site.*Reload/);
+    expect(screen.getByRole("alert")).not.toHaveTextContent("storage");
+  });
+
+  it("removes quests that have no profile with them", async () => {
+    setQuestProgress(QUESTS);
+    const user = await open();
+    expect(screen.queryByRole("button", { name: "Remove my profile" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove my quests" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("all your quest progress");
+    await user.click(screen.getByRole("button", { name: "Remove my quests" }));
+    expect(quests()).toMatchObject({ faction: null, active: [], done: [] });
+    expect(screen.getByText("Your quests were removed.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove my quests" })).not.toBeInTheDocument();
+  });
+
+  it("takes a quest ticked here off the player's list, and links to all of them", async () => {
+    setPlayerProfile({ ...LL2_PROFILE, mode: "advanced" });
+    setQuestProgress({ ...QUESTS, active: ["i-need-more-power", "crisis"] });
+    const user = await open();
+    await user.click(await screen.findByRole("checkbox", { name: "I Need More Power" }));
+    expect(quests()).toMatchObject({ active: ["crisis"], done: ["debut", "i-need-more-power"] });
+    expect(screen.getByRole("link", { name: "See all your quests" })).toHaveAttribute(
+      "href",
+      "/quests",
+    );
+  });
+
+  it("moves quests finished without a profile into the first one", async () => {
+    setQuestProgress(QUESTS);
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "Every trader at LL3" }));
+    expect(stored()).toMatchObject({ completedQuests: ["debut"] });
+    expect(quests()).toEqual(QUESTS);
+  });
+
   it("asks before removing it, and keeps the builds", async () => {
     setTestProfile(LL2_PROFILE);
+    setQuestProgress({ ...QUESTS, done: [] });
     saveTestBuild({ weaponId: M4A1 });
     const user = await open();
     await user.click(screen.getByRole("button", { name: "Remove my profile" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("all your quest progress");
     await user.tab();
     await user.tab();
     expect(screen.getByRole("button", { name: "Keep it" })).toHaveFocus();
@@ -130,8 +226,9 @@ describe("the profile", () => {
     await user.click(screen.getByRole("button", { name: "Remove my profile" }));
     await user.click(screen.getByRole("button", { name: "Remove my profile" }));
     expect(stored()).toBeNull();
+    expect(quests()).toMatchObject({ faction: null, active: [], progress: {} });
     expect(readSavedBuilds().builds).toHaveLength(1);
-    expect(screen.getByText("Your profile was removed.")).toBeInTheDocument();
+    expect(screen.getByText("Your profile and quests were removed.")).toBeInTheDocument();
     expect(document.body).not.toHaveFocus();
     expect(screen.getByRole("link", { name: "Set your level" })).toBeInTheDocument();
   });
@@ -152,20 +249,20 @@ describe("importing from TarkovTracker", () => {
     const { snapshot } = await capturedBuilderData();
     const quest = snapshot.tasks[0]!;
     answer(200, {
-      tasksProgress: [{ id: quest.id, complete: true }],
-      taskObjectivesProgress: [],
-      hideoutModulesProgress: [],
-      hideoutPartsProgress: [],
-      displayName: "x",
-      userId: "x",
-      playerLevel: 31,
-      gameEdition: 1,
-      pmcFaction: "USEC",
+      data: {
+        tasksProgress: [{ id: quest.id, complete: true }],
+        taskObjectivesProgress: [],
+        playerLevel: 31,
+        pmcFaction: "USEC",
+      },
+      meta: { self: "x" },
     });
     const user = await open();
     await waitFor(() => expect(screen.getByRole("button", { name: "Import" })).toBeDisabled());
     await importWith(user);
-    expect(await screen.findByText(/^Imported: level 31, and 1 of the \d+ quests/)).toBeVisible();
+    expect(
+      await screen.findByText("Imported: level 31, 1 of 108 quests finished and 0 in progress."),
+    ).toBeVisible();
     expect(stored()).toMatchObject({
       level: 31,
       mode: "advanced",
@@ -178,6 +275,80 @@ describe("importing from TarkovTracker", () => {
     await user.tab();
     expect(screen.getByLabelText("TarkovTracker token")).toHaveFocus();
     expect(stored()).toMatchObject({ level: 31 });
+  });
+
+  it("brings in quests the Builder has no use for, and loads them only for an import", async () => {
+    const load = vi.spyOn(builderData, "quests");
+    answer(200, {
+      data: {
+        tasksProgress: [
+          { id: "597a171586f77405ba6887d3", complete: true },
+          { id: "597a0f5686f774273b74f676", complete: true, failed: true },
+        ],
+        taskObjectivesProgress: [{ id: "60f028ca86abc00cdc03ab89", complete: false, count: 9 }],
+        playerLevel: 31,
+        pmcFaction: "BEAR",
+      },
+      meta: { self: "x" },
+    });
+    const user = await open();
+    await screen.findByText("Import from TarkovTracker");
+    expect(load).not.toHaveBeenCalled();
+    await importWith(user);
+    expect(
+      await screen.findByText(
+        "Imported: level 31, 1 of 107 quests finished, 1 in progress and 1 failed.",
+      ),
+    ).toBeVisible();
+    expect(quests()).toEqual({
+      faction: "BEAR",
+      done: ["big-customer"],
+      failed: ["chemical-part-4"],
+      active: ["crisis"],
+      progress: { "60f028f85caf08029e0d6277": 9 },
+    });
+  });
+
+  it("keeps what the player changed while it was on its way", async () => {
+    const { snapshot } = await capturedBuilderData();
+    const quest = snapshot.tasks[0]!;
+    let arrive: (r: Response) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>((resolve) => (arrive = resolve))),
+    );
+    setPlayerProfile(LL2_PROFILE);
+    setQuestProgress({ ...QUESTS, active: [quest.normalizedName] });
+    const user = await open();
+    await importWith(user);
+    await user.click(group("Mechanic's level").getByRole("radio", { name: "LL4" }));
+    // The Quests page, in another tab.
+    const { done: _, ...log } = QUESTS;
+    localStorage.setItem(
+      "tg:quest-log",
+      JSON.stringify({ version: 1, ...log, active: [quest.normalizedName, "crisis"] }),
+    );
+    arrive(
+      new Response(
+        JSON.stringify({
+          data: {
+            tasksProgress: [{ id: quest.id, complete: true }],
+            taskObjectivesProgress: [],
+            playerLevel: 31,
+            pmcFaction: "BEAR",
+          },
+          meta: { self: "x" },
+        }),
+        { status: 200 },
+      ),
+    );
+    await screen.findByText(/^Imported: level 31/);
+    expect(stored()).toMatchObject({ level: 31, traders: { mechanic: 4, prapor: 2 } });
+    expect(quests()).toEqual({
+      ...QUESTS,
+      active: ["crisis"],
+      done: ["debut", quest.normalizedName],
+    });
   });
 
   it("asks for the token again when it is refused, and to try again when it isn't", async () => {
@@ -269,10 +440,78 @@ describe("backup files", () => {
     expect(stored()).toMatchObject({ level: 40 });
   });
 
+  it("warns when the quests here can't be read, so aren't in the file", async () => {
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined }),
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    setTestProfile(LL2_PROFILE);
+    localStorage.setItem("tg:quest-log", '{"version":2}');
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "Save a backup file" }));
+    expect(
+      screen.getByText(
+        /^Saved your profile\. Your quest list here can’t be read .* isn’t in the file/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("states both counts when an old file has finished quests, and says when yours stay", async () => {
+    const old = (completedQuests: string[]) =>
+      JSON.stringify({
+        tarkovGunsmithBackup: 1,
+        profile: { ...LL2_PROFILE, level: 40, completedQuests },
+        builds: [],
+      });
+    setPlayerProfile(LL2_PROFILE);
+    setQuestProgress(QUESTS);
+    const user = await open();
+    await upload(user, old(["crisis", "debut"]));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "It has 2 finished quests, and you have 1.",
+    );
+    await upload(user, old([]));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Your quests stay."));
+  });
+
+  it("asks before a file's quests replace the player's, and takes them when there are none", async () => {
+    setPlayerProfile(LL2_PROFILE);
+    setQuestProgress(QUESTS);
+    const file = writeBackup({ ...LL2_PROFILE, completedQuests: ["debut"] });
+    const mine: QuestProgress = { ...QUESTS, active: ["the-survivalist-path-thrifty"] };
+    setQuestProgress(mine);
+    const user = await open();
+    await upload(user, file);
+    const question = await screen.findByText(
+      "The file also has 2 quests under way and 1 finished. You have 1 quest under way and 1 finished. Use the file’s quests in place of yours?",
+    );
+    expect(quests()).toEqual(mine);
+    await user.click(screen.getByRole("button", { name: "Keep mine" }));
+    expect(question).not.toBeInTheDocument();
+    expect(quests()).toEqual(mine);
+    await upload(user, file);
+    await user.click(await screen.findByRole("button", { name: "Use the file’s quests" }));
+    expect(quests()).toEqual(QUESTS);
+    expect(screen.getByText("Your quests are now the file’s.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Remove my profile" }));
+    await user.click(screen.getByRole("button", { name: "Remove my profile" }));
+    await upload(user, file);
+    await waitFor(() => expect(quests()).toEqual(QUESTS));
+    expect(
+      screen.getByText(
+        "Loaded your profile and your quests: 2 quests under way and 1 finished. There are no builds in the file.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("takes the file's profile when there is none here, and refuses another file", async () => {
     const user = await open();
     await upload(user, writeBackup(LL2_PROFILE));
-    expect(await screen.findByText("There are no builds in the file.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Loaded your profile. There are no builds in the file."),
+    ).toBeInTheDocument();
     expect(stored()).toEqual(LL2_PROFILE);
     await upload(user, "{}");
     expect(await screen.findByText("That isn’t a backup file from this site.")).toBeInTheDocument();

@@ -327,11 +327,12 @@ test.describe("smoke — header", () => {
     const { errors } = captureConsoleErrors(page);
     await page.goto("/", { waitUntil: "networkidle" });
     const nav = page.getByRole("navigation", { name: "Pages" });
-    await expect(nav.getByRole("link")).toHaveText(["Builds", "Ammo"]);
+    await expect(nav.getByRole("link")).toHaveText(["Builds", "Ammo", "Quests"]);
     const current = nav.locator('[aria-current="page"]');
     await expect(current).toHaveCount(0);
     for (const [name, url] of [
       ["Ammo", /\/ammo$/],
+      ["Quests", /\/quests$/],
       ["Builds", /\/builds$/],
     ] as const) {
       await nav.getByRole("link", { name }).click();

@@ -156,6 +156,21 @@ describe("/og/build/:id over stored records", () => {
     expect(vm.priceRub).toBeNull();
   });
 
+  it("draws a build whose author has finished as many quests as a profile holds", async () => {
+    const completedQuests = Array.from({ length: 1024 }, (_, i) => `a-quest-name-${10_000 + i}`);
+    stored["builds/abcd2345"] = {
+      version: 6,
+      weaponId: M4A1,
+      attachments: {},
+      orphaned: [],
+      createdAt: CREATED,
+      profileSnapshot: { ...DEFAULT_PROFILE, mode: "advanced", completedQuests },
+    };
+    const res = await call(buildCard, "id", "https://site.pages.dev/og/build/abcd2345");
+    expect(res.headers.get("cache-control")).toContain("immutable");
+    expect((rendered[0] as BuildCardViewModel).availability).toBe("Locked");
+  });
+
   it("serves the fallback, uncached, for a record the Builder would refuse, naming the id", async () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
     stored["builds/abcd2345"] = { version: 6, weaponId: M4A1 };

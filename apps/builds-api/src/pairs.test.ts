@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { env, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+import { DEFAULT_PROFILE } from "@tarkov/data/schemas";
 import worker from "./index.js";
 import { PER_IP_DAILY_WRITE_LIMIT } from "./rate-limit.js";
 
@@ -58,8 +59,41 @@ describe("POST /pairs", () => {
     expect(res.status).toBe(400);
   });
 
-  it("rejects body > 32 KB", async () => {
-    const huge = "x".repeat(33 * 1024);
+  it("stores a pair with a profile on each side that has finished as many quests as it holds", async () => {
+    const profile = {
+      ...DEFAULT_PROFILE,
+      // As long as a real quest's name: 18 characters with its number, against 17 on average.
+      completedQuests: Array.from({ length: 1024 }, (_, i) => `a-quest-name-${10_000 + i}`),
+    };
+    const side = {
+      version: 6,
+      weaponId: "5447a9cd4bdc2dbd208b4567",
+      attachments: Object.fromEntries(
+        Array.from({ length: 30 }, (_, i) => [
+          `mod_reciever/mod_handguard/mod_mount_${100 + i}`,
+          "59e0be5d86f7742d48765bd2",
+        ]),
+      ),
+      orphaned: Array.from({ length: 64 }, () => "59e0be5d86f7742d48765bd2"),
+      createdAt: "2026-04-20T00:00:00.000Z",
+      name: "n".repeat(60),
+      description: "d".repeat(280),
+    };
+    const body = JSON.stringify({
+      ...(JSON.parse(validPairBody) as object),
+      left: side,
+      right: side,
+      leftProfile: profile,
+      rightProfile: profile,
+    });
+    const res = await postPair(body, "203.0.113.78");
+    expect(res.status).toBe(201);
+    const { id } = await res.json<{ id: string }>();
+    expect(JSON.parse((await env.BUILDS.get(`p:${id}`))!)).toEqual(JSON.parse(body));
+  });
+
+  it("rejects body > 64 KB", async () => {
+    const huge = "x".repeat(65 * 1024);
     const res = await postPair(huge);
     expect(res.status).toBe(413);
   });

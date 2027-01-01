@@ -18,6 +18,7 @@ import { Route as ChartsRouteImport } from './routes/charts'
 import { Route as DataRouteImport } from './routes/data'
 import { Route as MatrixRouteImport } from './routes/matrix'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as QuestsRouteImport } from './routes/quests'
 import { Route as SimRouteImport } from './routes/sim'
 import { Route as SmokeRouteImport } from './routes/smoke'
 import { Route as BuilderIndexRouteImport } from './routes/builder.index'
@@ -72,6 +73,11 @@ const ProfileRoute = ProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QuestsRoute = QuestsRouteImport.update({
+  id: '/quests',
+  path: '/quests',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SimRoute = SimRouteImport.update({
   id: '/sim',
   path: '/sim',
@@ -123,6 +129,7 @@ export interface FileRoutesByFullPath {
   '/data': typeof DataRoute
   '/matrix': typeof MatrixRoute
   '/profile': typeof ProfileRoute
+  '/quests': typeof QuestsRoute
   '/sim': typeof SimRoute
   '/smoke': typeof SmokeRoute
   '/builder/$id': typeof BuilderIdRoute
@@ -142,6 +149,7 @@ export interface FileRoutesByTo {
   '/data': typeof DataRoute
   '/matrix': typeof MatrixRoute
   '/profile': typeof ProfileRoute
+  '/quests': typeof QuestsRoute
   '/sim': typeof SimRoute
   '/smoke': typeof SmokeRoute
   '/builder/$id': typeof BuilderIdRoute
@@ -162,6 +170,7 @@ export interface FileRoutesById {
   '/data': typeof DataRoute
   '/matrix': typeof MatrixRoute
   '/profile': typeof ProfileRoute
+  '/quests': typeof QuestsRoute
   '/sim': typeof SimRoute
   '/smoke': typeof SmokeRoute
   '/builder/$id': typeof BuilderIdRoute
@@ -183,6 +192,7 @@ export interface FileRouteTypes {
     | '/data'
     | '/matrix'
     | '/profile'
+    | '/quests'
     | '/sim'
     | '/smoke'
     | '/builder/$id'
@@ -202,6 +212,7 @@ export interface FileRouteTypes {
     | '/data'
     | '/matrix'
     | '/profile'
+    | '/quests'
     | '/sim'
     | '/smoke'
     | '/builder/$id'
@@ -221,6 +232,7 @@ export interface FileRouteTypes {
     | '/data'
     | '/matrix'
     | '/profile'
+    | '/quests'
     | '/sim'
     | '/smoke'
     | '/builder/$id'
@@ -241,6 +253,7 @@ export interface RootRouteChildren {
   DataRoute: typeof DataRoute
   MatrixRoute: typeof MatrixRoute
   ProfileRoute: typeof ProfileRoute
+  QuestsRoute: typeof QuestsRoute
   SimRoute: typeof SimRoute
   SmokeRoute: typeof SmokeRoute
   BuilderIdRoute: typeof BuilderIdRoute
@@ -313,6 +326,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quests': {
+      id: '/quests'
+      path: '/quests'
+      fullPath: '/quests'
+      preLoaderRoute: typeof QuestsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sim': {
@@ -396,6 +416,7 @@ const rootRouteChildren: RootRouteChildren = {
   DataRoute: DataRoute,
   MatrixRoute: MatrixRoute,
   ProfileRoute: ProfileRoute,
+  QuestsRoute: QuestsRoute,
   SimRoute: SimRoute,
   SmokeRoute: SmokeRoute,
   BuilderIdRoute: BuilderIdRoute,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { env, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+import { DEFAULT_PROFILE } from "@tarkov/data/schemas";
 import worker from "./index.js";
 import { PER_IP_DAILY_WRITE_LIMIT } from "./rate-limit.js";
 
@@ -98,6 +99,31 @@ describe("POST /builds", () => {
     const huge = { ...samplePayload, notes: "x".repeat(40_000) };
     const res = await postBuild(huge);
     expect(res.status).toBe(413);
+  });
+
+  it("stores a build whose author has finished as many quests as a profile holds", async () => {
+    const profileSnapshot = {
+      ...DEFAULT_PROFILE,
+      // As long as a real quest's name: 18 characters with its number, against 17 on average.
+      completedQuests: Array.from({ length: 1024 }, (_, i) => `a-quest-name-${10_000 + i}`),
+    };
+    const build = {
+      ...samplePayload,
+      attachments: Object.fromEntries(
+        Array.from({ length: 30 }, (_, i) => [
+          `mod_reciever/mod_handguard/mod_mount_${100 + i}`,
+          "59e0be5d86f7742d48765bd2",
+        ]),
+      ),
+      orphaned: Array.from({ length: 64 }, () => "59e0be5d86f7742d48765bd2"),
+      name: "n".repeat(60),
+      description: "d".repeat(280),
+      profileSnapshot,
+    };
+    const res = await postBuild(build, "203.0.113.77");
+    expect(res.status).toBe(201);
+    const { id } = await res.json<{ id: string }>();
+    expect(await (await getBuild(id)).json()).toEqual(build);
   });
 
   it("rejects non-POST methods with 405", async () => {

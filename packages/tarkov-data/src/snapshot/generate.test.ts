@@ -69,8 +69,8 @@ describe("buildBuilderSnapshot over the captured documents", () => {
       .map((i) => i.updated ?? "")
       .sort()
       .at(-1);
-    expect(snapshot).toMatchObject({ schema: 8, source: "fixtures", dataAsOf: newest });
-    expect(prices).toMatchObject({ schema: 8, source: "fixtures", dataAsOf: newest });
+    expect(snapshot).toMatchObject({ schema: 9, source: "fixtures", dataAsOf: newest });
+    expect(prices).toMatchObject({ schema: 9, source: "fixtures", dataAsOf: newest });
   });
 
   it("keeps buildable weapons only, sorted by id", async () => {
@@ -146,6 +146,8 @@ describe("buildBuilderSnapshot over the captured documents", () => {
       .flatMap((o) => (o.kind !== "flea" && o.vendor.taskUnlock ? [o.vendor.taskUnlock] : []))
       .map((q) => q.normalizedName);
     expect([...new Set(gating)].sort()).toEqual([
+      "gunsmith-master-part-1",
+      "gunsmith-master-part-3",
       "gunsmith-master-part-7",
       "i-need-more-power",
       "night-sweep",
@@ -162,6 +164,9 @@ describe("buildBuilderSnapshot over the captured documents", () => {
       ["the-punisher-part-3", "prapor"], // gates Prapor's PS
       ["worst-job-in-the-world", "peacekeeper"], // gates Peacekeeper's M386
     ]);
+    expect(
+      snapshot.tasks.filter((t) => t.factionName !== "Any").map((t) => [t.name, t.factionName]),
+    ).toEqual([["Gunsmith - M4A1", "USEC"]]);
     expect(snapshot.traders.map((t) => t.normalizedName)).toEqual(
       expect.arrayContaining(["prapor", "ref", "fence"]),
     );
@@ -237,7 +242,7 @@ describe("buildBuilderSnapshot over the captured documents", () => {
     const shortNames = (ids: readonly string[]) =>
       ids.map((id) => snapshot.parts.find((p) => p.id === id)!.shortName).sort();
     expect(shortNames(snapshot.kinds.suppressor)).toEqual(["Hybrid 46", "M4SD-K", "NT4", "NT4"]);
-    expect(shortNames(snapshot.kinds.foregrip)).toEqual(["MK46K", "Shift"]);
+    expect(shortNames(snapshot.kinds.foregrip)).toEqual(["MK46K", "SE-5", "SE-5", "Shift"]);
     expect(shortNames(snapshot.kinds.light)).toEqual(["AN/PEQ-15", "X400U", "XC1"]);
     // Upstream types iron sights as scopes, so only the category tells them from a red dot.
     expect(shortNames(snapshot.kinds.ironSight)).toEqual([
@@ -806,6 +811,9 @@ describe("buildBuilderSnapshot on drift", () => {
           (t.objectives[0]!.buildAttributes as Mutable).colour = { value: 1, compareMethod: ">=" };
         }),
       ).toEqual([expect.stringContaining("colour")]);
+      expect(await after((t) => delete t.minPlayerLevel)).toEqual([
+        expect.stringContaining(`tasks/${QUEST}: minPlayerLevel`),
+      ]);
       expect(await after((t) => (t.factionName = "Scav"))).toEqual([
         expect.stringContaining(`tasks/${QUEST}: factionName`),
       ]);
@@ -915,7 +923,7 @@ describe("buildBuilderSnapshot from upstream", () => {
     ]);
     expect(presetOffers).toBeGreaterThan(0);
     expect(barterOffers).toBeGreaterThan(0);
-    expect(questOffers).toBe(4);
+    expect(questOffers).toBe(7);
   });
 });
 

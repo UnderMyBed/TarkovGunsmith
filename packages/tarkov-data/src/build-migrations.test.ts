@@ -510,6 +510,16 @@ const CAPTURED_LATER = new Set([
   "656fb21fa0dce000a2020f7c",
   "67c540c3d0538d12ec036c08",
   "6943c85be2f21398e70378cc",
+  // Parts that quests name.
+  "544a378f4bdc2d30388b4567",
+  "5aaa5dfee5b5b000140293d3",
+  "5b057b4f5acfc4771e1bd3e9",
+  "5c6d42cb2e2216000e69d7d1",
+  "5c793fb92e221644f31bfb64",
+  "5d025cc1d7ad1a53845279ef",
+  "5dfe6104585a0c3e995c7b82",
+  "6357c98711fb55120211f7e1",
+  "655df24fdf80b12750626d0a",
 ]);
 
 describe("legacyV1MigrationSlots", () => {
@@ -520,7 +530,8 @@ describe("legacyV1MigrationSlots", () => {
       const doc = await client.fetchResource<ItemsDocument>("items");
       const tree = await fixtureWeaponTree(client, weaponId);
       const modIds = Object.keys(doc.items)
-        .filter((id) => !CAPTURED_LATER.has(id))
+        // An item only a quest names is captured without `properties`.
+        .filter((id) => !CAPTURED_LATER.has(id) && "properties" in (doc.items[id] as object))
         .sort();
       const v2 = migrateV1ToV2(
         {

@@ -43,14 +43,19 @@ import { gzipSync } from "node:zlib";
 import { createTarkovClient } from "../packages/tarkov-data/src/client.js";
 import { fetchAmmoList } from "../packages/tarkov-data/src/queries/ammoList.js";
 import { fetchArmorList } from "../packages/tarkov-data/src/queries/armorList.js";
-import {
-  buildAmmoData,
-  fetchAmmoDocuments,
-} from "../packages/tarkov-data/src/ammo-data/generate.js";
+import { buildAmmoData } from "../packages/tarkov-data/src/ammo-data/generate.js";
 import { opensToProfile } from "../packages/tarkov-data/src/ammo-data/rounds.js";
 import { AMMO_BUDGET } from "../packages/tarkov-data/src/ammo-data/limits.js";
 import { parseAmmoData } from "../packages/tarkov-data/src/ammo-data/load.js";
 import type { AmmoDocuments } from "../packages/tarkov-data/src/ammo-data/read.js";
+import {
+  buildQuestData,
+  fetchQuestDocuments,
+} from "../packages/tarkov-data/src/quest-data/generate.js";
+import { QUEST_BUDGET } from "../packages/tarkov-data/src/quest-data/limits.js";
+import { parseQuestData } from "../packages/tarkov-data/src/quest-data/load.js";
+import { packQuestData } from "../packages/tarkov-data/src/quest-data/packed.js";
+import type { QuestDocuments } from "../packages/tarkov-data/src/quest-data/read.js";
 import { buildBuilderSnapshot } from "../packages/tarkov-data/src/snapshot/generate.js";
 import {
   SnapshotDriftError,
@@ -411,8 +416,9 @@ async function main(): Promise<void> {
   await checkSelectorsAcceptLiveDocument();
   // Translations required, exactly as the release build reads them.
   const client = createTarkovClient(API_BASE, undefined, undefined, { requireTranslations: true });
-  const documents = await fetchAmmoDocuments(client);
+  const documents = await fetchQuestDocuments(client);
   checkAmmoData(documents, checkBuilderSnapshot(documents));
+  checkQuestData(documents);
 
   report();
 }
@@ -502,6 +508,54 @@ function checkBuilderSnapshot(documents: SnapshotDocuments): BuilderSnapshot | n
   return snapshot;
 }
 
+/** A served file still fits its budget. Returns its sizes, for a note. */
+function checkSize(
+  name: string,
+  text: string,
+  budget: { readonly rawBytes: number; readonly gzipBytes: number },
+): string {
+  const raw = Buffer.byteLength(text);
+  const gzip = edgeGzip(text);
+  const kb = (bytes: number) => `${(bytes / 1024).toFixed(0)} KB`;
+  const sizes =
+    `${kb(raw)} raw / ${kb(gzip)} gzip, budget ` +
+    `${kb(budget.rawBytes)} raw / ${kb(budget.gzipBytes)} gzip`;
+  check(
+    `${name}/size`,
+    gzip <= budget.gzipBytes && raw <= budget.rawBytes,
+    `${name}.json is over its budget: ${sizes}`,
+  );
+  return sizes;
+}
+
+/**
+ * `quests.json` still generates from the live documents, above its floors (`QUEST_FLOORS`), and
+ * still fits its budget: the same generator and limits the release deploy runs. What only costs
+ * some wording is noted.
+ */
+function checkQuestData(documents: QuestDocuments): void {
+  let data: ReturnType<typeof buildQuestData>;
+  try {
+    data = buildQuestData(documents, "upstream", (text) => notes.push(`quests: ${text}`));
+  } catch (error) {
+    if (!(error instanceof SnapshotDriftError)) throw error;
+    for (const problem of error.problems) check("quests", false, problem);
+    return;
+  }
+  const text = JSON.stringify(packQuestData(data));
+  check(
+    "quests/packed",
+    JSON.stringify(parseQuestData(JSON.parse(text)).quests.map((q) => [q.id, q.wiki])) ===
+      JSON.stringify(data.quests.map((q) => [q.id, q.wiki])),
+    "the served file does not unpack to the quests it was made from",
+  );
+  const steps = data.quests.flatMap((quest) => quest.steps);
+  notes.push(
+    `quest data: ${data.quests.length} quests, ${steps.length} steps, ` +
+      `${Object.keys(data.items).length} items; ${checkSize("quests", text, QUEST_BUDGET)}`,
+  );
+}
+
 /**
  * `ammo.json` still generates from the live documents, above its floors (`AMMO_FLOORS`), and
  * still fits its budget: the same generator and limits the release deploy runs. Every quest
@@ -518,17 +572,7 @@ function checkAmmoData(documents: AmmoDocuments, snapshot: BuilderSnapshot | nul
   }
   const text = JSON.stringify(data);
   parseAmmoData(JSON.parse(text));
-  const raw = Buffer.byteLength(text);
-  const gzip = edgeGzip(text);
-  const kb = (bytes: number) => `${(bytes / 1024).toFixed(0)} KB`;
-  const sizes =
-    `${kb(raw)} raw / ${kb(gzip)} gzip, budget ` +
-    `${kb(AMMO_BUDGET.rawBytes)} raw / ${kb(AMMO_BUDGET.gzipBytes)} gzip`;
-  check(
-    "ammo/size",
-    gzip <= AMMO_BUDGET.gzipBytes && raw <= AMMO_BUDGET.rawBytes,
-    `ammo.json is over its budget: ${sizes}`,
-  );
+  const sizes = checkSize("ammo", text, AMMO_BUDGET);
   const sources = data.rounds.flatMap((round) => round.sources);
   if (snapshot !== null) {
     const listed = new Set(snapshot.tasks.map((t) => t.normalizedName));

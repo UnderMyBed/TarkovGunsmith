@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   fetchProgression,
-  mapRawToProfile,
+  mapProgression,
   NetworkError,
   RateLimitedError,
+  readPlayerProfile,
+  readQuestProgress,
   ShapeMismatchError,
   TokenInvalidError,
-  type PlayerProfile,
+  type ImportedProgress,
+  type ImportQuest,
   type RawProgression,
-  type TaskListItem,
+  type SyncCause,
 } from "@tarkov/data";
 
 const STORAGE_KEY = "tg:tarkovtracker-token";
@@ -37,27 +40,34 @@ export type SyncState =
   | {
       state: "synced";
       lastSyncedAt: number;
-      /** Completed quests among the ones the Builder knows. */
+      /** Every quest but the other side's. The counts are of these. */
       questCount: number;
-      /** How many quests the Builder knows. */
-      questTotal: number;
+      doneCount: number;
+      /** Quests with something done that are neither finished nor failed. */
+      startedCount: number;
+      failedCount: number;
       playerLevel: number;
     }
   | { state: "error"; kind: SyncErrorKind; message: string };
 
-/**
- * What started a sync: the user pasting a token (`connect`), which asks for the imported
- * progression to be applied, or a re-sync of the stored token, which only refreshes it.
- */
-export type SyncCause = "connect" | "resync";
-
 export interface UseTarkovTrackerSyncArgs {
-  profile: PlayerProfile;
-  /** Called once a sync succeeds, with the profile it imported and what started it. */
-  onChange: (next: PlayerProfile, cause: SyncCause) => void;
-  tasks: readonly TaskListItem[] | undefined;
-  /** The task list's load error, if it failed: a waiting progression then fails too. */
-  tasksError?: Error | null;
+  /**
+   * Called once an import succeeds, with what it says and what started it. It arrives some time
+   * after it was asked for, so add it to the player's progress as stored by then.
+   */
+  onImport: (imported: ImportedProgress, cause: SyncCause) => void;
+  /** Every quest an import is read against. */
+  quests: readonly ImportQuest[] | undefined;
+  /** The quest list's load error, if it failed: a waiting progression then fails too. */
+  questsError?: Error | null;
+}
+
+/** A progression that has arrived, and what was asked for. */
+interface Fetched {
+  readonly raw: RawProgression;
+  readonly cause: SyncCause;
+  /** Whether there was a profile when it was asked for. */
+  readonly hadProfile: boolean;
 }
 
 export interface UseTarkovTrackerSyncResult {
@@ -101,7 +111,7 @@ export function useTarkovTrackerSync(args: UseTarkovTrackerSyncArgs): UseTarkovT
     readStoredToken() !== null ? { state: "connected" } : { state: "disconnected" },
   );
 
-  // Keep the latest profile/onChange/tasks without invalidating connect/reSync's identity.
+  // Keep the latest onImport/quests without invalidating connect/reSync's identity.
   // Refs aren't render output — React docs call out mutating `.current` directly in the
   // render body as unsafe under concurrent rendering (a render that gets discarded before
   // committing still performs the mutation, corrupting the ref for whichever render actually
@@ -112,9 +122,9 @@ export function useTarkovTrackerSync(args: UseTarkovTrackerSyncArgs): UseTarkovT
     propsRef.current = args;
   });
 
-  // A progression fetched before the task list loaded, waiting to be mapped onto it. Only the
+  // A progression fetched before the quest list loaded, waiting to be mapped onto it. Only the
   // latest sync's: a new sync and a disconnect both clear it.
-  const pendingRaw = useRef<{ raw: RawProgression; cause: SyncCause } | null>(null);
+  const pending = useRef<Fetched | null>(null);
   // Bumped by every sync and by disconnect. A fetch that resolves under an older generation
   // was superseded, and its result is dropped rather than written over newer state.
   const generation = useRef(0);
@@ -124,35 +134,41 @@ export function useTarkovTrackerSync(args: UseTarkovTrackerSyncArgs): UseTarkovT
   useEffect(
     () => () => {
       generation.current++;
-      pendingRaw.current = null;
+      pending.current = null;
     },
     [],
   );
 
   const failQuestList = useCallback((message: string) => {
-    pendingRaw.current = null;
+    pending.current = null;
     setSyncState({ state: "error", kind: "quest-list", message });
   }, []);
 
   const finish = useCallback(
-    (raw: RawProgression, tasks: readonly TaskListItem[], cause: SyncCause) => {
-      pendingRaw.current = null;
-      const result = mapRawToProfile(raw, tasks);
-      propsRef.current.onChange(
-        {
-          ...propsRef.current.profile,
-          completedQuests: result.profile.completedQuests,
-          flea: result.profile.flea,
-          level: result.profile.level,
-        },
-        cause,
+    ({ raw, cause, hadProfile }: Fetched, quests: readonly ImportQuest[]) => {
+      pending.current = null;
+      // The player removed their profile while this was on its way: it must not bring it back.
+      if (hadProfile && !readPlayerProfile().hasProfile) {
+        setSyncState(
+          readStoredToken() === null ? { state: "disconnected" } : { state: "connected" },
+        );
+        return;
+      }
+      const imported = mapProgression(raw, quests);
+      propsRef.current.onImport(imported, cause);
+      const side = readQuestProgress().progress.faction ?? imported.faction;
+      const mine = new Set(
+        quests.filter((q) => q.faction === null || q.faction === side).map((q) => q.slug),
       );
+      const count = (slugs: readonly string[]) => slugs.filter((slug) => mine.has(slug)).length;
       setSyncState({
         state: "synced",
         lastSyncedAt: Date.now(),
-        questCount: result.meta.questCount,
-        questTotal: result.meta.questTotal,
-        playerLevel: result.meta.playerLevel,
+        questCount: mine.size,
+        doneCount: count(imported.done),
+        startedCount: count(imported.started),
+        failedCount: count(imported.failed),
+        playerLevel: imported.level,
       });
     },
     [],
@@ -161,19 +177,21 @@ export function useTarkovTrackerSync(args: UseTarkovTrackerSyncArgs): UseTarkovT
   const doSync = useCallback(
     async (token: string, cause: SyncCause) => {
       const mine = ++generation.current;
-      pendingRaw.current = null;
+      pending.current = null;
       setSyncState({ state: "syncing" });
+      const { hasProfile: hadProfile } = readPlayerProfile();
       try {
         const raw = await fetchProgression(token);
         if (mine !== generation.current) return;
-        const { tasks, tasksError } = propsRef.current;
-        if (tasks !== undefined) finish(raw, tasks, cause);
-        else if (tasksError) failQuestList(tasksError.message);
-        // The task list is still loading: stay `syncing` and finish when it arrives (below).
-        else pendingRaw.current = { raw, cause };
+        const fetched = { raw, cause, hadProfile };
+        const { quests, questsError } = propsRef.current;
+        if (quests !== undefined) finish(fetched, quests);
+        else if (questsError) failQuestList(questsError.message);
+        // The quest list is still loading: stay `syncing` and finish when it arrives (below).
+        else pending.current = fetched;
       } catch (err) {
         if (mine !== generation.current) return;
-        pendingRaw.current = null;
+        pending.current = null;
         const classified = classifyError(err);
         if (classified.kind === "token-invalid") forgetToken();
         setSyncState({ state: "error", ...classified });
@@ -182,12 +200,12 @@ export function useTarkovTrackerSync(args: UseTarkovTrackerSyncArgs): UseTarkovT
     [finish, failQuestList],
   );
 
-  const { tasks, tasksError } = args;
+  const { quests, questsError } = args;
   useEffect(() => {
-    if (pendingRaw.current === null) return;
-    if (tasks !== undefined) finish(pendingRaw.current.raw, tasks, pendingRaw.current.cause);
-    else if (tasksError) failQuestList(tasksError.message);
-  }, [tasks, tasksError, finish, failQuestList]);
+    if (pending.current === null) return;
+    if (quests !== undefined) finish(pending.current, quests);
+    else if (questsError) failQuestList(questsError.message);
+  }, [quests, questsError, finish, failQuestList]);
 
   const connect = useCallback(
     async (token: string) => {
@@ -212,7 +230,7 @@ export function useTarkovTrackerSync(args: UseTarkovTrackerSyncArgs): UseTarkovT
 
   const disconnect = useCallback(() => {
     generation.current++;
-    pendingRaw.current = null;
+    pending.current = null;
     forgetToken();
     setSyncState({ state: "disconnected" });
   }, []);
