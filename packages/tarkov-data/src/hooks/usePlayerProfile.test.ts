@@ -5,7 +5,7 @@
 // file just to get jsdom for the hook would separate two things that are about the same
 // piece of behaviour.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import {
   FLEA_UNLOCK_LEVEL,
   clearPlayerProfile,
@@ -135,7 +135,10 @@ describe("usePlayerProfile", () => {
     window.localStorage.clear();
     clearPlayerProfile();
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
 
   const LL4 = loyaltyProfile(4, DEFAULT_PROFILE);
 
@@ -225,11 +228,15 @@ describe("usePlayerProfile", () => {
     expect(result.current.hasProfile).toBe(false);
   });
 
-  it("stops listening once unmounted", () => {
-    const remove = vi.spyOn(window, "removeEventListener");
-    const { unmount } = renderHook(() => usePlayerProfile());
-    unmount();
-    expect(remove).toHaveBeenCalledWith("storage", expect.any(Function));
+  it("drops a held profile for another tab's when nothing is reading it", () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    setPlayerProfile(LL4);
+    setItem.mockRestore();
+    const theirs = loyaltyProfile(2, DEFAULT_PROFILE);
+    fromAnotherTab(STORAGE_KEY, JSON.stringify(theirs));
+    expect(readPlayerProfile()).toMatchObject({ profile: theirs, isStored: true });
   });
 });
 

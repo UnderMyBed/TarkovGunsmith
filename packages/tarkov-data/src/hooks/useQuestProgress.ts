@@ -4,7 +4,7 @@ import { questLogEntry, readQuestLog, writeQuestLog } from "../quest-log/store.j
 import {
   profileEntry,
   readPlayerProfile,
-  writeProfile,
+  writeProfileAndLog,
   type PlayerProfileState,
 } from "./usePlayerProfile.js";
 
@@ -37,12 +37,16 @@ export function readQuestProgress(): QuestProgressState {
   if (cached?.log === log && cached.player === player && cached.state.isStored === isStored) {
     return cached.state;
   }
-  const { faction, active, failed, progress, heldDone } = log;
+  const { faction, progress, heldDone } = log;
   // With a profile, the log holds finished quests only when a tab from a version without one set
   // the profile. They count, and the next write moves them.
   const done = player.hasProfile
     ? [...new Set([...(player.profile.completedQuests ?? []), ...heldDone])]
     : heldDone;
+  // A write the browser took half of can leave a quest in both places: finished wins.
+  const finished = new Set(done);
+  const active = log.active.filter((quest) => !finished.has(quest));
+  const failed = log.failed.filter((quest) => !finished.has(quest));
   cached = {
     log,
     player,
@@ -63,16 +67,11 @@ const sameList = (a: readonly string[], b: readonly string[]) =>
 export function setQuestProgress(next: QuestProgress): void {
   const { profile, hasProfile, isStored } = readPlayerProfile();
   const done = [...new Set(next.done)];
-  let profileStored = true;
-  if (hasProfile) {
-    const same = sameList(done, profile.completedQuests ?? []);
-    profileStored = same && isStored ? true : writeProfile({ ...profile, completedQuests: done });
-  }
   const { faction, active, failed, progress } = next;
-  writeQuestLog(
-    { version: 1, faction, active, failed, progress, heldDone: hasProfile ? [] : done },
-    profileStored,
-  );
+  const log = { version: 1, faction, active, failed, progress, heldDone: [] } as const;
+  if (!hasProfile) writeQuestLog({ ...log, heldDone: done });
+  else if (isStored && sameList(done, profile.completedQuests ?? [])) writeQuestLog(log);
+  else writeProfileAndLog({ ...profile, completedQuests: done }, log);
   profileEntry.changed();
   questLogEntry.changed();
 }

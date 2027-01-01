@@ -16,12 +16,33 @@ export function readQuestLog(): QuestLog {
   return cached.log;
 }
 
-/**
- * Stores the log, or holds it for the page: when a later version's is stored, or when
- * `profileStored` says the profile its finished quests moved to is itself only held.
- */
-export function writeQuestLog(log: QuestLog, profileStored: boolean): void {
+/** Why the stored log can't be read, if it can't: it is broken, or a later version's. */
+export function unreadableQuestLog(): "broken" | "newer" | null {
+  const raw = questLogEntry.stored();
+  if (raw === null || parseQuestLog(raw) !== null) return null;
+  return isNewerQuestLog(raw) ? "newer" : "broken";
+}
+
+/** Whether the log is held because the profile its finished quests moved to is. */
+let heldForProfile = false;
+
+/** Stores the log, or holds it for the page when the browser refuses or a later version's is there. */
+export function writeQuestLog(log: QuestLog): boolean {
   const raw = JSON.stringify(log);
-  if (!profileStored || isNewerQuestLog(questLogEntry.stored())) questLogEntry.hold(raw);
-  else questLogEntry.write(raw);
+  heldForProfile = false;
+  if (unreadableQuestLog() !== "newer") return questLogEntry.write(raw);
+  questLogEntry.hold(raw);
+  return false;
+}
+
+/** Holds the log with a profile the browser hasn't stored: neither is true without the other. */
+export function holdQuestLogWithProfile(log: QuestLog): void {
+  questLogEntry.hold(JSON.stringify(log));
+  heldForProfile = true;
+}
+
+/** The held profile is gone, and a log held with it goes too. */
+export function dropQuestLogWithProfile(): void {
+  if (heldForProfile) questLogEntry.drop();
+  heldForProfile = false;
 }

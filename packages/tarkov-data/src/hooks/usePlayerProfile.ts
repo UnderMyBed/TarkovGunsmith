@@ -1,7 +1,14 @@
 import { useSyncExternalStore } from "react";
 import { COMPLETED_QUESTS_CAP, PlayerProfile, DEFAULT_PROFILE } from "../build-schema.js";
 import type { PriceGate } from "../item-availability.js";
-import { questLogEntry, readQuestLog, writeQuestLog } from "../quest-log/store.js";
+import { EMPTY_QUEST_LOG, parseQuestLog, type QuestLog } from "../quest-log/log.js";
+import {
+  dropQuestLogWithProfile,
+  holdQuestLogWithProfile,
+  questLogEntry,
+  readQuestLog,
+  writeQuestLog,
+} from "../quest-log/store.js";
 import { createStoredEntry } from "./stored-entry.js";
 
 /**
@@ -124,7 +131,7 @@ export interface PlayerProfileState {
 }
 
 /** The stored profile. `setPlayerProfile`, `clearPlayerProfile` and `setQuestProgress` write it. */
-export const profileEntry = createStoredEntry("tg:player-profile");
+export const profileEntry = createStoredEntry("tg:player-profile", dropQuestLogWithProfile);
 
 let cached: { readonly raw: string | null; readonly state: PlayerProfileState } | null = null;
 
@@ -142,16 +149,46 @@ export function readPlayerProfile(): PlayerProfileState {
 }
 
 /**
- * Stores a profile without telling anyone. `false` when the browser refused. Of more finished
- * quests than a profile can be read back with, it keeps the last.
+ * The profile's text. Of more finished quests than a profile can be read back with, it keeps the
+ * last.
  */
-export function writeProfile(next: PlayerProfile): boolean {
-  const { completedQuests } = next;
-  const kept =
-    completedQuests === undefined || completedQuests.length <= COMPLETED_QUESTS_CAP
+function profileText(next: PlayerProfile): string {
+  const { completedQuests: done } = next;
+  return JSON.stringify(
+    done === undefined || done.length <= COMPLETED_QUESTS_CAP
       ? next
-      : { ...next, completedQuests: completedQuests.slice(-COMPLETED_QUESTS_CAP) };
-  return profileEntry.write(JSON.stringify(kept));
+      : { ...next, completedQuests: done.slice(-COMPLETED_QUESTS_CAP) },
+  );
+}
+
+/**
+ * Stores a profile and the log that goes with it, without telling anyone. The browser may take one
+ * and refuse the other, so at every step what is stored has each quest in one of its places.
+ */
+export function writeProfileAndLog(profile: PlayerProfile, log: QuestLog): void {
+  const before = parseQuestLog(questLogEntry.stored()) ?? EMPTY_QUEST_LOG;
+  const finished = new Set(profile.completedQuests);
+  const storedDone = parseStoredProfile(profileEntry.stored()).completedQuests ?? [];
+  if (storedDone.some((quest) => !finished.has(quest))) {
+    // One is no longer finished: the log takes it before the profile lets it go. Those newly
+    // finished stay in the log until the profile has them; finished wins when both do.
+    const and = (next: readonly string[], had: readonly string[]) => [
+      ...new Set([...next, ...had.filter((quest) => finished.has(quest))]),
+    ];
+    const both = {
+      ...log,
+      active: and(log.active, before.active),
+      failed: and(log.failed, before.failed),
+      heldDone: before.heldDone,
+    };
+    if (!writeQuestLog(both)) {
+      profileEntry.hold(profileText(profile));
+      holdQuestLogWithProfile(log);
+      return;
+    }
+  }
+  if (profileEntry.write(profileText(profile))) writeQuestLog(log);
+  else holdQuestLogWithProfile(log);
 }
 
 /**
@@ -161,13 +198,12 @@ export function writeProfile(next: PlayerProfile): boolean {
 export function setPlayerProfile(next: PlayerProfile): void {
   const log = readQuestLog();
   const held = log.heldDone;
-  const stored = writeProfile(
-    held.length === 0
-      ? next
-      : { ...next, completedQuests: [...new Set([...(next.completedQuests ?? []), ...held])] },
-  );
   // A log held back with its profile is stored along with it.
-  if (held.length > 0 || !questLogEntry.isStored()) writeQuestLog({ ...log, heldDone: [] }, stored);
+  if (held.length === 0 && questLogEntry.isStored()) profileEntry.write(profileText(next));
+  else {
+    const completedQuests = [...new Set([...(next.completedQuests ?? []), ...held])];
+    writeProfileAndLog({ ...next, completedQuests }, { ...log, heldDone: [] });
+  }
   profileEntry.changed();
   questLogEntry.changed();
 }

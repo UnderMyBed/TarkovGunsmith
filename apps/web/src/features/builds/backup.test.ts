@@ -146,13 +146,13 @@ describe("the player's progress in a backup file", () => {
 
   it("comes back whole to an empty browser, with a profile or without", () => {
     const file = fileOf(LL2_PROFILE, FILE);
-    expect(takeProgress(file)).toBeNull();
+    expect(takeProgress(file).offer).toBeNull();
     expect(progress()).toEqual(FILE);
     expect(level()).toBe(26);
 
     clearPlayerProfile();
     const without = fileOf(null, FILE);
-    expect(takeProgress(without)).toBeNull();
+    expect(takeProgress(without).offer).toBeNull();
     expect(progress()).toEqual(FILE);
     expect(readPlayerProfile().hasProfile).toBe(false);
   });
@@ -160,14 +160,14 @@ describe("the player's progress in a backup file", () => {
   it("asks nothing when the same is already here", () => {
     const file = fileOf(LL2_PROFILE, FILE);
     takeProgress(file);
-    expect(takeProgress(file)).toBeNull();
+    expect(takeProgress(file).offer).toBeNull();
   });
 
   it("changes nothing of the player's until they say so, then takes the file's", () => {
     const file = fileOf({ ...LL2_PROFILE, level: 40 }, FILE);
     setPlayerProfile(LL2_PROFILE);
     setQuestProgress(MINE);
-    const offer = takeProgress(file)!;
+    const offer = takeProgress(file).offer!;
     expect(offer).toMatchObject({ profile: { level: 40 }, quests: FILE });
     expect(progress()).toEqual(MINE);
     expect(level()).toBe(26);
@@ -180,7 +180,7 @@ describe("the player's progress in a backup file", () => {
     const file = fileOf(LL2_PROFILE, { ...FILE, done: MINE.done });
     setPlayerProfile(LL2_PROFILE);
     setQuestProgress(MINE);
-    const offer = takeProgress(file)!;
+    const offer = takeProgress(file).offer!;
     expect(offer.profile).toBeNull();
     replaceProgress(offer);
     expect(progress()).toEqual({ ...FILE, done: MINE.done });
@@ -190,10 +190,15 @@ describe("the player's progress in a backup file", () => {
   it("gives a player with no profile the file's, keeping the quests they have", () => {
     const file = fileOf(LL2_PROFILE, { ...FILE, done: ["crisis", "textile-part-1-bear"] });
     setQuestProgress(MINE);
-    const offer = takeProgress(file);
+    const { offer, took } = takeProgress(file);
     expect(level()).toBe(26);
-    // Theirs is still on their list, though the file has it finished.
-    expect(progress()).toEqual({ ...MINE, done: ["textile-part-1-bear", ...MINE.done] });
+    // What the file has finished is finished, here too.
+    expect(progress()).toEqual({
+      ...MINE,
+      active: [],
+      done: ["crisis", "textile-part-1-bear", ...MINE.done],
+    });
+    expect(took).toEqual({ profile: true, quests: true });
     expect(offer).toMatchObject({
       profile: null,
       quests: { active: FILE.active, failed: FILE.failed },
@@ -210,9 +215,46 @@ describe("the player's progress in a backup file", () => {
     expect(file).toMatchObject({ quests: null, questsUnreadable: false });
     setPlayerProfile(LL2_PROFILE);
     setQuestProgress(MINE);
-    replaceProgress(takeProgress(file)!);
+    replaceProgress(takeProgress(file).offer!);
     expect(progress()).toEqual({ ...MINE, active: [], done: ["crisis"] });
     expect(level()).toBe(40);
+  });
+
+  it("finishes a quest on the player's list that an old file has finished", () => {
+    const file = readBackup(
+      JSON.stringify({
+        tarkovGunsmithBackup: 1,
+        profile: { ...LL2_PROFILE, completedQuests: ["crisis", "debut"] },
+        builds: [],
+      }),
+    )!;
+    setQuestProgress(MINE);
+    expect(takeProgress(file)).toEqual({ took: { profile: true, quests: true }, offer: null });
+    expect(progress()).toEqual({ ...MINE, active: [], done: ["crisis", "debut", ...MINE.done] });
+  });
+
+  it.each([
+    ["absent", undefined],
+    ["null", null],
+    ["a later version's", { version: 2 }],
+    ["empty", { version: 1 }],
+  ])("keeps the player's quests when the file's are %s and it has none finished", (_, quests) => {
+    const text = JSON.stringify({
+      tarkovGunsmithBackup: 1,
+      profile: { ...LL2_PROFILE, level: 40 },
+      quests,
+      builds: [],
+    });
+    setPlayerProfile(LL2_PROFILE);
+    setQuestProgress(MINE);
+    replaceProgress(takeProgress(readBackup(text)!).offer!);
+    expect(level()).toBe(40);
+    expect(progress()).toEqual(MINE);
+    // Now the two differ in nothing the file has, so there is nothing to ask.
+    expect(takeProgress(readBackup(text)!)).toEqual({
+      took: { profile: false, quests: false },
+      offer: null,
+    });
   });
 
   it("says when a file's quests are of a later version, and reads the rest", () => {
@@ -223,5 +265,15 @@ describe("the player's progress in a backup file", () => {
       quests: null,
       questsUnreadable: true,
     });
+  });
+
+  it("says what it took", () => {
+    const file = fileOf(LL2_PROFILE, FILE);
+    expect(takeProgress(file).took).toEqual({ profile: true, quests: true });
+    expect(takeProgress(file).took).toEqual({ profile: false, quests: false });
+    clearPlayerProfile();
+    const faction = fileOf(null, { ...FILE, active: [], failed: [], progress: {}, done: [] });
+    expect(takeProgress(faction)).toMatchObject({ offer: null });
+    expect(progress().faction).toBe("BEAR");
   });
 });

@@ -10,13 +10,16 @@ export interface StoredEntry {
   readonly write: (raw: string | null) => boolean;
   /** Keeps it for as long as the page is open, and leaves what is stored alone. */
   readonly hold: (raw: string | null) => void;
+  /** Goes back to what is stored. */
+  readonly drop: () => void;
   /** Tells every reader in this page. Writing does not, so two entries can change as one. */
   readonly changed: () => void;
   /** Follows the entry here and in other tabs. Returns the unsubscribe. */
   readonly subscribe: (listener: () => void) => () => void;
 }
 
-export function createStoredEntry(key: string): StoredEntry {
+/** `onElsewhere` runs when another tab has changed the entry, before readers are told. */
+export function createStoredEntry(key: string, onElsewhere?: () => void): StoredEntry {
   let held: { readonly raw: string | null } | null = null;
   const listeners = new Set<() => void>();
 
@@ -32,11 +35,32 @@ export function createStoredEntry(key: string): StoredEntry {
     held = { raw };
   };
 
+  const drop = () => {
+    held = null;
+  };
+  const changed = () => {
+    for (const listener of listeners) listener();
+  };
+
+  // Listened to for as long as the page is open, whether or not anything reads the entry: what is
+  // held must never be written over what another tab stored since. The event fires only in the
+  // tabs that did not write. A Worker imports this too, and has no window.
+  if (typeof window !== "undefined") {
+    window.addEventListener("storage", (event) => {
+      if (event.key !== null && event.key !== key) return;
+      drop();
+      onElsewhere?.();
+      changed();
+    });
+  }
+
   return {
     read: () => (held === null ? stored() : held.raw),
     stored,
     isStored: () => held === null,
     hold,
+    drop,
+    changed,
     write(raw) {
       try {
         if (raw === null) window.localStorage.removeItem(key);
@@ -48,21 +72,10 @@ export function createStoredEntry(key: string): StoredEntry {
       held = null;
       return true;
     },
-    changed() {
-      for (const listener of listeners) listener();
-    },
     subscribe(listener) {
-      // The event fires only in the tabs that did not write.
-      const onStorage = (event: StorageEvent) => {
-        if (event.key !== null && event.key !== key) return;
-        held = null;
-        listener();
-      };
       listeners.add(listener);
-      window.addEventListener("storage", onStorage);
       return () => {
         listeners.delete(listener);
-        window.removeEventListener("storage", onStorage);
       };
     },
   };

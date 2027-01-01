@@ -90,11 +90,7 @@ const without = (a: readonly string[], b: readonly string[]) => {
  * The player's quests with an import added. TarkovTracker settles the quests it has finished or
  * failed; nothing else of the player's is taken away, and of two step counts the further stays.
  */
-export function mergeImport(
-  mine: QuestProgress,
-  theirs: ImportedProgress,
-  cause: SyncCause,
-): QuestProgress {
+export function mergeImport(mine: QuestProgress, theirs: ImportedProgress): QuestProgress {
   const done = union(without(mine.done, theirs.failed), theirs.done);
   const failed = union(without(mine.failed, theirs.done), theirs.failed);
   const progress = { ...mine.progress };
@@ -102,8 +98,8 @@ export function mergeImport(
     progress[step] = Math.max(count, progress[step] ?? 0);
   }
   return {
-    // TarkovTracker says USEC for a player who never chose, so a later import leaves a choice alone.
-    faction: cause === "connect" ? theirs.faction : (mine.faction ?? theirs.faction),
+    // TarkovTracker says USEC for a player who never chose, so one the player set here stays.
+    faction: mine.faction ?? theirs.faction,
     active: without(union(mine.active, theirs.started), [...done, ...failed]),
     failed,
     progress,

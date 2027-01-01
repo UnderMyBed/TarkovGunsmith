@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { QuestProgress } from "../hooks/useQuestProgress.js";
 import { mapProgression, mergeImport, type ImportQuest } from "./mapping.js";
 import type { RawProgression } from "./types.js";
-import rawFixture from "./__fixtures__/raw-progression.json" with { type: "json" };
+import envelope from "./__fixtures__/raw-progression.json" with { type: "json" };
 
 // Real quests, with their steps as the quest data has them: a find and its hand-over are one.
 const DEBUT = "5936d90786f7742b1420ba5b";
@@ -41,7 +41,7 @@ const QUESTS: readonly ImportQuest[] = [
 ];
 type Part = Partial<RawProgression>;
 const map = (part: Part) =>
-  mapProgression({ ...(rawFixture as RawProgression), tasksProgress: [], ...part }, QUESTS);
+  mapProgression({ ...(envelope.data as RawProgression), tasksProgress: [], ...part }, QUESTS);
 
 describe("mapProgression", () => {
   it("reads finished and failed quests, whichever way a failed one is marked", () => {
@@ -148,20 +148,16 @@ describe("mergeImport", () => {
   const none = map({});
 
   it("changes nothing for an import with nothing in it, but the faction", () => {
-    expect(mergeImport(mine, none, "resync")).toEqual({ ...mine, faction: "USEC" });
+    expect(mergeImport(mine, none)).toEqual({ ...mine, faction: "USEC" });
   });
 
   it("closes the player's quests it says are finished or failed, and adds the started", () => {
-    const merged = mergeImport(
-      mine,
-      {
-        ...none,
-        done: ["shortage", "debut"],
-        failed: ["chemical-part-4"],
-        started: ["crisis", "x"],
-      },
-      "connect",
-    );
+    const merged = mergeImport(mine, {
+      ...none,
+      done: ["shortage", "debut"],
+      failed: ["chemical-part-4"],
+      started: ["crisis", "x"],
+    });
     expect(merged).toMatchObject({
       active: ["crisis", "a-quest-no-data-has", "x"],
       failed: ["chemical-part-4"],
@@ -170,7 +166,7 @@ describe("mergeImport", () => {
   });
 
   it("leaves a quest finished or failed here alone when TarkovTracker only has it started", () => {
-    const merged = mergeImport(mine, { ...none, started: ["debut", "chemical-part-4"] }, "connect");
+    const merged = mergeImport(mine, { ...none, started: ["debut", "chemical-part-4"] });
     expect(merged).toMatchObject({
       active: mine.active,
       failed: ["debut"],
@@ -180,16 +176,15 @@ describe("mergeImport", () => {
 
   it("keeps the further of two step counts", () => {
     const progress = { "60f028f85caf08029e0d6277": 4, "5967379186f77463860dadd6": 2 };
-    expect(mergeImport(mine, { ...none, progress }, "connect").progress).toEqual({
+    expect(mergeImport(mine, { ...none, progress }).progress).toEqual({
       "60f028f85caf08029e0d6277": 9,
       "a-step-no-data-has": 1,
       "5967379186f77463860dadd6": 2,
     });
   });
 
-  it("takes the faction with a new token, and keeps the player's own on a later import", () => {
-    const bear = { ...mine, faction: "BEAR" as const };
-    expect(mergeImport(bear, none, "connect").faction).toBe("USEC");
-    expect(mergeImport(bear, none, "resync").faction).toBe("BEAR");
+  it("fills in the faction, and keeps one the player has set", () => {
+    expect(mergeImport(mine, none).faction).toBe("USEC");
+    expect(mergeImport({ ...mine, faction: "BEAR" }, none).faction).toBe("BEAR");
   });
 });

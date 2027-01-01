@@ -35,7 +35,7 @@ function applyImport(imported: ImportedProgress, cause: SyncCause): void {
   // The first import is also what sets the profile, checked against the quests it brings.
   const mode = cause === "connect" || !hasProfile ? "advanced" : profile.mode;
   setPlayerProfile({ ...profile, level, flea, mode });
-  setQuestProgress(mergeImport(readQuestProgress().progress, imported, cause));
+  setQuestProgress(mergeImport(readQuestProgress().progress, imported));
 }
 
 /**
@@ -50,8 +50,9 @@ export function TarkovTrackerCard() {
   return (
     <Panel title="Import from TarkovTracker">
       <p className="text-sm text-[var(--color-foreground-2)]">
-        Paste a read-only token to bring in your level, faction and quests. What you&apos;ve ticked
-        off here stays. Trader levels aren&apos;t in it, so set those yourself.
+        Paste a read-only token to bring in your level, faction and quests. Quests you&apos;ve
+        finished here stay finished, unless TarkovTracker has them failed. Trader levels aren&apos;t
+        in it, so set those yourself.
       </p>
       <div ref={rest} tabIndex={-1} className="flex flex-col gap-3 outline-none">
         {/* Always here, so what it comes to say is announced. */}

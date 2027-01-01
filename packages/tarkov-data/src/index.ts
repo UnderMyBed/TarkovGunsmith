@@ -252,6 +252,7 @@ export type { LoyaltyLevel, PlayerProfileState } from "./hooks/usePlayerProfile.
 
 // Quest log
 export { toQuestLog } from "./quest-log/log.js";
+export { unreadableQuestLog } from "./quest-log/store.js";
 export type { Faction, QuestLog } from "./quest-log/log.js";
 export { readQuestProgress, setQuestProgress, useQuestProgress } from "./hooks/useQuestProgress.js";
 export type { QuestProgress, QuestProgressState } from "./hooks/useQuestProgress.js";

@@ -5,6 +5,7 @@ import {
   readQuestProgress,
   setPlayerProfile,
   setQuestProgress,
+  unreadableQuestLog,
   useBuilderSnapshot,
   usePlayerProfile,
   useQuestProgress,
@@ -52,7 +53,7 @@ const set = (change: Partial<PlayerProfile>) =>
 
 /** `/profile`: what the player has reached, which every page checks a build against. */
 export function ProfilePage() {
-  const { profile, hasProfile } = usePlayerProfile();
+  const { profile, hasProfile, isStored: isProfileStored } = usePlayerProfile();
   const { progress, isStored } = useQuestProgress();
   const dataAsOf = useBuilderSnapshot().data?.dataAsOf;
   const settings = useKeptFocus<HTMLDivElement>(String(hasProfile));
@@ -69,7 +70,9 @@ export function ProfilePage() {
           role="alert"
           className="rounded-[var(--radius-panel)] border border-[var(--color-destructive)] bg-[var(--color-card)] px-4 py-3 text-sm"
         >
-          Your changes aren&apos;t being saved: this browser&apos;s storage is full or turned off.
+          {isProfileStored && unreadableQuestLog() === "newer"
+            ? "Your changes to quests aren’t being saved: a newer version of the site has been open in this browser. Reload the page to use it."
+            : "Your changes aren't being saved: this browser's storage is full or turned off."}
         </p>
       )}
       {!hasProfile && (

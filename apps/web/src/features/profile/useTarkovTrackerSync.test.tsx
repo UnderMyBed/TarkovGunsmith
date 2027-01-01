@@ -64,12 +64,7 @@ describe("useTarkovTrackerSync — the quest list loads after the progression", 
       { id: "5936d90786f7742b1420ba5b", complete: true },
     ],
     taskObjectivesProgress: [],
-    hideoutModulesProgress: [],
-    hideoutPartsProgress: [],
-    displayName: "SyncUser",
-    userId: "sync",
     playerLevel: 30,
-    gameEdition: 1,
     pmcFaction: "USEC",
   };
   const quests: ImportQuest[] = [
@@ -81,7 +76,11 @@ describe("useTarkovTrackerSync — the quest list loads after the progression", 
   it("waits in syncing, then finishes once the quests arrive instead of sticking", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(new Response(JSON.stringify(progression), { status: 200 })),
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ data: progression, meta: { self: "sync" } }), {
+          status: 200,
+        }),
+      ),
     );
     const onImport = vi.fn();
     const { result, rerender } = renderHook(
@@ -115,7 +114,8 @@ describe("useTarkovTrackerSync — the quest list loads after the progression", 
     expect(onImport).toHaveBeenCalledTimes(1);
   });
 
-  const ok = () => new Response(JSON.stringify(progression), { status: 200 });
+  const ok = () =>
+    new Response(JSON.stringify({ data: progression, meta: { self: "sync" } }), { status: 200 });
 
   function renderWith(initial: { list?: ImportQuest[]; error?: Error | null }) {
     const onImport = vi.fn();

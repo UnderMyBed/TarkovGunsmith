@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { COMPLETED_QUESTS_CAP, DEFAULT_PROFILE, type PlayerProfile } from "../build-schema.js";
+import { unreadableQuestLog } from "../quest-log/store.js";
 import {
   clearPlayerProfile,
   loyaltyProfile,
@@ -50,7 +51,10 @@ beforeEach(() => {
   clearPlayerProfile();
   localStorage.clear();
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("with no profile", () => {
   it("is empty, and reading stores nothing", () => {
@@ -175,6 +179,16 @@ describe("an entry that can't be read", () => {
     expect(localStorage.getItem(LOG_KEY)).toBe(later);
   });
 
+  it("is told apart: broken, or a later version's", () => {
+    expect(unreadableQuestLog()).toBeNull();
+    setQuestProgress(MINE);
+    expect(unreadableQuestLog()).toBeNull();
+    localStorage.setItem(LOG_KEY, "{broken");
+    expect(unreadableQuestLog()).toBe("broken");
+    localStorage.setItem(LOG_KEY, '{"version":2}');
+    expect(unreadableQuestLog()).toBe("newer");
+  });
+
   it("does not cost the player their quests when it is the profile", () => {
     localStorage.setItem(PROFILE_KEY, "{broken");
     setQuestProgress(MINE);
@@ -225,7 +239,76 @@ describe("storage that refuses", () => {
   });
 });
 
+describe("a write the browser takes only half of, and then a reload", () => {
+  /** What a reload reads: what is stored, with nothing held. */
+  function reload() {
+    for (const key of [PROFILE_KEY, LOG_KEY]) {
+      window.dispatchEvent(new StorageEvent("storage", { key }));
+    }
+    return now();
+  }
+  beforeEach(() => setPlayerProfile({ ...LL2, completedQuests: ["first-in-line"] }));
+
+  it("has a quest finished when only the profile was stored", () => {
+    change({ active: ["debut"] });
+    const full = refuse(LOG_KEY);
+    change({ active: [], done: ["first-in-line", "debut"] });
+    full.mockRestore();
+    expect(reload()).toMatchObject({ active: [], done: ["first-in-line", "debut"] });
+  });
+
+  it("has a quest still on its list when the profile was refused", () => {
+    change({ active: ["debut"] });
+    const full = refuse(PROFILE_KEY);
+    change({ active: [], done: ["first-in-line", "debut"] });
+    full.mockRestore();
+    expect(reload()).toMatchObject({ active: ["debut"], done: ["first-in-line"] });
+  });
+
+  it.each([LOG_KEY, PROFILE_KEY])("never loses one put back, with %s refused", (key) => {
+    const full = refuse(key);
+    change({ active: ["first-in-line"], done: [] });
+    expect(now()).toMatchObject({ active: ["first-in-line"], done: [] });
+    expect(readQuestProgress().isStored).toBe(false);
+    full.mockRestore();
+    expect(reload()).toMatchObject({ active: [], done: ["first-in-line"] });
+  });
+
+  it.each([LOG_KEY, PROFILE_KEY])("loses neither of one finished and one put back: %s", (key) => {
+    change({ active: ["debut"], failed: ["shortage"] });
+    const full = refuse(key);
+    change({ active: ["first-in-line"], failed: [], done: ["debut", "shortage"] });
+    full.mockRestore();
+    const { active, failed, done } = reload();
+    expect([...active, ...failed, ...done].sort()).toEqual(["debut", "first-in-line", "shortage"]);
+    change({ active: ["first-in-line"], failed: [], done: ["debut", "shortage"] });
+    expect(reload()).toMatchObject({ active: ["first-in-line"], done: ["debut", "shortage"] });
+  });
+});
+
 describe("two tabs", () => {
+  it("drops a held log for the other tab's when nothing is reading it", () => {
+    const full = refuse(LOG_KEY);
+    setQuestProgress(MINE);
+    full.mockRestore();
+    const theirs = { version: 1, faction: "BEAR", active: ["crisis"], heldDone: ["debut"] };
+    fromAnotherTab(LOG_KEY, theirs);
+    setPlayerProfile(LL2);
+    expect(now()).toMatchObject({ faction: "BEAR", active: ["crisis"], done: ["debut"] });
+    expect(stored(LOG_KEY)).toMatchObject({ active: ["crisis"] });
+  });
+
+  it("keeps held finished quests when an older version's tab sets a profile over a refused one", () => {
+    setQuestProgress(MINE);
+    const full = refuse(PROFILE_KEY);
+    setPlayerProfile(LL2);
+    full.mockRestore();
+    fromAnotherTab(PROFILE_KEY, LL2);
+    expect(now().done).toEqual(MINE.done);
+    change({ active: [] });
+    expect(readPlayerProfile().profile.completedQuests).toEqual(MINE.done);
+  });
+
   it("follows the other's quests and profile", () => {
     const { result } = renderHook(() => useQuestProgress());
     const header = renderHook(() => usePlayerProfile());

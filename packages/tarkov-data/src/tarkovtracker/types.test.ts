@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { RawProgressionSchema } from "./types.js";
-import rawFixture from "./__fixtures__/raw-progression.json" with { type: "json" };
+import envelope from "./__fixtures__/raw-progression.json" with { type: "json" };
+
+const rawFixture = envelope.data;
 
 describe("RawProgressionSchema", () => {
   it("accepts the fixture as valid", () => {
@@ -29,5 +31,14 @@ describe("RawProgressionSchema", () => {
       undefined,
       undefined,
     ]);
+  });
+
+  it("needs only what an import uses", () => {
+    const { tasksProgress, taskObjectivesProgress, playerLevel, pmcFaction } = rawFixture;
+    const used = { tasksProgress, taskObjectivesProgress, playerLevel, pmcFaction };
+    expect(RawProgressionSchema.parse(used)).toEqual(used);
+    // The Unheard edition, and a hideout in a shape of its own.
+    const odd = { ...used, gameEdition: 6, hideoutPartsProgress: null, displayName: null };
+    expect(RawProgressionSchema.parse(odd)).toEqual(used);
   });
 });

@@ -153,6 +153,27 @@ describe("the profile", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Your changes aren't being saved");
   });
 
+  it("says to reload when a later version's quests are stored, and doesn't blame storage", async () => {
+    localStorage.setItem("tg:quest-log", '{"version":2}');
+    const user = await open();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(group("Faction").getByRole("radio", { name: "USEC" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/newer version of the site.*Reload/);
+    expect(screen.getByRole("alert")).not.toHaveTextContent("storage");
+  });
+
+  it("removes quests that have no profile with them", async () => {
+    setQuestProgress(QUESTS);
+    const user = await open();
+    expect(screen.queryByRole("button", { name: "Remove my profile" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove my quests" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("all your quest progress");
+    await user.click(screen.getByRole("button", { name: "Remove my quests" }));
+    expect(quests()).toMatchObject({ faction: null, active: [], done: [] });
+    expect(screen.getByText("Your quests were removed.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove my quests" })).not.toBeInTheDocument();
+  });
+
   it("takes a quest ticked here off the player's list, and links to all of them", async () => {
     setPlayerProfile({ ...LL2_PROFILE, mode: "advanced" });
     setQuestProgress({ ...QUESTS, active: ["gunsmith-m4a1-usec", "crisis"] });
@@ -213,15 +234,13 @@ describe("importing from TarkovTracker", () => {
     const { snapshot } = await capturedBuilderData();
     const quest = snapshot.tasks[0]!;
     answer(200, {
-      tasksProgress: [{ id: quest.id, complete: true }],
-      taskObjectivesProgress: [],
-      hideoutModulesProgress: [],
-      hideoutPartsProgress: [],
-      displayName: "x",
-      userId: "x",
-      playerLevel: 31,
-      gameEdition: 1,
-      pmcFaction: "USEC",
+      data: {
+        tasksProgress: [{ id: quest.id, complete: true }],
+        taskObjectivesProgress: [],
+        playerLevel: 31,
+        pmcFaction: "USEC",
+      },
+      meta: { self: "x" },
     });
     const user = await open();
     await waitFor(() => expect(screen.getByRole("button", { name: "Import" })).toBeDisabled());
@@ -265,15 +284,13 @@ describe("importing from TarkovTracker", () => {
     arrive(
       new Response(
         JSON.stringify({
-          tasksProgress: [{ id: quest.id, complete: true }],
-          taskObjectivesProgress: [],
-          hideoutModulesProgress: [],
-          hideoutPartsProgress: [],
-          displayName: "x",
-          userId: "x",
-          playerLevel: 31,
-          gameEdition: 1,
-          pmcFaction: "BEAR",
+          data: {
+            tasksProgress: [{ id: quest.id, complete: true }],
+            taskObjectivesProgress: [],
+            playerLevel: 31,
+            pmcFaction: "BEAR",
+          },
+          meta: { self: "x" },
         }),
         { status: 200 },
       ),
@@ -376,6 +393,41 @@ describe("backup files", () => {
     expect(stored()).toMatchObject({ level: 40 });
   });
 
+  it("warns when the quests here can't be read, so aren't in the file", async () => {
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined }),
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    setTestProfile(LL2_PROFILE);
+    localStorage.setItem("tg:quest-log", '{"version":2}');
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "Save a backup file" }));
+    expect(
+      screen.getByText(
+        /^Saved your profile\. Your quest list here can’t be read .* isn’t in the file/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("states both counts when an old file has finished quests, and says when yours stay", async () => {
+    const old = (completedQuests: string[]) =>
+      JSON.stringify({
+        tarkovGunsmithBackup: 1,
+        profile: { ...LL2_PROFILE, level: 40, completedQuests },
+        builds: [],
+      });
+    setPlayerProfile(LL2_PROFILE);
+    setQuestProgress(QUESTS);
+    const user = await open();
+    await upload(user, old(["crisis", "debut"]));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "It has 2 finished quests, and you have 1.",
+    );
+    await upload(user, old([]));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Your quests stay."));
+  });
+
   it("asks before a file's quests replace the player's, and takes them when there are none", async () => {
     setPlayerProfile(LL2_PROFILE);
     setQuestProgress(QUESTS);
@@ -385,7 +437,7 @@ describe("backup files", () => {
     const user = await open();
     await upload(user, file);
     const question = await screen.findByText(
-      "The file also has 2 quests under way and 1 finished. Use its quests in place of yours?",
+      "The file also has 2 quests under way and 1 finished. You have 1 quest under way and 1 finished. Use the file’s quests in place of yours?",
     );
     expect(quests()).toEqual(mine);
     await user.click(screen.getByRole("button", { name: "Keep mine" }));
@@ -400,12 +452,19 @@ describe("backup files", () => {
     await user.click(screen.getByRole("button", { name: "Remove my profile" }));
     await upload(user, file);
     await waitFor(() => expect(quests()).toEqual(QUESTS));
+    expect(
+      screen.getByText(
+        "Loaded your profile and your quests: 2 quests under way and 1 finished. There are no builds in the file.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("takes the file's profile when there is none here, and refuses another file", async () => {
     const user = await open();
     await upload(user, writeBackup(LL2_PROFILE));
-    expect(await screen.findByText("There are no builds in the file.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Loaded your profile. There are no builds in the file."),
+    ).toBeInTheDocument();
     expect(stored()).toEqual(LL2_PROFILE);
     await upload(user, "{}");
     expect(await screen.findByText("That isn’t a backup file from this site.")).toBeInTheDocument();
