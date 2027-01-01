@@ -134,7 +134,7 @@ test.describe("your builds", () => {
     // Last changed first.
     await expect(saved(page).getByRole("link")).toHaveText(["Second", "First"]);
     await saved(page).getByRole("link", { name: "First" }).click();
-    await expect(page.locator("[data-card-path] button[aria-label^='Lock ']")).not.toHaveCount(0);
+    await expect(page.locator("[data-card-path] button[title]")).not.toHaveCount(0);
   });
 
   test("a card renames, copies and deletes its build, and Undo brings it back", async ({

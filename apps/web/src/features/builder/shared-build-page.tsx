@@ -15,13 +15,13 @@ import { createBuild } from "../builds/saved-builds.js";
 import { dataDate } from "../nav/data-date.js";
 import { PAGE } from "../nav/page.js";
 import { ProfileNotice } from "../profile/profile-notice.js";
-import { AREAS, areaOf } from "./bench/areas.js";
+import { slotTitles, tileTitle } from "./bench/areas.js";
 import { benchStats, priceStat } from "./bench/bench-stats.js";
-import { BuildPicture } from "./bench/build-picture.js";
-import { PartPicture } from "./bench/part-picture.js";
-import { COLUMNS } from "./bench/parts-board.js";
+import { BuildStrip, PictureNote } from "./bench/build-strip.js";
+import { PartTile } from "./bench/part-tile.js";
+import { PartZones } from "./bench/part-zones.js";
 import { closestPicture } from "./bench/picture.js";
-import { MoreStats, StatRow } from "./bench/stat-row.js";
+import { MoreStats } from "./bench/stat-row.js";
 import type { BenchParts } from "./bench/swap-options.js";
 import { WarningBar } from "./bench/warning-bar.js";
 import { benchWarnings, lacksBarrel } from "./bench/warnings.js";
@@ -34,7 +34,7 @@ import { CopyLink } from "./share-link.js";
 import { useSharedGate } from "./shared-gate.js";
 import { useBuilderState, type UseBuilderStateResult } from "./useBuilderState.js";
 
-const HEADING = "text-[27px] font-bold leading-[1.15]";
+const HEADING = "text-22 font-bold leading-[1.15]";
 
 /** `/builder/:id`: a build someone shared, to look at. Saving a copy is what makes it editable. */
 export function SharedBuildPage({ id }: { id: string }) {
@@ -151,7 +151,10 @@ function SharedBuild({ build }: { build: BuildV6 }) {
   );
 }
 
-/** The build on the bench with nothing to change: picture, stats, problems and every part. */
+/** How wide a tile is, in px: room for where the part is bought. */
+const TILE = 120;
+
+/** The build on the bench with nothing to change: its stats, problems and every part. */
 function SharedBench({
   builder,
   bench,
@@ -192,81 +195,49 @@ function SharedBench({
   const withGun = new Map(
     pricesIn === null ? [] : coversOf(pricesIn.price, weaponPresets).entries(),
   );
-  const fitted = visibleSlots(tree, attachments).flatMap((slot) => {
+  const slots = visibleSlots(tree, attachments);
+  const titles = slotTitles(slots);
+  const fitted = slots.flatMap((slot) => {
     const itemId = attachments[slot.path];
     if (itemId === undefined) return [];
     const left = withGun.get(itemId) ?? 0;
     withGun.set(itemId, left - 1);
-    return [{ path: slot.path, itemId, area: areaOf(slot.path), included: left > 0 }];
+    return [{ path: slot.path, fitted: true, itemId, included: left > 0 }];
   });
 
+  const picture = closestPicture(weapon, weaponPresets, attachments);
+
   return (
-    <div className="@container overflow-clip rounded-[var(--radius-panel)] bg-[var(--color-bench)]">
-      <BuildPicture
-        weapon={weapon}
-        picture={closestPicture(weapon, weaponPresets, attachments)}
-        parts={attachedCount}
-        whose="its"
-      />
-      <StatRow stats={stats} />
-      <div className="border-t border-[var(--color-border)] bg-[var(--color-muted)] px-4 py-1.5">
-        <MoreStats spec={spec} magazine={builder.magazine} />
-      </div>
+    <>
+      <BuildStrip weapon={weapon} picture={picture} stats={stats} />
       <WarningBar warnings={warnings} onAct={() => undefined} />
-      <ProfileNotice className="rounded-none">
+      <ProfileNotice>
         Can you buy all of this? Set your level and we&apos;ll mark what&apos;s locked.
       </ProfileNotice>
-      <section
-        aria-label="All parts"
-        className="grid gap-x-3 gap-y-3.5 px-4 pb-4 pt-3.5 text-[var(--color-bench-ink)] @min-[34rem]:grid-cols-2 @min-[54rem]:grid-cols-4"
-      >
-        {COLUMNS.map((column) => {
-          const areas = AREAS.filter(
-            (area) => column.includes(area) && fitted.some((f) => f.area === area),
+      <PartZones
+        slots={fitted}
+        tile={TILE}
+        render={({ path, itemId, included }) => {
+          const a = availabilityById.get(itemId) ?? null;
+          return (
+            <li key={path} title={parts.get(itemId)?.name} className="min-w-0">
+              <PartTile
+                slot={tileTitle(titles.get(path) ?? "")}
+                itemId={itemId}
+                name={nameOf(itemId)}
+                bad={a?.available === false && !included}
+              >
+                {included ? "Comes with the gun" : buyLine(a, questName)}
+              </PartTile>
+            </li>
           );
-          return areas.length === 0 ? null : (
-            <div key={column[0]} className="grid min-w-0 content-start gap-3.5">
-              {areas.map((area) => (
-                <section key={area} aria-label={area}>
-                  <h2 className="mb-1.5 text-sm font-semibold">{area}</h2>
-                  <ul className="grid gap-1">
-                    {fitted
-                      .filter((f) => f.area === area)
-                      .map(({ path, itemId, included }) => {
-                        const a = availabilityById.get(itemId) ?? null;
-                        return (
-                          <li
-                            key={path}
-                            title={parts.get(itemId)?.name}
-                            className="flex min-h-12 items-center gap-2 rounded-[var(--radius)] bg-[var(--color-bench-card)] py-[3px] pl-1 pr-2"
-                          >
-                            <PartPicture itemId={itemId} className="h-10 w-10" />
-                            <span className="min-w-0 flex-1 leading-tight">
-                              <span className="block truncate text-sm font-semibold">
-                                {nameOf(itemId)}
-                              </span>
-                              <span
-                                className={cn(
-                                  "block text-12",
-                                  a?.available === false && !included
-                                    ? "text-[var(--color-bench-bad)]"
-                                    : "text-[var(--color-bench-ink-2)]",
-                                )}
-                              >
-                                {included ? "Comes with the gun" : buyLine(a, questName)}
-                              </span>
-                            </span>
-                          </li>
-                        );
-                      })}
-                  </ul>
-                </section>
-              ))}
-            </div>
-          );
-        })}
-      </section>
-    </div>
+        }}
+      />
+      <div className="@container">
+        <PictureNote picture={picture} parts={attachedCount} whose="its" />
+        <MoreStats spec={spec} magazine={builder.magazine} />
+      </div>
+    </>
   );
 }
 

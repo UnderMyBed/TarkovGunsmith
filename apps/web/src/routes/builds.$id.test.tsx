@@ -85,7 +85,7 @@ describe("/builds/$id", () => {
     await renderRoute(path);
     expect(await heading("Night raid")).toBeInTheDocument();
     await waitFor(() => expect(fittedParts()).toHaveLength(1));
-    expect(screen.getByRole("button", { name: /^Lock / })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^Unlock / })).toBeInTheDocument();
   });
 
   it("says when the browser refuses to store an edit", async () => {

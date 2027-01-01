@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.30.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.29.0...v1.30.0) (2027-01-01)
+
+
+### Features
+
+* lay the build page out as its parts, not one big picture ([#344](https://github.com/UnderMyBed/TarkovGunsmith/issues/344)) ([12bb182](https://github.com/UnderMyBed/TarkovGunsmith/commit/12bb1822cb45bf13e991308ac1625add5f939e7b))
+
+
+### Performance
+
+* cut the Builder's data download by a third, and measure what the edge sends ([#342](https://github.com/UnderMyBed/TarkovGunsmith/issues/342)) ([07ddedb](https://github.com/UnderMyBed/TarkovGunsmith/commit/07ddedbc46c7d0478f5f0b069894c0a6654bb153))
+
 ## [1.29.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.28.0...v1.29.0) (2026-12-31)
 
 

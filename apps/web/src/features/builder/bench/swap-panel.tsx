@@ -38,6 +38,9 @@ export interface SwapPanelProps {
   onFilter: (next: Partial<SwapFilter>) => void;
   onFit: (itemId: string) => void;
   onTakeOff: () => void;
+  /** Whether Auto build leaves the fitted part alone. */
+  locked: boolean;
+  onToggleLock: () => void;
   onEscape: () => void;
   /** The question a swap raised, over the list. */
   question: ReactNode;
@@ -56,6 +59,8 @@ export function SwapPanel({
   onFilter,
   onFit,
   onTakeOff,
+  locked,
+  onToggleLock,
   onEscape,
   question,
 }: SwapPanelProps) {
@@ -95,9 +100,23 @@ export function SwapPanel({
             </p>
           </div>
           {fitted !== undefined && (
-            <Button variant="secondary" className="px-3 text-13 max-lg:h-11" onClick={onTakeOff}>
-              Take off
-            </Button>
+            <div className="flex shrink-0 gap-1.5">
+              <Button
+                variant="secondary"
+                className={cn(
+                  "px-3 text-13 max-lg:h-11",
+                  locked && "border-[var(--color-primary)] bg-[var(--color-selected)]",
+                )}
+                aria-label={`${locked ? "Unlock" : "Lock"} ${nameOf(fitted)}`}
+                title={locked ? "Auto build leaves this alone" : "Auto build may change this"}
+                onClick={onToggleLock}
+              >
+                {locked ? "Unlock" : "Lock"}
+              </Button>
+              <Button variant="secondary" className="px-3 text-13 max-lg:h-11" onClick={onTakeOff}>
+                Take off
+              </Button>
+            </div>
           )}
         </div>
         {question}
@@ -212,7 +231,7 @@ function Option({
         fitted && "bg-[var(--color-selected)]",
       )}
     >
-      <PartPicture itemId={itemId} className="h-12 w-12 bg-[var(--color-bench)]" />
+      <PartPicture itemId={itemId} className="h-12 w-12" />
       <div className="min-w-0 flex-1 text-13 leading-snug">
         <p className="text-sm leading-tight">{part.name}</p>
         <p

@@ -9,10 +9,20 @@ export function cardFor(name: string): HTMLElement {
   return board().getByRole("button", { name: (n) => n.startsWith(name) });
 }
 
-/** The locks on the board: one per fitted part. */
+/** The board's cards that hold a part. */
 export function fittedParts(): HTMLElement[] {
   const shown = screen.queryByRole("region", { name: "All parts" });
-  return shown === null ? [] : within(shown).queryAllByRole("button", { name: /^Lock / });
+  return shown === null ? [] : within(shown).queryAllByRole("button", { name: /^[^,]+: / });
+}
+
+/** The board's card that holds the part of that short name. */
+export function cardWith(part: string): HTMLElement {
+  return board().getByRole("button", { name: (n) => `${n},`.includes(`: ${part},`) });
+}
+
+/** Whether the board's card marks its part as locked. */
+export function isLocked(card: HTMLElement): boolean {
+  return within(card).queryByTestId("locked") !== null;
 }
 
 /** The swap list's row for the part whose text matches `name`. */

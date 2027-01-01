@@ -24,7 +24,7 @@ export function AsideTray({
   return (
     <section
       aria-label="Set aside"
-      className="mt-4 rounded-[var(--radius-panel)] bg-[var(--color-muted)] px-3.5 py-3"
+      className="rounded-[var(--radius-panel)] border border-[var(--color-border)] bg-[var(--color-muted)] px-3.5 py-3"
     >
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-base font-semibold">Set aside</h3>
@@ -51,7 +51,7 @@ export function AsideTray({
               key={`${index}:${part.path}:${part.itemId}`}
               className="flex min-w-0 items-center gap-2.5"
             >
-              <PartPicture itemId={part.itemId} className="h-10 w-10 bg-[var(--color-bench)]" />
+              <PartPicture itemId={part.itemId} className="h-10 w-10" />
               <span className="min-w-0 flex-1 text-sm leading-tight">
                 {nameOf(part.itemId)}
                 {on.length > 0 && (

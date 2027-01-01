@@ -355,7 +355,7 @@ function Row({
   const done = have === count;
   const line = (
     <>
-      <PartPicture itemId={itemId} className="h-10 w-10 bg-[var(--color-bench)] p-0.5" />
+      <PartPicture itemId={itemId} className="h-10 w-10 p-0.5" />
       <span className="min-w-0 flex-1 text-sm leading-snug">
         <span className={cn(done && "line-through")}>
           {count > 1 && `${count} × `}

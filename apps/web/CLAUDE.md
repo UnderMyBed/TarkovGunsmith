@@ -52,18 +52,25 @@ Production setup + verification + rotation commands live in [`docs/operations/lo
 - **File-based routes only.** Files in `src/routes/` become routes. The plugin generates `route-tree.gen.ts` automatically.
 - **Page components get a route file.** A new feature (e.g. `/widgets`) gets `src/routes/widgets.tsx` with the route definition + page component inline, OR delegates to `src/features/<name>/`.
 - **Parked pages.** Features hidden from the UI keep their page component in `src/features/<name>/` and a route file that only redirects to `/builds`. To un-park one, re-add `createFileRoute` with the component to its route file and add its nav entry in `__root.tsx`.
-- **Your builds** are `src/features/builds/`. `saved-builds.ts` keeps each in its own `localStorage` entry (`tg:build:<id>`), so two tabs editing two builds never write over each other, with what a share link never carries: locks, the parts set aside, and what is ticked off the Buy list. `/builds/:id` saves every edit as it is made and writes nothing on opening; a change from another tab starts the editor again from what is stored. A stored build this version can't read is counted and left alone. `move-drafts.ts` runs before the first render and turns what the old Builder kept into saved builds. `backup.ts` is the backup file's format.
-- **The profile** is `src/features/profile/`, over `usePlayerProfile`. With none set, everything counts as unlocked (`gate` is `null`) and pages say so (`ProfileNotice`).
-- **A shared build** (`/builder/:id`, `shared-build-page.tsx`) is read-only. It is checked against the reader's profile, or the author's when the reader has none, and is changed by saving a copy.
 - **Page frames.** `__root.tsx` gives `<main>` no width or margins: a page sets its own, normally with `PAGE` (`src/features/nav/page.ts`).
-- **Compare** (`/builder/compare`, `src/features/builder/compare/`) is read-only: two builds, their stats and the parts that differ. A side is one of the player's builds, read from storage as it stands, or any other build held whole; both sides are kept in `sessionStorage` (`compare-sides.ts`), which is how the build page and Auto build hand it theirs. `/builder/compare/:pairId` shows a shared pair, and picking another build there moves on to `/builder/compare`. `compare-figures.ts` holds what it says.
-- **The build page** is `src/features/builder/bench/`: `bench.tsx` composes it, the `.ts` modules beside it hold its rules (which area a slot belongs to, what a swap costs, what the build price covers, what is wrong with a build), and `useBuilderState.ts` holds the build with its undo history. One column (`useNarrowLayout`) shows the parts and the panel in turns. `src/test/m4a1-24.ts` is the 24-part M4A1 it is designed against, and unit tests and Playwright both use it.
-- **Auto build** is `src/features/builder/auto-build/`, the build page's second tab. `auto-build.worker.ts` runs `@tarkov/optimizer` once per goal (`goals.ts`: eleven mixes of ergonomics and recoil, then the lightest and the most accurate) and posts each answer as it is found; `use-auto-build.ts` starts and stops it; `curve.ts` turns the answers into the chart and its picks. A pick is priced by `priceBench`, the stats strip's own rule, so its price is the one the strip shows once it is used; that can be over a budget the solver kept to, and the card then says why.
-- **The Buy list** is `src/features/builder/buy/`. `buy-plan.ts` prices what is not ticked yet; with nothing ticked its total is the stats strip's. Ticks count items, not slots, so they outlive a swap. The first one fixes how the gun is bought: a way that turns cheaper later is offered, never taken by itself. Ticks are stored beside the build (`saved-builds.ts`), not in it, so a share link never carries them and undo never touches them.
-- **The Quest check** is `src/features/builder/quest/`, over the Gunsmith quests in the snapshot (`useGunsmith`). The tab shows only for a gun some quest asks for. It judges what the build's parts and figures can answer, and lists durability and size as things to check in the game. While the build fails, `passing-build.tsx` looks for one that passes: `quest-build.ts` puts the quest to `@tarkov/optimizer`'s `findBuild`, `find-build.worker.ts` runs it, and the answer opens as a new build. It says no build can pass only when `findBuild` proved it.
 - **Data via `@tarkov/data` hooks.** Never call `fetch` or the JSON API directly from a route file.
 - **UI via `@tarkov/ui` primitives.** Shadcn-CLI inline if a primitive isn't there yet, then extract upstream in a follow-up.
 - **`src/route-tree.gen.ts` is generated.** Excluded from coverage, formatting will rewrite it as needed.
+
+## Features
+
+Each folder's own comments explain how it works. This is where things are, and the rule to keep.
+
+| Feature                      | Where (`src/features/`)         | Rule to keep                                                                                                            |
+| ---------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Your builds, `/builds`       | `builds/`                       | One `localStorage` entry per build. Opening a build writes nothing; every edit is saved as it is made.                  |
+| Build page, `/builds/:id`    | `builder/bench/`                | `bench.tsx` composes, the `.ts` files hold the rules. It is designed against the 24-part M4A1 in `src/test/m4a1-24.ts`. |
+| Auto build                   | `builder/auto-build/`           | The solver runs in a Web Worker. A build's price is the one the build page shows for it.                                |
+| Buy list                     | `builder/buy/`                  | What is ticked off stays in the browser: a share link never carries it.                                                 |
+| Quest check                  | `builder/quest/`                | It says no build can pass only when the solver proved it.                                                               |
+| Shared build, `/builder/:id` | `builder/shared-build-page.tsx` | Read-only. Checked against the reader's profile, or the author's when the reader has none.                              |
+| Compare, `/builder/compare`  | `builder/compare/`              | Read-only.                                                                                                              |
+| Profile, `/profile`          | `profile/`                      | With none set, everything counts as unlocked and pages say so.                                                          |
 
 ## E2E tests (Playwright)
 

@@ -133,7 +133,7 @@ describe("what the panel says", () => {
   });
   it("counts the parts it may change", () => {
     expect(scopeLine(0, 9)).toBe(
-      "Nothing is locked, so it may change any part. Lock what you want to keep.",
+      "Nothing is locked, so it may change any part. To keep one, pick it and press Lock.",
     );
     expect(scopeLine(17, 24)).toBe(
       "It keeps your 17 locked parts and works on the other 7. Unlock more to widen the range.",

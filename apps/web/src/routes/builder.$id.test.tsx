@@ -60,7 +60,7 @@ const parts = () => within(screen.getByRole("region", { name: "All parts" }));
 const partNamed = (name: string) =>
   parts()
     .getAllByRole("listitem")
-    .find((li) => li.textContent?.startsWith(name));
+    .find((li) => within(li).queryByText(name) !== null);
 
 describe("a shared build", () => {
   it("shows the gun, its stats and every part, with nothing to edit", async () => {

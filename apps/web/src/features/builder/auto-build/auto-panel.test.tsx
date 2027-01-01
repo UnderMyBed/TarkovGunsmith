@@ -5,7 +5,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { staticBuilderDataSource, type BuilderDataSource } from "@tarkov/data";
 import type { OptimizationResult } from "@tarkov/optimizer";
-import { fittedParts, statOf } from "../../../test/build-page.js";
+import { cardWith, fittedParts, isLocked, statOf } from "../../../test/build-page.js";
 import { capturedBuilderData } from "../../../test/captured-data.js";
 import { LL2_PROFILE, M4A1, M4A1_24 } from "../../../test/m4a1-24.js";
 import { renderRoute } from "../../../test/render-route.js";
@@ -78,7 +78,10 @@ async function open(...locks: string[]) {
   const view = await renderRoute("/builds/mine", { builderData: source });
   await waitFor(() => expect(fittedParts()).toHaveLength(24));
   const user = userEvent.setup();
-  for (const name of locks) await user.click(screen.getByRole("button", { name: `Lock ${name}` }));
+  for (const name of locks) {
+    await user.click(cardWith(name));
+    await user.click(screen.getByRole("button", { name: `Lock ${name}` }));
+  }
   await user.click(screen.getByRole("tab", { name: "Auto build" }));
   return { user, ...view };
 }
@@ -102,9 +105,7 @@ describe("Auto build", () => {
 
     await user.click(panel().getByRole("button", { name: "Use this build" }));
     expect(statOf("Ergonomics")).toHaveTextContent(promised);
-    for (const name of ["Lock PMAG D60", "Lock BRAVO4"]) {
-      expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
-    }
+    for (const name of ["PMAG D60", "BRAVO4"]) expect(isLocked(cardWith(name))).toBe(true);
     expect(screen.getByRole("region", { name: "Auto build" })).toHaveFocus();
     expect(await pick(/^Highest ergonomics/)).toHaveTextContent("This is your build.");
     // The build changed but nothing it keeps to did, so nothing is worked out again.
@@ -138,17 +139,11 @@ describe("Auto build", () => {
     ).toBeInTheDocument();
     await user.click(panel().getByRole("button", { name: "Lock them" }));
     await waitFor(() => expect(asked.requests).toHaveLength(2));
-    expect(screen.getByRole("button", { name: "Lock X400U" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(isLocked(cardWith("X400U"))).toBe(true);
     await picks();
     expect(panel().queryByText(/^Some of these leave/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Undo" }));
-    expect(screen.getByRole("button", { name: "Lock X400U" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(isLocked(cardWith("X400U"))).toBe(false);
   });
 
   it("says which limit to loosen when nothing fits, and loosens it", async () => {
@@ -216,10 +211,7 @@ describe("Auto build", () => {
     asked.failure = null;
     await user.click(alert.getByRole("button", { name: "Include parts I can't buy" }));
     await picks();
-    expect(screen.getByRole("button", { name: "Lock PMAG D60" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(isLocked(cardWith("PMAG D60"))).toBe(true);
   });
 
   it("says when what is typed as a budget limits nothing", async () => {

@@ -48,7 +48,7 @@ describe("benchStats", () => {
       "Horiz. recoil": "197.7 | 26.7 better",
       "Accuracy, MOA": "2.75 | 0.58 worse",
       "Weight, kg": "5.37 | 2.52 worse",
-      "Sight range, m": "800 | Stock 600",
+      "Sight range, m": "800 | 200 over stock",
     });
   });
   it("shows no accuracy for a gun with no barrel", () => {
@@ -81,7 +81,7 @@ describe("priceStat", () => {
     const stat = (leftOut: string[]) =>
       priceStat({ price, leftOut }, READY, 24, (id) => id.toUpperCase());
     expect(stat([])).toMatchObject({ value: "₽548,038", note: "24 parts", direction: null });
-    expect(stat(["d60"]).note).toBe("No D60");
+    expect(stat(["d60"]).note).toBe("Without D60");
     expect(stat(["a", "b"]).note).toBe("Leaves out 2 parts");
   });
   it("waits for prices", () => {
@@ -94,7 +94,7 @@ describe("priceStat", () => {
     const price = { status: "unknown", knownRUB: 1000, unpriced: ["x"], presetId: null } as const;
     expect(priceStat({ price, leftOut: [] }, READY, 1, String)).toMatchObject({
       value: "₽1,000+",
-      note: "No x",
+      note: "Without x",
     });
   });
 });

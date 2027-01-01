@@ -62,7 +62,7 @@ export async function sharedNames(page: Page): Promise<string[]> {
     .evaluateAll((items) => items.map((el) => el.getAttribute("title") ?? ""));
 }
 
-/** The labelled "Preset" dropdown under the build's stats. */
+/** The labelled "Preset" dropdown beside the build's name. */
 export function presetSelect(page: Page) {
   return page.getByRole("combobox", { name: "Preset" });
 }
@@ -104,10 +104,24 @@ export function cardButton(page: Page, path: string) {
   return card(page, path).getByRole("button").first();
 }
 
+/** Keep the part at `path` from Auto build, from its panel. */
+export async function lockPart(page: Page, path: string): Promise<void> {
+  await openSlot(page, path);
+  await swapPanel(page)
+    .getByRole("button", { name: /^Lock / })
+    .click();
+  await expectLocked(page, path);
+}
+
+/** Assert the card at `path` is marked as locked. */
+export async function expectLocked(page: Page, path: string): Promise<void> {
+  await expect(card(page, path).getByTestId("locked")).toBeVisible();
+}
+
 /** Wait for the build page to show exactly `count` fitted parts. */
 export async function expectFitted(page: Page, count: number): Promise<void> {
   await expect(page.locator("[data-card-path]").first()).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator("[data-card-path] button[aria-label^='Lock ']")).toHaveCount(count, {
+  await expect(page.locator("[data-card-path] button[title]")).toHaveCount(count, {
     timeout: 15_000,
   });
 }

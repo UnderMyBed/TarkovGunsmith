@@ -56,7 +56,7 @@ test.describe("Builder stats", () => {
     await expectStat(page, "Accuracy, MOA", "2.67", "0.50 worse");
     // −11% from the barrel and +0.7% from a part: 922 × 0.897.
     await expectStat(page, "Muzzle velocity", "827 m/s with M855");
-    await expectStat(page, "Sight range, m", "800", "Stock 600");
+    await expectStat(page, "Sight range, m", "800", "200 over stock");
   });
 
   test("a build whose ergonomics sum below 0 shows the game's 0, with the sum on hover", async ({

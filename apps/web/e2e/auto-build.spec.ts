@@ -1,11 +1,11 @@
-import type { Page } from "@playwright/test";
 import { M4A1_24 } from "../src/test/m4a1-24.js";
 import { test, expect } from "./upstream.js";
 import {
   autoPanel,
   autoPick,
-  card,
   expectFitted,
+  expectLocked,
+  lockPart,
   openAutoBuild,
   openM4A1With24Parts,
   startBuild,
@@ -19,8 +19,6 @@ import {
  * answers are pinned in `packages/optimizer`; these check what the panel does with them.
  */
 
-const lock = (page: Page, path: string) => card(page, path).getByRole("button", { name: /^Lock / });
-
 const LOCKED = [
   "mod_magazine",
   "mod_reciever/mod_scope",
@@ -31,7 +29,7 @@ const LOCKED = [
 test.describe("Auto build", () => {
   test("keeps the locked parts, applies a pick, shares it, and undoes it", async ({ page }) => {
     await openM4A1With24Parts(page);
-    for (const path of LOCKED) await lock(page, path).click();
+    for (const path of LOCKED) await lockPart(page, path);
     const before = await stat(page, "Ergonomics").locator("dd").first().textContent();
 
     await openAutoBuild(page);
@@ -47,9 +45,7 @@ test.describe("Auto build", () => {
 
     await autoPanel(page).getByRole("button", { name: "Use this build" }).click();
     await expect(stat(page, "Ergonomics").locator("dd").first()).toHaveText(ergonomics!);
-    for (const path of LOCKED) {
-      await expect(lock(page, path)).toHaveAttribute("aria-pressed", "true");
-    }
+    for (const path of LOCKED) await expectLocked(page, path);
 
     // The applied build is the build: Share sends it, with the locked parts in it.
     let shared: { attachments: Record<string, string> } | null = null;
