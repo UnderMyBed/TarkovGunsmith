@@ -178,19 +178,12 @@ export const questSchema = z.object({
       z.discriminatedUnion("type", [
         z.object({ type: z.literal("globalVariable") }),
         z.object({ type: z.literal("dialogue") }),
-        z
-          .object({
-            type: z.literal("questPool"),
-            compareMethod: z.literal(">="),
-            value: z.number().int().positive(),
-            quests: ids,
-          })
-          .refine((pool) => pool.value <= pool.quests.length, {
-            error: ({ input }) => {
-              const pool = input as { value: number; quests: string[] };
-              return `asks for ${pool.value} of ${pool.quests.length} quests`;
-            },
-          }),
+        z.object({
+          type: z.literal("questPool"),
+          compareMethod: z.literal(">="),
+          value: z.number().int().positive(),
+          quests: ids,
+        }),
       ]),
     )
     .default([]),

@@ -531,7 +531,7 @@ function checkSize(
 /**
  * `quests.json` still generates from the live documents, above its floors (`QUEST_FLOORS`), and
  * still fits its budget: the same generator and limits the release deploy runs. What only costs
- * some wording, and fail conditions without words, are noted.
+ * some wording is noted.
  */
 function checkQuestData(documents: QuestDocuments): void {
   let data: ReturnType<typeof buildQuestData>;
@@ -549,10 +549,6 @@ function checkQuestData(documents: QuestDocuments): void {
       JSON.stringify(data.quests.map((q) => [q.id, q.wiki])),
     "the served file does not unpack to the quests it was made from",
   );
-  const unworded = data.quests.filter((quest) => quest.failsIf === "").map((quest) => quest.name);
-  if (unworded.length > 0) {
-    notes.push(`quests: no words for what fails ${unworded.join("; ")}`);
-  }
   const steps = data.quests.flatMap((quest) => quest.steps);
   notes.push(
     `quest data: ${data.quests.length} quests, ${steps.length} steps, ` +

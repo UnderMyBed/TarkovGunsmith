@@ -207,7 +207,8 @@ that is not known is a problem: teach it to `read.ts`, and `steps.ts` where it i
 [`limits.ts`](../../packages/tarkov-data/src/quest-data/limits.ts).
 
 These only print a warning, in the build and in `pnpm verify:upstream`: a hand-written text nothing
-uses, a skill without a name in `wording.ts` (shown by upstream's), and a quest without a wiki link.
+uses, a skill without a name in `wording.ts` (shown by upstream's), a fail condition without words
+there, and a quest without a wiki link.
 
 ## Presets
 

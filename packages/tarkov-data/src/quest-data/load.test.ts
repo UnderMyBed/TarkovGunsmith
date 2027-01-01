@@ -27,6 +27,20 @@ describe("parseQuestData", () => {
     expect(unpackQuestData(packQuestData({ ...data, quests })).quests[0]!.wiki).toBe(wiki);
   });
 
+  it("does not write a quest that names an item or a quest the data lacks", async () => {
+    const data = await fixtureQuestData();
+    const withQuest = (change: object) => ({
+      ...data,
+      quests: [{ ...data.quests[0]!, pools: [], ...change }],
+    });
+    expect(() => packQuestData(withQuest({ given: [{ item: "gone", count: 1 }] }))).toThrow(
+      "quests name item gone, which has no name",
+    );
+    expect(() => packQuestData(withQuest({ pools: [{ atLeast: 1, quests: ["gone"] }] }))).toThrow(
+      "a pool names quest gone, which is not held",
+    );
+  });
+
   it("refuses quest data of another version with the reload message", async () => {
     const file = await served();
     const run = () => parseQuestData({ ...file, schema: 999 });

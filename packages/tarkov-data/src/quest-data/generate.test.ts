@@ -232,6 +232,12 @@ describe("buildQuestData over the captured documents", () => {
     expect(after.rewards.items.at(-1)!.count).toBe(before.rewards.items.at(-1)!.count + 2);
   });
 
+  it("lists Arena once when the maps document has it", async () => {
+    const raw = await captured();
+    raw.maps.arena = { id: "arena", name: "Arena", normalizedName: "arena" };
+    expect(build(raw.docs).maps).toEqual(build((await captured()).docs).maps);
+  });
+
   it("is byte-identical across runs", async () => {
     const run = async () => JSON.stringify(build((await captured()).docs));
     expect(await run()).toBe(await run());
@@ -260,6 +266,14 @@ describe("the steps of a quest", () => {
     expect(vitamins.objectives.map((o) => o.type).join()).toContain("giveItem,findItem");
     const merged = stepsOf(docs, vitamins.id).find((s) => s.items.includes(RESPIRATOR))!;
     expect(merged.ids.map((id) => typeOf.get(id))).toEqual(["findItem", "giveItem"]);
+  });
+
+  it("keeps the map of a find when its hand-over joins it", async () => {
+    const raw = await captured();
+    raw.step(BAD_HABIT).maps = [raw.mapId("woods")];
+    expect(stepsOf(raw.docs, BAD_HABIT)).toMatchObject([
+      { kind: "handIn", maps: ["woods"], where: "map" },
+    ]);
   });
 
   it("keeps a find and a hand-over apart when their items, count or need differ", async () => {
@@ -362,6 +376,17 @@ describe("the steps of a quest", () => {
     );
   });
 
+  it("pictures gear that is only worn by the first set of it", async () => {
+    const raw = await captured();
+    Object.assign(raw.step(SETUP), {
+      id: "worn",
+      description: "Eliminate Scavs while wearing a respirator",
+      usingWeapon: [],
+      wearing: [[{ id: RESPIRATOR }], [{ id: MARKER }]],
+    });
+    expect(stepsOf(raw.docs, SETUP)[0]!.gear).toEqual({ label: "respirator", item: RESPIRATOR });
+  });
+
   it("lists no items for a sale, which upstream takes to mean nearly all there are", async () => {
     const sales = build((await captured()).docs)
       .quests.flatMap((q) => q.steps)
@@ -382,6 +407,22 @@ describe("what upstream can change without stopping a release", () => {
     });
     expect(quest(SETUP).rewards.other).toEqual(["Bot reload skill +2"]);
     expect(warnings).toEqual([`tasks/${SETUP}: skill BotReload has no name here`]);
+  });
+
+  it("warns of each fail condition without words, beside a worded one too", async () => {
+    const { quest, warnings } = await warnedAfter(({ task }) => {
+      task(TOUGH_GUY).failConditions.push({ type: "visit", id: "a" }, { type: "visit", id: "b" });
+      task(SETUP).failConditions = [{ type: "visit", id: "c" }];
+    });
+    expect(quest(TOUGH_GUY).failsIf).toBe("use medicine");
+    expect(quest(SETUP).failsIf).toBe("");
+    expect([...warnings].sort()).toEqual(
+      [
+        `tasks/${TOUGH_GUY}: no words for fail condition a`,
+        `tasks/${TOUGH_GUY}: no words for fail condition b`,
+        `tasks/${SETUP}: no words for fail condition c`,
+      ].sort(),
+    );
   });
 
   it("gives a quest without a usable wiki link none", async () => {
@@ -514,7 +555,11 @@ describe("buildQuestData strictness", () => {
       `tasks/${CHEMICAL_1}: counts no-quest, which is not in the tasks document`,
     ]);
     expect(await poolProblems({ value: 10 })).toEqual([
-      `tasks/${CHEMICAL_1}: otherRequirements.0: asks for 10 of 9 quests`,
+      `tasks/${CHEMICAL_1}: asks for 10 of 9 quests`,
+    ]);
+    // One listed twice counts once, and a quest cannot wait for itself.
+    expect(await poolProblems({ quests: [SETUP, SETUP, CHEMICAL_1], value: 2 })).toEqual([
+      `tasks/${CHEMICAL_1}: asks for 2 of 1 quests`,
     ]);
     const changes: [object, string][] = [
       [{ value: 0 }, "value"],
@@ -555,6 +600,16 @@ describe("buildQuestData strictness", () => {
       (docs.items.items[RESPIRATOR] as { name: string }).name = `${RESPIRATOR} Name`;
     });
     expect(problems.filter((p) => p.includes("translation key"))).toHaveLength(4);
+  });
+
+  it("fails on a map or an item it cannot read", async () => {
+    const problems = await problemsAfter(({ docs, maps, mapId }) => {
+      maps[mapId("woods")]!.name = "";
+      delete (docs.items.items[RESPIRATOR] as { shortName?: string }).shortName;
+    });
+    const { mapId } = await captured();
+    expect(problems.join("\n")).toContain(`maps/${mapId("woods")}: name`);
+    expect(problems.join("\n")).toContain(`items/${RESPIRATOR}: shortName`);
   });
 
   it("fails when no item carries a timestamp", async () => {

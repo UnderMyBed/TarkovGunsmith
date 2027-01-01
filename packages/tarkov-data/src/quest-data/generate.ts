@@ -99,7 +99,8 @@ function nameReader(docs: QuestDocuments, fail: Fail) {
  * {@link QUEST_FLOORS}.
  *
  * What only costs some wording does not stop a release, and goes to `warn`: a skill without a name
- * here, a quest without a wiki link, and a text written by hand for something upstream dropped.
+ * here, a fail condition without words, a quest without a wiki link, and a text written by hand for
+ * something upstream dropped.
  *
  * What a step sells is not read: upstream lists every item in the game for some of them.
  */
@@ -198,6 +199,27 @@ export function buildQuestData(
     return [...all.values()];
   };
 
+  /** The lists a quest waits for. Each quest counts once, and the quest itself never does. */
+  const poolsOf = (raw: RawQuest, at: string): Quest["pools"] =>
+    raw.otherRequirements.flatMap((other) => {
+      if (other.type !== "questPool") return [];
+      const counted = [...new Set(other.quests)].filter((id) => id !== raw.id);
+      if (other.value > counted.length) {
+        fail(`${at}: asks for ${other.value} of ${counted.length} quests`);
+      }
+      return [{ atLeast: other.value, quests: counted.map((id) => slugOf(id, at, "counts")) }];
+    });
+
+  const failsIfOf = (raw: RawQuest, at: string): Quest["failsIf"] => {
+    const texts = raw.failConditions.flatMap((condition) => {
+      if ("task" in condition) return [];
+      const text = failText(condition);
+      if (text === "") warn(`${at}: no words for fail condition ${condition.id}`);
+      return [text];
+    });
+    return texts.find((text) => text !== "") ?? texts[0] ?? null;
+  };
+
   const quests: Quest[] = [];
   for (const [id, raw] of raws) {
     const at = `tasks/${id}`;
@@ -210,7 +232,6 @@ export function buildQuestData(
     const rewards = rewardsOf(raw, at);
     const given = summed(raw.startRewards.items);
     for (const { item } of [...rewards.items, ...given]) names.item(item, at);
-    const fails = raw.failConditions.flatMap((c) => ("task" in c ? [] : [failText(c)]));
     const needs = raw.traderRequirements.map((need) => ({
       ...need,
       trader: names.trader(need.trader, at).slug,
@@ -236,11 +257,7 @@ export function buildQuestData(
         quest: slugOf(task, at, "comes after"),
         statuses: status,
       })),
-      pools: raw.otherRequirements.flatMap((other) =>
-        other.type === "questPool"
-          ? [{ atLeast: other.value, quests: other.quests.map((q) => slugOf(q, at, "counts")) }]
-          : [],
-      ),
+      pools: poolsOf(raw, at),
       hidden: hidden.includes("globalVariable")
         ? "variable"
         : hidden.includes("dialogue")
@@ -250,7 +267,7 @@ export function buildQuestData(
       failsWith: raw.failConditions.flatMap((c) =>
         "task" in c ? [slugOf(c.task, at, "fails with")] : [],
       ),
-      failsIf: fails.find((text) => text !== "") ?? fails[0] ?? null,
+      failsIf: failsIfOf(raw, at),
       rewards,
       unlocks: unlocksOf(raw, at),
       given,

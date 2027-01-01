@@ -52,6 +52,9 @@ describe("failText", () => {
     expect(failText({ ...extract, count: 2 })).toBe(
       "die, go missing or leave the raid early twice",
     );
+    expect(failText({ ...extract, count: 3 })).toBe(
+      "die, go missing or leave the raid early 3 times",
+    );
     const any = [...lost, "ExpBonusSurvived", "ExpBonusRunner"];
     expect(failText({ ...extract, exitStatus: any })).toBe(
       "end the raid before every step is done",
