@@ -83,9 +83,11 @@ export interface UseBuilderStateResult {
   aside: readonly AsidePart[];
   /**
    * Every change to the build goes through here, and each is one step of undo. Throws for a
-   * change the build refuses (`planSwap`, `planRefit`).
+   * change the build refuses (`planSwap`, `planRefit`). Gives the build it makes.
    */
-  dispatch: (action: WorkbenchAction) => void;
+  dispatch: (action: WorkbenchAction) => Workbench;
+  /** The build as it stands: another object after every change. */
+  workbench: Workbench;
   /** Takes back the last change; `null` when there is none. */
   undo: (() => void) | null;
   /** How many changes undo can still take back. */
@@ -160,7 +162,9 @@ export function useBuilderState({
   // part). Applying it here, in the caller's event handler, keeps that throw out of a state
   // updater, where React would raise it during render.
   const dispatch = (action: WorkbenchAction) => {
-    setHistory(record(history, applyWorkbenchAction(build, action, ctx)));
+    const next = applyWorkbenchAction(build, action, ctx);
+    setHistory(record(history, next));
+    return next;
   };
 
   const selectedWeapon = useMemo(
@@ -253,6 +257,7 @@ export function useBuilderState({
     locked: build.locked,
     aside: build.aside,
     dispatch,
+    workbench: build,
     undo: undoLast,
     undoSteps: history.past.length,
     applyPreset: replaceAll,

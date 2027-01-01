@@ -28,8 +28,21 @@ export function headlineOf(run: AutoBuildRun, curve: readonly AutoPoint[]): stri
   if (failureOf(run) !== null) return "No build fits these limits";
   if (!run.done) return "Working out the best builds";
   if (curve.length === 0) return "The search ran out of time";
-  if (curve.length === 1) return "One build is best at both";
-  return `${curve.length} best builds, from least recoil to most ergonomics`;
+  // A search that ran out of time could have found a better one.
+  const settled = timeoutsOf(run) === 0;
+  if (curve.length === 1) return settled ? "One build is best at both" : "One build found";
+  return `${curve.length} ${settled ? "best builds" : "builds found"}, from least recoil to most ergonomics`;
+}
+
+/** What the chart's builds are, which is only the best there is when every search had its time. */
+export function aboutOf(run: AutoBuildRun, curve: readonly AutoPoint[]): string {
+  if (curve.length === 0) return run.done ? "" : "Each point is a complete build.";
+  if (!run.done || timeoutsOf(run) > 0) {
+    return `Each point is a complete build.${run.done && curve.length === 1 ? "" : " Pick any point."}`;
+  }
+  return curve.length === 1
+    ? "No other build has less recoil or more ergonomics."
+    : "Nothing beats a build on the line at both. Pick any point.";
 }
 
 const SIGHTS: Readonly<Record<Exclude<SightChoice, "none">, string>> = {

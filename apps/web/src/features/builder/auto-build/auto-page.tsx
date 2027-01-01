@@ -14,7 +14,7 @@ import { AutoParts } from "./auto-parts.js";
 import { AutoRefusal } from "./auto-refusal.js";
 import { AutoResult } from "./auto-result.js";
 import { newPartsLine, partRows } from "./auto-rows.js";
-import { failureOf, headlineOf, timeoutsOf } from "./auto-text.js";
+import { aboutOf, failureOf, headlineOf, timeoutsOf } from "./auto-text.js";
 import { CurveChart, figuresText } from "./curve-chart.js";
 import { balancedOf, picksOf, strippedKinds, type AutoPick, type AutoPoint } from "./curve.js";
 import type { AutoOptionsState } from "./use-auto-options.js";
@@ -34,6 +34,7 @@ export interface AutoPageProps {
 
 /** What a build is called that is none of the named ones. */
 const PICKED = "The one you picked";
+const FOUND = "A build we found";
 
 const HEADING = "text-15 font-semibold leading-snug";
 const PANEL =
@@ -41,7 +42,9 @@ const PANEL =
 
 /** What a build is called once it stands on its own, in Compare or among your builds. */
 const nameFor = (title: string) =>
-  title === PICKED ? "Auto build" : `Auto build, ${title.charAt(0).toLowerCase()}${title.slice(1)}`;
+  title === PICKED || title === FOUND
+    ? "Auto build"
+    : `Auto build, ${title.charAt(0).toLowerCase()}${title.slice(1)}`;
 
 /**
  * Auto build: what the player asks for, the best builds that have it, and the one they chose
@@ -68,120 +71,109 @@ export function AutoPage({
   );
 
   const failure = failureOf(run);
-  const picks = run.done ? picksOf(curve, run.answers) : [];
-  const first = run.done ? (balancedOf(curve) ?? picks[0]?.point ?? curve[0]) : undefined;
-  const chosen = curve.find((p) => p.key === selected) ?? first;
-  const title =
-    picks.find((p) => p.point.key === chosen?.key)?.label ??
-    (chosen?.key === selected ? PICKED : "The best one found");
   const stopped = run.error !== null || failure !== null;
+  const complete = run.done && !stopped;
+  const picks = complete ? picksOf(curve, run.answers) : [];
+  const first = complete ? (balancedOf(curve) ?? picks[0]?.point ?? curve[0]) : undefined;
+  // One that a later build beats stays until the run ends, rather than going while it is read.
+  const own =
+    selected !== null && (!run.done || curve.some((p) => p.key === selected.key)) ? selected : null;
+  const chosen = own ?? first;
+  const title =
+    picks.find((p) => p.point.key === chosen?.key)?.label ?? (own !== null ? PICKED : FOUND);
   const waiting = chosen === undefined && !stopped && !run.done;
-  const details = chosen && detailsOf(builder, bench, spec, auto.pricesReady, chosen);
+  const leaveOut = auto.options?.leaveOut ?? [];
+  const details = chosen && detailsOf(builder, bench, spec, auto.pricesReady, chosen, leaveOut);
   const missed = timeoutsOf(run);
 
   return (
-    <div className="grid gap-3 sm:grid-cols-[292px_minmax(0,1fr)] sm:grid-rows-[auto_1fr] sm:items-start sm:gap-4 lg:grid-cols-[292px_minmax(0,1fr)_300px] lg:grid-rows-1">
-      <AutoOptionsForm auto={auto} builder={builder} nameOf={nameOf} />
-      {/* On a phone the chosen build goes between the chart and its parts. */}
-      <div className="@container grid min-w-0 content-start gap-4 max-sm:contents sm:row-span-2 lg:row-span-1">
-        <section aria-label="Best builds" className={cn(PANEL, "@container max-sm:order-1")}>
-          <h2
-            ref={headline}
-            tabIndex={-1}
-            className={cn(
-              "rounded-[var(--radius)] text-15 font-semibold leading-snug",
-              !stopped && curve.length !== 1 && "@max-[23rem]:min-h-[2lh]",
-              focusRing,
-            )}
-          >
-            {headlineOf(run, curve)}
-          </h2>
-          {run.error !== null ? (
-            <div role="alert" className="mt-3 text-sm">
-              <p className="text-[var(--color-destructive)]">{run.error}</p>
-              <Button
-                variant="secondary"
-                className="mt-3 h-11"
-                onClick={() => {
-                  run.retry();
-                  toHeadline();
-                }}
-              >
-                Try again
-              </Button>
-            </div>
-          ) : failure !== null ? (
-            <AutoRefusal
-              failure={failure}
-              auto={auto}
-              hasProfile={gate !== null}
-              nameAt={(path) => nameOf(builder.attachments[path] ?? "")}
-              dispatch={builder.dispatch}
-              onActed={toHeadline}
-            />
-          ) : (
-            <>
-              <p className="text-13 text-[var(--color-muted-foreground)]">
-                {run.done && curve.length === 1
-                  ? "No other build has less recoil or more ergonomics."
-                  : "Nothing beats a build on the line at both. Pick any point."}
-                <span className="@min-[22.5rem]:hidden">
-                  {" "}
-                  Recoil runs up the side, lowest at the top.
-                </span>
-              </p>
-              <Picks
-                picks={picks}
-                done={run.done}
-                chosen={chosen?.key ?? null}
-                onPick={auto.setSelected}
-              />
-              <CurveChart
-                curve={curve}
-                yours={{
-                  ergonomics: shownErgonomics(spec.ergonomics),
-                  recoil: spec.verticalRecoil,
-                }}
-                selected={chosen?.key ?? null}
-                onSelect={auto.setSelected}
-              />
-              {run.done && missed > 0 && (
-                <p className="mt-2 text-13 text-[var(--color-worse)]">
-                  {missed === 1 ? "One search" : `${missed} searches`} ran out of time, so
-                  {curve.length > 0 ? " the chart has gaps" : " there is nothing to show"}. Locking
-                  more parts makes {missed === 1 ? "it" : "them"} quicker.
-                </p>
-              )}
-            </>
-          )}
-        </section>
-        {(waiting || details !== undefined) && (
-          <section
-            aria-label="Parts in this build"
-            className={cn(PANEL, "@container max-sm:order-3")}
-          >
-            <h2 className={HEADING}>Parts in this build</h2>
-            <p className="text-13 text-[var(--color-muted-foreground)]">
-              Next to each part: what it does to ergonomics and to recoil.
-            </p>
-            {details === undefined ? (
-              <Skeleton rows={6} height="2.75rem" className="mt-3" />
-            ) : (
-              <AutoParts rows={details.rows} parts={parts} locked={builder.locked} />
-            )}
-          </section>
-        )}
+    <div className="grid gap-3 sm:grid-cols-[292px_minmax(0,1fr)] sm:grid-rows-[auto_auto_1fr] sm:items-start sm:gap-4 lg:grid-cols-[292px_minmax(0,1fr)_300px] lg:grid-rows-[auto_1fr]">
+      <div className="min-w-0 sm:row-span-2">
+        <AutoOptionsForm auto={auto} builder={builder} nameOf={nameOf} />
       </div>
+      <section
+        aria-label="Best builds"
+        className={cn(PANEL, "@container sm:col-start-2 sm:row-start-1")}
+      >
+        <h2
+          ref={headline}
+          tabIndex={-1}
+          className={cn(
+            "rounded-[var(--radius)] text-15 font-semibold leading-snug",
+            !stopped && curve.length !== 1 && "@max-[23rem]:min-h-[2lh]",
+            focusRing,
+          )}
+        >
+          {headlineOf(run, curve)}
+        </h2>
+        {run.error !== null ? (
+          <div role="alert" className="mt-3 text-sm">
+            <p className="text-[var(--color-destructive)]">{run.error}</p>
+            <Button
+              variant="secondary"
+              className="mt-3 h-11"
+              onClick={() => {
+                run.retry();
+                toHeadline();
+              }}
+            >
+              Try again
+            </Button>
+          </div>
+        ) : failure !== null ? (
+          <AutoRefusal
+            failure={failure}
+            auto={auto}
+            hasProfile={gate !== null}
+            nameAt={(path) => nameOf(builder.attachments[path] ?? "")}
+            dispatch={builder.dispatch}
+            onActed={toHeadline}
+          />
+        ) : (
+          <>
+            <p className="text-13 text-[var(--color-muted-foreground)]">
+              {aboutOf(run, curve)}
+              <span className="@min-[22.5rem]:hidden">
+                {" "}
+                Recoil runs up the side, lowest at the top.
+              </span>
+            </p>
+            {(!run.done || picks.length > 0) && (
+              <Picks picks={picks} chosen={chosen?.key ?? null} onPick={auto.select} />
+            )}
+            <CurveChart
+              curve={curve}
+              yours={{
+                ergonomics: shownErgonomics(spec.ergonomics),
+                recoil: spec.verticalRecoil,
+              }}
+              selected={chosen?.key ?? null}
+              onSelect={auto.select}
+            />
+            {run.done && missed > 0 && (
+              <p className="mt-2 text-13 text-[var(--color-worse)]">
+                {missed === 1 ? "One search" : `${missed} searches`} ran out of time, so
+                {curve.length > 0 ? " the chart has gaps" : " there is nothing to show"}. Locking
+                more parts makes {missed === 1 ? "it" : "them"} quicker.
+              </p>
+            )}
+          </>
+        )}
+      </section>
       {(waiting || details !== undefined) && (
         <section
           aria-label="The build you picked"
-          className={cn(PANEL, "max-sm:order-2 lg:top-4 lg:[@media(min-height:44rem)]:sticky")}
+          className={cn(
+            PANEL,
+            "sm:col-start-1 sm:row-start-3 lg:top-4 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:[@media(min-height:44rem)]:sticky",
+          )}
         >
           {chosen === undefined || details === undefined ? (
             <>
-              <h2 className={HEADING}>Balanced</h2>
-              <p className="mt-1 text-13 text-[var(--color-muted-foreground)]">
-                It shows here once every build is in. Pick a point to see one sooner.
+              <h2 className={HEADING}>A build against yours</h2>
+              <p className="mt-1 min-h-[2lh] text-13 text-[var(--color-muted-foreground)]">
+                One shows here once every build is in.
+                {curve.length > 0 && " Pick a point to see one sooner."}
               </p>
               <Skeleton rows={6} height="1.25rem" className="mt-3" />
               <Skeleton rows={3} height="2.75rem" className="mt-5" />
@@ -210,6 +202,25 @@ export function AutoPage({
           )}
         </section>
       )}
+      {(waiting || details !== undefined) && (
+        <section
+          aria-label="Parts in this build"
+          className={cn(
+            PANEL,
+            "@container sm:col-start-2 sm:row-span-2 sm:row-start-2 lg:row-span-1",
+          )}
+        >
+          <h2 className={HEADING}>Parts in this build</h2>
+          <p className="text-13 text-[var(--color-muted-foreground)]">
+            Next to each part: what it does to ergonomics and to recoil.
+          </p>
+          {details === undefined ? (
+            <Skeleton rows={6} height="2.75rem" className="mt-3" />
+          ) : (
+            <AutoParts rows={details.rows} parts={parts} locked={builder.locked} />
+          )}
+        </section>
+      )}
     </div>
   );
 }
@@ -221,6 +232,7 @@ function detailsOf(
   spec: WeaponSpec,
   pricesReady: boolean,
   { attachments, spec: theirs }: AutoPoint,
+  leaveOut: readonly string[],
 ) {
   const { gate, weaponPresets: presets, availabilityById } = builder;
   const mine = builder.resolved?.attachments ?? builder.attachments;
@@ -244,7 +256,11 @@ function detailsOf(
     same:
       paths.length === Object.keys(mine).length &&
       paths.every((path) => mine[path] === attachments[path]),
-    stripped: strippedKinds(mine, [{ attachments }]),
+    // What the player left out is off because they said so.
+    stripped: strippedKinds(
+      Object.fromEntries(Object.entries(mine).filter(([, id]) => !leaveOut.includes(id))),
+      [{ attachments }],
+    ),
   };
 }
 
@@ -254,16 +270,15 @@ const TO_COME = ["Lowest recoil", "Balanced", "Highest ergonomics"];
 /** The builds worth a name, each a button that picks it. */
 function Picks({
   picks,
-  done,
   chosen,
   onPick,
 }: {
+  /** Empty until the run ends. */
   picks: readonly AutoPick[];
-  done: boolean;
   chosen: string | null;
   onPick: (key: string) => void;
 }) {
-  const tiles = done ? picks : TO_COME.map((label) => ({ label, point: null }));
+  const tiles = picks.length > 0 ? picks : TO_COME.map((label) => ({ label, point: null }));
   return (
     <div
       role="group"

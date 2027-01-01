@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { UseBuilderStateResult } from "../useBuilderState.js";
 import { AutoOptionsForm } from "./auto-options-form.js";
@@ -13,7 +13,7 @@ afterEach(cleanup);
 const part = (id: string) => ({ id, shortName: id, name: `Part ${id}` });
 
 /** The form with these options set, on a gun that takes `count` parts: p0, p1 and so on. */
-function setup(over: Partial<AutoOptions>, count: number) {
+function setup(over: Partial<AutoOptions>, count: number, magazines: readonly number[] = [30]) {
   const options: AutoOptions = {
     suppressor: false,
     light: false,
@@ -35,7 +35,8 @@ function setup(over: Partial<AutoOptions>, count: number) {
       light: false,
       foregrip: false,
       sights: ["irons"],
-      magazines: [30],
+      magazines,
+      anyMagazine: true,
     },
     reachable: Array.from({ length: count }, (_, i) => part(`p${i}`)),
     budget: null,
@@ -73,6 +74,16 @@ describe("AutoOptionsForm", () => {
     for (const radio of screen.getAllByRole("radio")) expect(radio).not.toBeChecked();
     await user.click(screen.getAllByRole("radio", { name: "Any" })[0]!);
     expect(change.mock.calls[0]![0](options).sight).toBe("any");
+  });
+
+  it("lets a gun with small magazines only be asked for one again", async () => {
+    const { user, change, options } = setup({}, 0, []);
+    const magazine = screen.getByRole("group", { name: "Magazine, at least" });
+    await user.click(within(magazine).getByRole("radio", { name: "Any" }));
+    expect(change.mock.calls[0]![0](options).magazine).toBe(0);
+    cleanup();
+    setup({ magazine: 0 }, 0, []);
+    expect(screen.queryByRole("group", { name: "Magazine, at least" })).not.toBeInTheDocument();
   });
 
   it("says when a search finds nothing, and how many more there are", async () => {

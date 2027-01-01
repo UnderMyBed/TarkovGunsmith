@@ -38,6 +38,8 @@ const ANSWERS = [
   found(mix(0.9), 20, 54),
   late(level(50)),
 ];
+/** The same with no search out of time. */
+const SETTLED = ANSWERS.slice(0, -1);
 const CURVE = curveOf(ANSWERS);
 
 describe("the curve", () => {
@@ -111,10 +113,14 @@ describe("what the page says", () => {
 
   it("says where the run is, or why it has nothing", () => {
     expect(headlineOf(run(ANSWERS, { done: false }), CURVE)).toBe("Working out the best builds");
-    expect(headlineOf(run(ANSWERS), CURVE)).toBe(
+    expect(headlineOf(run(SETTLED), CURVE)).toBe(
       "3 best builds, from least recoil to most ergonomics",
     );
-    expect(headlineOf(run(ANSWERS), CURVE.slice(0, 1))).toBe("One build is best at both");
+    expect(headlineOf(run(SETTLED), CURVE.slice(0, 1))).toBe("One build is best at both");
+    expect(headlineOf(run(ANSWERS), CURVE.slice(0, 1))).toBe("One build found");
+    expect(headlineOf(run(ANSWERS), CURVE)).toBe(
+      "3 builds found, from least recoil to most ergonomics",
+    );
     const whole = run([late(mix(ERGONOMICS_END)), late(level(20))]);
     expect(headlineOf(whole, [])).toBe("The search ran out of time");
     expect(timeoutsOf(whole)).toBe(2);

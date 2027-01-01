@@ -170,7 +170,7 @@ describe("useBuilderState and presets", () => {
     expect(result.current.attachments).toEqual(DEFAULT.attachments);
     expect(result.current.orphaned).toEqual(["gone"]);
 
-    act(() => result.current.dispatch({ type: "dismissOrphaned" }));
+    act(() => void result.current.dispatch({ type: "dismissOrphaned" }));
     expect(result.current.orphaned).toEqual([]);
   });
 
@@ -206,9 +206,11 @@ describe("useBuilderState undo", () => {
       useBuilderState(args({ initial: opened(WEAPON, { mod_muzzle: "mod-muzzle" }) })),
     );
     expect(result.current.undo).toBeNull();
-    act(() => result.current.dispatch({ type: "fit", path: "mod_stock", itemId: "mod-stock" }));
-    act(() => result.current.dispatch({ type: "toggleLock", path: "mod_stock" }));
-    act(() => result.current.dispatch({ type: "takeOff", path: "mod_muzzle" }));
+    act(
+      () => void result.current.dispatch({ type: "fit", path: "mod_stock", itemId: "mod-stock" }),
+    );
+    act(() => void result.current.dispatch({ type: "toggleLock", path: "mod_stock" }));
+    act(() => void result.current.dispatch({ type: "takeOff", path: "mod_muzzle" }));
     expect(result.current.aside.map((p) => p.itemId)).toEqual(["mod-muzzle"]);
 
     act(() => result.current.undo?.());

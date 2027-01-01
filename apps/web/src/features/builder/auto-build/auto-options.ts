@@ -50,6 +50,8 @@ export interface Offered {
   readonly foregrip: boolean;
   readonly sights: readonly Sight[];
   readonly magazines: readonly (typeof MAGAZINE_STEPS)[number][];
+  /** It takes a magazine of some size, so one can be asked for even with no sizes to offer. */
+  readonly anyMagazine: boolean;
 }
 
 /** One must-have, as the solver and a refusal read it. */
@@ -141,6 +143,7 @@ export function offeredFor(
       (sight === "irons" ? withoutOptics : reachable).some((p) => sightOf(p, kinds) === sight),
     ),
     magazines: MAGAZINE_STEPS.filter((n) => n > 0 && reachable.some((p) => holds(p, n))),
+    anyMagazine: reachable.some((p) => holds(p, 0)),
   };
 }
 

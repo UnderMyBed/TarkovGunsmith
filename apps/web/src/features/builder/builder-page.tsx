@@ -16,7 +16,11 @@ import { writeSides, type CompareSide } from "./compare/compare-sides.js";
 import { PricesLine } from "./prices-line.js";
 import { PresetSelect } from "./preset-select.js";
 import { QuestNameProvider } from "./quest-names.js";
-import { useBuilderState, type OpenedBuild } from "./useBuilderState.js";
+import {
+  useBuilderState,
+  type OpenedBuild,
+  type UseBuilderStateResult,
+} from "./useBuilderState.js";
 import { useSaveMetadata } from "./useSaveMetadata.js";
 import { useShareBuild } from "./useShareBuild.js";
 
@@ -60,9 +64,9 @@ export function BuilderPage({
   const shareBuild = useShareBuild({ build: builder.selectedWeapon ? builder.currentBuild : null });
   const [sharing, setSharing] = useState(false);
   const [undone, setUndone] = useState("");
-  /** The parts Auto build put on, until they are undone. */
-  const [applied, setApplied] = useState<Readonly<Record<string, string>> | null>(null);
-  const isApplied = applied !== null && sameParts(applied, builder.attachments);
+  /** The build as Auto build left it, until anything about it changes: Undo takes back just that. */
+  const [applied, setApplied] = useState<UseBuilderStateResult["workbench"] | null>(null);
+  if (applied !== null && applied !== builder.workbench) setApplied(null);
   const weapon = builder.selectedWeapon;
   const navigate = useNavigate();
   const compareWith = (right: CompareSide | null) => {
@@ -166,7 +170,6 @@ export function BuilderPage({
                   disabled={builder.undo === null}
                   onClick={() => {
                     builder.undo?.();
-                    setApplied(null);
                     setUndone(`Change undone. ${builder.undoSteps - 1} left to undo.`);
                   }}
                 >
@@ -193,20 +196,20 @@ export function BuilderPage({
             <p
               role="status"
               className={
-                isApplied && !auto ? "text-sm text-[var(--color-primary-text)]" : "sr-only"
+                applied !== null && !auto ? "text-sm text-[var(--color-primary-text)]" : "sr-only"
               }
             >
-              {isApplied && !auto
+              {applied !== null && !auto
                 ? "Your build is now the one you picked. Undo takes it back."
                 : undone}
             </p>
             <ProfileNotice />
             {builder.bench && builder.spec ? (
               <Views
+                id={id}
                 auto={auto}
                 onUse={(attachments) => {
-                  builder.dispatch({ type: "replaceAll", attachments });
-                  setApplied(attachments);
+                  setApplied(builder.dispatch({ type: "replaceAll", attachments }));
                   closeAuto();
                 }}
                 builder={builder}
@@ -245,11 +248,15 @@ export function BuilderPage({
 
 /**
  * The bench, or Auto build. What is asked of Auto build lives here, above both, so a trip to the
- * build and back keeps it.
+ * build and back keeps what was found.
  */
-function Views({ auto, ...props }: Omit<AutoPageProps, "auto"> & { auto: boolean }) {
+function Views({
+  id,
+  auto,
+  ...props
+}: Omit<AutoPageProps, "auto"> & { id: string; auto: boolean }) {
   const { builder, bench, spec, onNewBuild } = props;
-  const state = useAutoOptions(builder, bench, auto);
+  const state = useAutoOptions(builder, bench, auto, id);
   return (
     <>
       {/* Here before Auto build opens, so its first line is a change a screen reader says. */}
@@ -272,13 +279,6 @@ function Views({ auto, ...props }: Omit<AutoPageProps, "auto"> & { auto: boolean
     </>
   );
 }
-
-const sameParts = (
-  a: Readonly<Record<string, string>>,
-  b: Readonly<Record<string, string>>,
-): boolean =>
-  Object.keys(a).length === Object.keys(b).length &&
-  Object.entries(a).every(([path, id]) => b[path] === id);
 
 /**
  * Saves the build whenever it differs from what is stored. The build the page opened with counts

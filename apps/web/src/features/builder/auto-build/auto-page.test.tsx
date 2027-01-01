@@ -11,6 +11,8 @@ import { LL2_PROFILE, M4A1, M4A1_24 } from "../../../test/m4a1-24.js";
 import { renderRoute } from "../../../test/render-route.js";
 import { saveTestBuild, setTestProfile } from "../../../test/saved-build.js";
 import { readSavedBuild, readSavedBuilds } from "../../builds/saved-builds.js";
+import { ERGONOMICS_END, type AutoAnswer } from "./goals.js";
+import { optionsThisVisit } from "./use-auto-options.js";
 import type { AutoBuildReply, AutoBuildRequest } from "./auto-build-protocol.js";
 
 /* The Auto build page, through the real `/builds/:id?view=auto` route and the real solver. jsdom has no
@@ -21,14 +23,20 @@ interface Asked {
   breaks: boolean;
   /** What the first goal is answered with, in place of solving. */
   failure: OptimizationResult | null;
+  /** Given in place of solving. */
+  answers: AutoAnswer[] | null;
   /** Gives every answer but never says it is done. */
   unfinished: boolean;
+  /** Replies for the worker that was asked last. */
+  send: (reply: AutoBuildReply) => void;
 }
 const asked = vi.hoisted((): Asked => ({
   requests: [],
   breaks: false,
   failure: null,
+  answers: null,
   unfinished: false,
+  send: () => {},
 }));
 vi.mock("./auto-build-worker.js", async () => {
   const { answerAutoBuild } = await import("./auto-build-protocol.js");
@@ -42,6 +50,7 @@ vi.mock("./auto-build-worker.js", async () => {
           asked.requests.push(request);
           setTimeout(() => {
             if (stopped) return;
+            asked.send = (data) => worker.onmessage?.({ data });
             const post = (data: AutoBuildReply) => {
               if (!asked.unfinished || data.type !== "done") worker.onmessage?.({ data });
             };
@@ -49,6 +58,9 @@ vi.mock("./auto-build-worker.js", async () => {
             else if (asked.failure !== null) {
               const goal = { type: "blend", recoilWeight: 0.5 } as const;
               post({ type: "answer", goal, result: asked.failure });
+              post({ type: "done" });
+            } else if (asked.answers !== null) {
+              for (const answer of asked.answers) post({ type: "answer", ...answer });
               post({ type: "done" });
             } else answerAutoBuild(request, post);
           });
@@ -70,6 +82,7 @@ beforeEach(() => {
   asked.requests = [];
   asked.breaks = false;
   asked.failure = null;
+  asked.answers = null;
   asked.unfinished = false;
   pricesFail = false;
   setTestProfile(LL2_PROFILE);
@@ -77,6 +90,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  optionsThisVisit.clear();
   vi.restoreAllMocks();
   localStorage.clear();
   sessionStorage.clear();
@@ -136,6 +150,22 @@ const chips = () =>
     .map((b) => b.textContent);
 const needs = (at: number) => asked.requests.at(at)!.input.constraints.needs;
 
+/** An answer with these figures, and the parts of the M4A1 less `without`. */
+const answer = (ergonomics: number, verticalRecoil: number, without = ""): AutoAnswer => ({
+  goal: { type: "level", minErgonomics: ergonomics },
+  result: {
+    ok: true,
+    build: {
+      attachments: Object.fromEntries(Object.entries(M4A1_24).filter(([path]) => path !== without)),
+    },
+    stats: { ergonomics, verticalRecoil, horizontalRecoil: 200, accuracy: 2, weight: 4 },
+  } as unknown as OptimizationResult,
+});
+const LATE: AutoAnswer = {
+  goal: { type: "blend", recoilWeight: ERGONOMICS_END },
+  result: { ok: false, reason: "timeout" },
+};
+
 const conflict = (over: object): OptimizationResult => ({
   ok: false,
   reason: "needs-conflict",
@@ -183,6 +213,30 @@ describe("the way in and out", () => {
     await user.click(cardFor("Magazine:"));
     await user.click(screen.getByRole("button", { name: "Take off" }));
     expect(screen.queryByText(/^Your build is now/)).not.toBeInTheDocument();
+    // Nor again when the build comes back to those parts.
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.queryByText(/^Your build is now/)).not.toBeInTheDocument();
+  });
+
+  it("stops saying Undo takes it back once a part is locked, which Undo would take back", async () => {
+    const { user } = await open();
+    await user.click(await pick("Highest ergonomics"));
+    await user.click(use());
+    await screen.findByText(/^Your build is now/);
+    await user.click(cardFor("Magazine:"));
+    await user.click(screen.getByRole("button", { name: /^Lock / }));
+    expect(screen.queryByText(/^Your build is now/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the options through Compare and back", async () => {
+    const { user, router } = await open();
+    await pick("Balanced");
+    await user.click(options().getByRole("switch", { name: "Suppressor" }));
+    await pick("Balanced");
+    await user.click(result().getByRole("button", { name: "Compare with mine" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/builder/compare"));
+    act(() => router.history.back());
+    expect(await screen.findByRole("switch", { name: "Suppressor" })).not.toBeChecked();
   });
 
   it.each(["button", "browser"])(
@@ -283,6 +337,57 @@ describe("what it found", () => {
     expect(use()).toBeEnabled();
   });
 
+  it("promises no build, and no point to pick, before there are any", async () => {
+    asked.answers = [];
+    asked.unfinished = true;
+    await open();
+    await waitFor(() => expect(asked.requests).toHaveLength(1));
+    expect(result().getByRole("heading")).not.toHaveTextContent("Balanced");
+    expect(screen.queryByText(/Pick (a|any) point/)).not.toBeInTheDocument();
+    await waitFor(() => asked.send({ type: "answer", ...answer(50, 60) }));
+    expect(await result().findByText(/Pick a point/)).toBeInTheDocument();
+  });
+
+  it("keeps the picked build on show until the run ends, when a later one beats it", async () => {
+    asked.answers = [answer(50, 60), answer(40, 50, "mod_magazine")];
+    asked.unfinished = true;
+    const { user } = await open();
+    await waitFor(() => expect(points()).toHaveLength(2));
+    points()[1]!.focus();
+    await user.keyboard("{Enter}");
+    expect(figure("Ergonomics")[1]).toHaveTextContent(/^50/);
+    act(() => asked.send({ type: "answer", ...answer(60, 55, "mod_stock") }));
+    expect(points()).toHaveLength(2);
+    expect(figure("Ergonomics")[1]).toHaveTextContent(/^50/);
+    act(() => asked.send({ type: "done" }));
+    expect(figure("Ergonomics")[1]).toHaveTextContent(/^60/);
+  });
+
+  it("forgets the pick when the options change", async () => {
+    const { user } = await open();
+    await user.click(await pick("Lowest recoil"));
+    await user.click(options().getByRole("switch", { name: "Only parts I can buy" }));
+    await user.click(options().getByRole("switch", { name: "Only parts I can buy" }));
+    expect(await pick("Balanced")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("calls nothing the best when a search ran out of time", async () => {
+    asked.answers = [answer(50, 60), LATE];
+    await open();
+    expect(await best().findByRole("heading", { name: "One build found" })).toBeInTheDocument();
+    expect(best().queryByText(/No other build|Nothing beats/)).not.toBeInTheDocument();
+    expect(best().getByText(/^One search ran out of time/)).toBeInTheDocument();
+    expect(result().getByRole("heading")).not.toHaveTextContent(/best/i);
+  });
+
+  it("offers no picks when every search ran out of time", async () => {
+    asked.answers = [LATE];
+    await open();
+    await best().findByRole("heading", { name: "The search ran out of time" });
+    expect(best().queryByText(/No other build|Nothing beats|Pick any/)).not.toBeInTheDocument();
+    expect(best().queryByRole("group", { name: "Builds to start from" })).not.toBeInTheDocument();
+  });
+
   it("picks the first build there is when none is balanced", async () => {
     saveTestBuild({ weaponId: PM, attachments: PM_PARTS });
     await open();
@@ -341,6 +446,31 @@ describe("what it found", () => {
     );
     await waitFor(() => expect(use()).toBeInTheDocument());
     expect(screen.queryByText(/leaves your magazine off/)).not.toBeInTheDocument();
+  });
+
+  it("doesn't offer to lock a part the player left out", async () => {
+    saveTestBuild({ weaponId: PM, attachments: PM_PARTS });
+    asked.failure = conflict({ needs: [1] });
+    const { user } = await open();
+    const ask = await best().findByRole("button", { name: "Don't ask for a magazine" });
+    asked.failure = null;
+    await user.click(ask);
+    await screen.findByText(/^This one leaves your magazine off/);
+    await user.type(options().getByRole("searchbox"), "90-93");
+    await user.click(options().getAllByRole("button", { name: /^Leave out / })[0]!);
+    await waitFor(() => expect(use()).toBeInTheDocument());
+    expect(asked.requests.at(-1)!.input.constraints.excluded).toContain(PM_PARTS.mod_magazine);
+    expect(result().queryByRole("button", { name: /^Lock/ })).not.toBeInTheDocument();
+  });
+
+  it("chooses nothing when the run breaks part way", async () => {
+    asked.answers = [answer(50, 60)];
+    asked.unfinished = true;
+    await open();
+    await waitFor(() => expect(points()).toHaveLength(1));
+    act(() => asked.send({ type: "error", message: "It broke." }));
+    expect(best().getByRole("alert")).toHaveTextContent("It broke.");
+    expect(screen.queryByRole("region", { name: "The build you picked" })).not.toBeInTheDocument();
   });
 
   it("offers another try when the solver breaks", async () => {
@@ -490,6 +620,26 @@ describe("what it is asked for", () => {
     await user.click(options().getByRole("button", { name: "Leave out PMAG D60" }));
     expect(chips()).toEqual(["Leave out PMAG D60"]);
     expect(readSavedBuild("mine")!.locked).toEqual([]);
+  });
+});
+
+describe("a part left out, then locked", () => {
+  it("is kept, wherever the lock came from", async () => {
+    const { user } = await open();
+    await pick("Balanced");
+    await user.type(options().getByRole("searchbox"), "pmag d60");
+    await user.click(options().getByRole("button", { name: "Leave out PMAG D60" }));
+    expect(chips()).toEqual(["Leave out PMAG D60"]);
+    await user.click(back());
+    await user.click(await waitFor(() => cardWith("PMAG D60")));
+    await user.click(screen.getByRole("button", { name: "Lock PMAG D60" }));
+    await user.click(autoButton());
+    await pick("Balanced");
+    expect(chips()).toEqual(["Keep PMAG D60"]);
+    expect(asked.requests.at(-1)!.input.constraints.excluded?.size).toBe(0);
+    // Unlocking it does not leave it out again.
+    await user.click(options().getByRole("button", { name: "Keep PMAG D60, remove" }));
+    expect(options().queryByRole("list", { name: "Kept and left out" })).not.toBeInTheDocument();
   });
 });
 

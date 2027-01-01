@@ -41,9 +41,10 @@ export interface AutoOptionsState {
   readonly budget: number | null;
   /** What is typed as a budget is no amount, so nothing is limited. */
   readonly budgetUnread: boolean;
-  /** The key of the build the player picked, or `null` until they pick one. */
-  readonly selected: string | null;
-  readonly setSelected: (key: string | null) => void;
+  /** The build the player picked from this run, or `null` until they pick one. */
+  readonly selected: AutoPoint | null;
+  /** Picks a build of {@link curve} by its key. */
+  readonly select: (key: string) => void;
 }
 
 /**
@@ -65,9 +66,12 @@ export function parseBudget(text: string): number | null {
 
 const NO_ASKS: readonly Ask[] = [];
 
+/** What was last asked for each build, by its id, until the page is reloaded. */
+export const optionsThisVisit = new Map<string, AutoOptions>();
+
 /**
- * What the player asks of Auto build and what it found, kept for as long as the caller is on
- * screen. The options start from the build as it is when Auto build is first `open`, and it solves
+ * What the player asks of Auto build and what it found. The answers last for as long as the caller
+ * is on screen, the options for the visit. They start from the build as it is when Auto build is first `open`, and it solves
  * only while it is. Only the gun, the locked parts and the options are searched with, so changing a
  * part that is not locked asks nothing again.
  */
@@ -75,10 +79,11 @@ export function useAutoOptions(
   builder: UseBuilderStateResult,
   bench: BenchParts,
   open: boolean,
+  id: string,
 ): AutoOptionsState {
   const kinds = usePartKinds();
   const [options, setOptions] = useState<AutoOptions | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ input: AutoBuildInput; point: AutoPoint } | null>(null);
 
   const presets = builder.weaponPresets;
   const pricesReady = builder.prices.state === "ready";
@@ -90,8 +95,20 @@ export function useAutoOptions(
   // What the player can get is not known before prices are: an item nobody lists can't be bought.
   if (options === null && open && kinds !== undefined && builder.prices.state !== "loading") {
     const build = builder.resolved?.attachments ?? builder.attachments;
-    setOptions(optionsFrom(build, reachable, kinds, builder.gate, { ...bench, presets }));
+    setOptions(
+      optionsThisVisit.get(id) ??
+        optionsFrom(build, reachable, kinds, builder.gate, { ...bench, presets }),
+    );
   }
+  // A locked part is kept, wherever it was locked, so it is no longer one to leave out.
+  const lockedIds = builder.locked.map((path) => builder.attachments[path]);
+  if (options?.leaveOut.some((part) => lockedIds.includes(part))) {
+    const leaveOut = options.leaveOut.filter((part) => !lockedIds.includes(part));
+    setOptions({ ...options, leaveOut });
+  }
+  useEffect(() => {
+    if (options !== null) optionsThisVisit.set(id, options);
+  }, [id, options]);
 
   const budgetText = options?.budgetText ?? "";
   const typed = parseBudget(budgetText);
@@ -155,7 +172,11 @@ export function useAutoOptions(
     pricesReady,
     budget,
     budgetUnread: budgetText.trim() !== "" && typed === null,
-    selected,
-    setSelected,
+    // A build is picked from one run: asking for something else lets go of it.
+    selected: picked !== null && picked.input === input ? picked.point : null,
+    select: (key) => {
+      const point = curve.find((p) => p.key === key);
+      if (point !== undefined && input !== null) setPicked({ input, point });
+    },
   };
 }

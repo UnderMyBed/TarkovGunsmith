@@ -165,24 +165,22 @@ test.describe("Auto build", () => {
 
   test("works in the background: the page answers, and leaving stops it", async ({ page }) => {
     await startBuild(page);
-    // On the captured data every search takes milliseconds, so the worker's script is held.
-    let release: () => void = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    let requested = 0;
-    await page.route(/\/assets\/auto-build\.worker-[^/]+\.js$/, async (route) => {
-      requested++;
-      await held;
-      await route.continue().catch(() => {});
-    });
+    // On the captured data every search takes milliseconds, so the first worker never answers.
+    const script = /\/assets\/auto-build\.worker-[^/]+\.js$/;
+    await page.route(script, (route) =>
+      route.fulfill({ contentType: "text/javascript", body: "self.onmessage = () => {};" }),
+    );
     await page.getByRole("button", { name: "Auto build", exact: true }).click();
     await expect(
       page.getByRole("status").filter({ hasText: "Working out the best builds" }),
     ).toBeAttached();
-    await expect.poll(() => requested).toBe(1);
+    const solvers = () => page.workers().filter((w) => script.test(w.url()));
+    await expect.poll(() => solvers().length).toBe(1);
 
     await page.getByRole("button", { name: "Back to the build" }).click();
     await expect(page.getByRole("searchbox")).toBeVisible();
-    release();
+    await expect.poll(() => solvers().length).toBe(0);
+    await page.unroute(script);
     await openAutoBuild(page);
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
@@ -214,9 +212,11 @@ test.describe("Auto build", () => {
     await expectFitted(page, 24);
   });
 
-  test("Compare opens the pick next to yours", async ({ page }) => {
+  test("Compare opens the pick next to yours, and Back keeps what was asked", async ({ page }) => {
     await openM4A1With24Parts(page);
     await openAutoBuild(page);
+    await autoPanel(page, "options").getByRole("switch", { name: "Foregrip" }).uncheck();
+    await expectAutoBuilds(page);
     await autoPick(page, "Highest ergonomics").click();
     await autoPanel(page, "result").getByRole("button", { name: "Compare with mine" }).click();
     await expect(page).toHaveURL(/\/builder\/compare$/);
@@ -232,5 +232,11 @@ test.describe("Auto build", () => {
         .getByRole("row")
         .filter({ has: page.getByRole("rowheader", { name: "Ergonomics" }) }),
     ).toContainText(/[\d.]+ better/);
+
+    await page.goBack();
+    await expectAutoBuilds(page);
+    await expect(
+      autoPanel(page, "options").getByRole("switch", { name: "Foregrip" }),
+    ).not.toBeChecked();
   });
 });

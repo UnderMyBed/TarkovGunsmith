@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AttachablePart } from "@tarkov/data";
 import { Button, Input, cn, focusRing } from "@tarkov/ui";
 import { PartPicture } from "../bench/part-picture.js";
@@ -39,6 +39,11 @@ export function AutoOptionsForm({
   const kept = new Set([...lockedIds, ...(options?.keep ?? [])]);
   const sights = offered?.sights ?? [];
   const magazines = offered?.magazines ?? [];
+  // With no sizes to choose from "Any" is no choice, unless no magazine is asked for: then it is
+  // the way to ask again, and it stays once pressed.
+  const [dropped, setDropped] = useState(false);
+  if (options?.magazine === null && !dropped) setDropped(true);
+  const showMagazine = magazines.length > 0 || (offered?.anyMagazine === true && dropped);
 
   return (
     <div className="grid min-w-0 content-start gap-3">
@@ -49,7 +54,7 @@ export function AutoOptionsForm({
         <div className="min-w-0">
           <h2 className="text-sm font-semibold">Must have</h2>
           <p className="text-13 text-[var(--color-muted-foreground)]">
-            {off ? "Waiting for prices" : summaryOf(options, auto.budget, kept.size)}
+            {off ? "Waiting for prices" : unbroken(summaryOf(options, auto.budget, kept.size))}
           </p>
         </div>
         <Button
@@ -74,7 +79,8 @@ export function AutoOptionsForm({
           (offered.suppressor ||
             offered.light ||
             offered.foregrip ||
-            sights.length + magazines.length > 0) && (
+            sights.length > 0 ||
+            showMagazine) && (
             <div>
               <h2 className={HEADING}>What it must have</h2>
               <div className="mt-1.5">
@@ -118,7 +124,7 @@ export function AutoOptionsForm({
                   onChange={(sight) => set({ sight })}
                 />
               )}
-              {magazines.length > 0 && (
+              {showMagazine && (
                 <Choice
                   legend="Magazine, at least"
                   choices={([0, ...magazines] as const).map((value) => ({
@@ -170,6 +176,15 @@ export function AutoOptionsForm({
     </div>
   );
 }
+
+/** A list in words that only breaks between its items, never inside "2–5× sight". */
+const unbroken = (list: string) =>
+  list.split(", ").map((item, i) => (
+    <Fragment key={item}>
+      {i > 0 && ", "}
+      <span className="whitespace-nowrap">{item}</span>
+    </Fragment>
+  ));
 
 /** What to spend at most. An empty field is no limit. */
 function Spend({
@@ -295,7 +310,7 @@ function PartChoice({
   );
 
   return (
-    <div className="min-w-0">
+    <div className="@container min-w-0">
       <h2 className={HEADING}>
         <label htmlFor={id}>Parts to keep or leave out</label>
       </h2>
@@ -318,15 +333,20 @@ function PartChoice({
           {found.length === 0 && (
             <p className="text-[var(--color-muted-foreground)]">No part this gun takes matches.</p>
           )}
-          <ul aria-label="Parts found">
+          {/* Scrolls by itself, so a search leaves the page its height. Every row has a button,
+              which is how the keyboard gets there. */}
+          <ul
+            aria-label="Parts found"
+            className="max-h-[12.5rem] overflow-y-auto overscroll-contain px-0.5"
+          >
             {found.slice(0, SHOWN).map((part) => (
               <li
                 key={part.id}
-                className="grid grid-cols-[40px_minmax(0,1fr)] gap-x-2.5 gap-y-1.5 border-t border-[var(--color-border)] py-2"
+                className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1 border-t border-[var(--color-border)] py-1.5 @min-[20rem]:grid-cols-[40px_minmax(0,1fr)_auto]"
               >
-                <PartPicture itemId={part.id} className="h-8 p-0.5" />
-                <span className="self-center break-words leading-tight">{part.name}</span>
-                <span className="col-span-2 flex gap-1.5">
+                <PartPicture itemId={part.id} className="h-8 self-start p-0.5" />
+                <span className="break-words text-12 leading-tight">{part.name}</span>
+                <span className="col-start-2 flex gap-1.5 @min-[20rem]:col-start-3">
                   <Toggle
                     on={kept.has(part.id)}
                     disabled={disabled || (full && !kept.has(part.id))}
@@ -390,7 +410,7 @@ function Toggle({
       disabled={disabled}
       onClick={() => onToggle(!on)}
       className={cn(
-        "h-8 flex-1 px-2 text-13 max-sm:h-11",
+        "h-7 px-2 text-12 max-sm:h-11",
         on &&
           "border-[var(--color-primary)] bg-[var(--color-selected)] font-semibold text-[var(--color-primary-text)]",
       )}

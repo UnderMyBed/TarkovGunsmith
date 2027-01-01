@@ -8,7 +8,7 @@ import { tinyTree } from "../../../test/tiny-tree.js";
 import type { BenchParts } from "../bench/swap-options.js";
 import type { UseBuilderStateResult } from "../useBuilderState.js";
 import type { AutoBuildReply, AutoBuildRequest } from "./auto-build-protocol.js";
-import { useAutoOptions } from "./use-auto-options.js";
+import { optionsThisVisit, useAutoOptions } from "./use-auto-options.js";
 
 const KINDS = {
   suppressor: new Set(["can"]),
@@ -44,6 +44,7 @@ vi.mock("./auto-build-worker.js", () => ({
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   cleanup();
+  optionsThisVisit.clear();
   workers.length = 0;
   vi.useRealTimers();
 });
@@ -77,7 +78,7 @@ const builderWith = (over: object = {}) =>
   }) as unknown as UseBuilderStateResult;
 
 function setup(initial: { builder: UseBuilderStateResult; open: boolean }) {
-  const hook = renderHook(({ builder, open }) => useAutoOptions(builder, bench, open), {
+  const hook = renderHook(({ builder, open }) => useAutoOptions(builder, bench, open, "mine"), {
     initialProps: initial,
   });
   const reply = (minErgonomics: number) =>

@@ -108,6 +108,7 @@ describe("offeredFor", () => {
       foregrip: true,
       sights: ["irons", "reddot", "mid", "far"],
       magazines: [30, 40, 60],
+      anyMagazine: true,
     });
   });
   it("does not offer iron sights that only sit on an optic", () => {
@@ -123,6 +124,7 @@ describe("offeredFor", () => {
       foregrip: false,
       sights: [],
       magazines: [],
+      anyMagazine: true,
     });
   });
 });
@@ -362,6 +364,7 @@ describe("on the captured guns", () => {
       foregrip: false,
       sights: [],
       magazines: [],
+      anyMagazine: true,
     });
   });
 });
