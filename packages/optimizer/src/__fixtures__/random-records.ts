@@ -322,6 +322,23 @@ export function withLocks(c: RecordsCase, rnd: () => number): RecordsCase {
   return { ...c, input: { ...c.input, objective, constraints } };
 }
 
+/**
+ * `c` with up to three needs, each a random set of parts, and half the time one or two parts
+ * left out.
+ */
+export function withWishes(c: RecordsCase, rnd: () => number): RecordsCase {
+  const int = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
+  const some = (n: number) =>
+    new Set(Array.from({ length: n }, () => c.input.parts[int(0, c.input.parts.length - 1)]!.id));
+  const needs = Array.from({ length: int(0, 3) }, () => some(int(1, 4)));
+  const constraints = {
+    ...c.input.constraints,
+    needs,
+    ...(rnd() < 0.5 ? { excluded: some(int(1, 2)) } : {}),
+  };
+  return { ...c, input: { ...c.input, constraints } };
+}
+
 export interface Judged {
   readonly rating: number;
   /** Parts whose price is unknown. */
@@ -350,6 +367,10 @@ export interface Relax {
   readonly dropPins?: ReadonlySet<string>;
   /** Locks, by path, to ignore. */
   readonly dropLocks?: ReadonlySet<string>;
+  /** Needs, by index, to ignore. */
+  readonly dropNeeds?: ReadonlySet<number>;
+  /** Allow the parts left out. */
+  readonly allowExcluded?: boolean;
 }
 
 /** What a locked part nobody prices costs: nothing. */
@@ -360,8 +381,8 @@ const UNPRICED_OFFER: BuyForEntry = offer(null, 1);
 
 /**
  * How the Builder scores this build, or `null` when it is not one the optimizer may return:
- * a conflict, an empty required slot, an orphan, a broken pin, a part no weapon path can get,
- * or over the budget. A part kept on a pin skips the availability gate: where the profile
+ * a conflict, an empty required slot, an orphan, a broken pin, a need nothing on it meets, a
+ * part left out (unless locked there), a part no weapon path can get, or over the budget. A part kept on a pin skips the availability gate: where the profile
  * cannot buy it, it is priced as a listing of unknown price, as the optimizer places it. A
  * locked part no price is known for costs nothing.
  */
@@ -404,8 +425,19 @@ export function judge(
     [...(input.constraints.lockedSlots ?? [])].filter(([at]) => !relax.dropLocks?.has(at)),
   );
   for (const [at, id] of locks) if (resolved.attachments[at] !== id) return null;
+  const { needs = [], excluded } = input.constraints;
+  const ids = resolved.placed.map((p) => p.itemId);
+  for (const [i, need] of needs.entries()) {
+    if (!relax.dropNeeds?.has(i) && !ids.some((id) => need.has(id))) return null;
+  }
+  const leftOut = (p: (typeof resolved.placed)[number]) =>
+    excluded?.has(p.itemId) === true && !locks.has(p.path);
+  if (!relax.allowExcluded && resolved.placed.some(leftOut)) return null;
+  // A pin of a part left out is ignored, whether or not the part is allowed back.
   const contradicted = (at: string, pin: string | null) =>
-    locks.has(at) || (pin === null && [...locks.keys()].some((l) => l.startsWith(`${at}/`)));
+    locks.has(at) ||
+    (pin !== null && excluded?.has(pin) === true) ||
+    (pin === null && [...locks.keys()].some((l) => l.startsWith(`${at}/`)));
   const kept = new Set<string>();
   for (const [at, pin] of relax.pins ? [] : input.constraints.pinnedSlots) {
     if (relax.dropPins?.has(at) || contradicted(at, pin)) continue;
@@ -471,7 +503,8 @@ export function unpricedPinPaths(c: RecordsCase): Set<string> {
   const paths = weaponPaths(gate, c.input.weaponItem, c.input.presets);
   const found = new Set<string>();
   for (const [at, pin] of c.input.constraints.pinnedSlots) {
-    if (c.input.constraints.lockedSlots?.has(at) === true) continue;
+    const { lockedSlots, excluded } = c.input.constraints;
+    if (lockedSlots?.has(at) === true || excluded?.has(pin ?? "") === true) continue;
     const part = pin === null ? undefined : c.catalog.get(pin);
     if (part === undefined || priceUnder(gate, part) !== null) continue;
     // A way to buy the gun prices the part only when its own price is known.

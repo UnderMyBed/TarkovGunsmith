@@ -8,6 +8,7 @@ import {
   weaponPrice,
   weaponUnobtainable,
   withLocks,
+  withWishes,
   type Judged,
   type RecordsCase,
   type Relax,
@@ -36,8 +37,31 @@ function unlocked(c: RecordsCase, kept: ReadonlySet<string> = new Set()): Relax 
   };
 }
 
+/** No budget, and nothing asked for but the left-out parts: no pins, locks or needs. */
+function bare(c: RecordsCase): Relax {
+  return { ...unlocked(c), dropNeeds: new Set((c.input.constraints.needs ?? []).keys()) };
+}
+
 /** A failure the oracle can name exactly: the reason, and for a budget failure its cause. */
 type Verdict = OptimizationReason | `infeasible-budget/${"over-budget" | "pins" | "unpriced"}`;
+
+/**
+ * Which of the needs, the locks and the left-out parts stop every build, with the pins dropped:
+ * the needs, when `exists` says one does without them; else the locks; else the needs, when one
+ * exists without either; else the left-out parts, when one exists with them allowed back.
+ */
+function trueBlame(c: RecordsCase, exists: (relax: Relax) => boolean): Verdict | null {
+  const { needs = [], excluded = new Set() } = c.input.constraints;
+  const { dropPins, dropLocks, dropNeeds } = bare(c);
+  if (needs.length > 0 && exists({ budget: true, dropPins, dropNeeds })) return "needs-conflict";
+  if (locksOf(c).size > 0 && exists({ budget: true, dropPins, dropLocks })) return "lock-conflict";
+  if (needs.length > 0 && exists(bare(c))) return "needs-conflict";
+  const back = { budget: true, allowExcluded: true };
+  if (excluded.size > 0 && (exists(back) || exists({ ...bare(c), ...back }))) {
+    return "excluded-conflict";
+  }
+  return null;
+}
 
 /**
  * The one verdict that is true of a case with no build:
@@ -49,13 +73,15 @@ type Verdict = OptimizationReason | `infeasible-budget/${"over-budget" | "pins" 
  *   - else the unpriced pins, when dropping the pinned parts nobody prices gives a build of
  *     known price;
  *   - else the pins, when dropping every pin does;
- *   - else the locks, when dropping every lock and pin does;
+ *   - else what {@link trueBlame} names, when lifting it gives a build of known price;
  *   - else unpriced: no build has a known price, pinned or not;
  * - else the pins, when a build exists once some are broken: a pinned part placed at its own
  *   pin's path as the pin would place it, and nowhere else unless the profile can get it;
- * - else the locks, when a build exists with none of them (and no pins);
- * - else a required slot, when none exists even with conflicts ignored;
+ * - else what {@link trueBlame} names, when lifting it gives a build;
+ * - else a required slot, when none exists with nothing asked for and conflicts ignored;
  * - else conflicts.
+ *
+ * Until the last two, "a build" is one that meets the needs and has no part left out.
  */
 function trueVerdict(c: RecordsCase): Verdict {
   if (weaponUnobtainable(c)) return "weapon-unavailable";
@@ -71,15 +97,15 @@ function trueVerdict(c: RecordsCase): Verdict {
       const known = (relax: Relax) => buildsUnder(c, relax).some((j) => j.unknown === 0);
       if (known({ budget: true, dropPins: unpricedPinPaths(c) })) return "pinned-unpriced";
       if (known({ budget: true, pins: true })) return "infeasible-budget/pins";
-      if (known(unlocked(c))) return "lock-conflict";
-      return "infeasible-budget/unpriced";
+      return trueBlame(c, known) ?? "infeasible-budget/unpriced";
     }
   }
   if (pinnedSlots.size > 0 && buildsUnder(c, { budget: true, pins: true }).length > 0) {
     return "pin-conflict";
   }
-  if (locksOf(c).size > 0 && buildsUnder(c, unlocked(c)).length > 0) return "lock-conflict";
-  if (buildsUnder(c, { ...unlocked(c), conflicts: true }).length === 0) {
+  const blamed = trueBlame(c, (relax) => buildsUnder(c, relax).length > 0);
+  if (blamed !== null) return blamed;
+  if (buildsUnder(c, { ...bare(c), allowExcluded: true, conflicts: true }).length === 0) {
     return "required-slot";
   }
   return "no-valid-combinations";
@@ -255,6 +281,88 @@ describe("optimize — exact against brute force, from upstream-shaped records",
     expect(tally.feasible).toBeGreaterThan(CASES * 0.3);
     for (const [kind, n] of Object.entries(tally)) {
       expect(n, `${kind} in ${JSON.stringify(tally)}`).toBeGreaterThan(10);
+    }
+  }, 120_000);
+
+  // The same oracle with needs on most weapons, and left-out parts and locks on half of them.
+  it(`meets every need without the parts left out, or says why not, on ${CASES} random weapons`, () => {
+    const rnd = prng(331);
+    const tally = {
+      feasible: 0,
+      needs: 0,
+      excluded: 0,
+      locks: 0,
+      budget: 0,
+      alone: 0,
+      together: 0,
+    };
+    const reasons = new Map<string, number>();
+    for (let t = 0; t < CASES; t++) {
+      const base = randomRecords(rnd, MAX_BUILDS);
+      if (base === null || base.builds.length < 2) continue;
+      const c = withWishes(rnd() < 0.5 ? withLocks(base, rnd) : base, rnd);
+      const { needs = [], excluded, budgetRub } = c.input.constraints;
+      let best: Judged | null = null;
+      for (const judged of buildsUnder(c, {})) {
+        if (best === null || compareJudged(judged, best) < 0) best = judged;
+      }
+      const result = optimize(c.input);
+      const label = `case ${t}`;
+      if (best !== null) {
+        expect(result.ok ? "ok" : result.reason, label).toBe("ok");
+        if (!result.ok) continue;
+        // `judge` refuses a build that misses a need or holds a part left out.
+        const mine = judge(c, result.build.attachments);
+        expect(mine, label).not.toBeNull();
+        expect(compareJudged(mine!, best), label).toBe(0);
+        tally.feasible++;
+        if (needs.length > 0) tally.needs++;
+        if (excluded !== undefined) tally.excluded++;
+        if (locksOf(c).size > 0) tally.locks++;
+        if (budgetRub !== undefined) tally.budget++;
+        continue;
+      }
+      expect(result.ok, label).toBe(false);
+      if (result.ok) continue;
+      expect(verdictOf(result), label).toBe(trueVerdict(c));
+      expect(namedPinsSuffice(c, result), `${label}: what it names suffices`).toBe(true);
+      reasons.set(verdictOf(result), (reasons.get(verdictOf(result)) ?? 0) + 1);
+      if (result.reason !== "needs-conflict") continue;
+      const priced = result.message.includes("known price");
+      const { dropPins, dropLocks } = bare(c);
+      const exists = (relax: Relax) =>
+        buildsUnder(c, relax).some((j) => !priced || j.unknown === 0);
+      const all = [...needs.keys()];
+      // The locks stay unless they too stop every build.
+      const kept = exists({ budget: true, dropPins, dropNeeds: new Set(all) });
+      const without = (drop: readonly number[]) =>
+        exists({
+          budget: true,
+          dropPins,
+          dropNeeds: new Set(drop),
+          ...(kept ? {} : { dropLocks }),
+        });
+      const single = all.filter((i) => without([i]));
+      expect(result.alone, label).toBe(single.length > 0);
+      if (result.alone) {
+        expect(result.needs, label).toEqual(single);
+        tally.alone++;
+        continue;
+      }
+      tally.together++;
+      expect(without(result.needs), label).toBe(true);
+      for (const i of result.needs) {
+        expect(without(result.needs.filter((other) => other !== i)), label).toBe(false);
+      }
+    }
+    for (const [kind, n] of Object.entries(tally)) {
+      expect(n, `${kind} in ${JSON.stringify(tally)}`).toBeGreaterThan(10);
+    }
+    for (const reason of ["needs-conflict", "lock-conflict", "excluded-conflict", "pin-conflict"]) {
+      expect(
+        reasons.get(reason) ?? 0,
+        `${reason} in ${JSON.stringify([...reasons])}`,
+      ).toBeGreaterThan(3);
     }
   }, 120_000);
 });

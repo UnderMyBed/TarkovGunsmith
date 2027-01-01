@@ -201,7 +201,7 @@ export function relaxedBest(
       stat: part.stat,
       price: covered(id) || unpaid ? 0 : part.price,
       count: 1,
-      needs: part.needs ?? 0,
+      needs: part.needs,
       key: part.key,
       counts: counted
         ? new Map([
@@ -253,6 +253,7 @@ export function relaxedBest(
         const part = problem.parts.get(id);
         if (id === pin || part === undefined) continue;
         if (!(part.available || covered(id)) || !allowed(id)) continue;
+        if (problem.excluded.has(id)) continue;
         take(id, null);
       }
       // Soft pins: every choice that breaks the pin costs one.

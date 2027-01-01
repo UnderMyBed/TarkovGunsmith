@@ -90,11 +90,13 @@ function run(
     budgetRub?: number;
     pins?: Record<string, string | null>;
     locks?: Record<string, string>;
+    needs?: readonly (readonly string[])[];
+    excluded?: readonly string[];
     profile?: PlayerProfile | null;
     objective?: Objective | BlendObjective;
   } = {},
 ) {
-  const { budgetRub, pins, locks, profile, ...rest } = overrides;
+  const { budgetRub, pins, locks, needs, excluded, profile, ...rest } = overrides;
   return optimize({
     weapon: SMALL_WEAPON,
     weaponItem: SMALL_WEAPON_ITEM,
@@ -107,6 +109,8 @@ function run(
       pinnedSlots: new Map(Object.entries(pins ?? {})),
       ...(budgetRub === undefined ? {} : { budgetRub }),
       ...(locks === undefined ? {} : { lockedSlots: new Map(Object.entries(locks)) }),
+      ...(needs === undefined ? {} : { needs: needs.map((ids) => new Set(ids)) }),
+      ...(excluded === undefined ? {} : { excluded: new Set(excluded) }),
     },
   });
 }
@@ -1380,5 +1384,230 @@ describe("optimize — locks", () => {
       "message",
       expect.stringContaining("The cheapest complete build that keeps your locked parts costs"),
     );
+  });
+});
+
+describe("optimize — must-haves and left-out parts", () => {
+  // `plain` and `brake` are the best of their slots.
+  const slots: SlotSpec[] = [
+    { nameId: "rail", items: ["plain", ["lit", [{ nameId: "light", items: ["lamp"] }]]] },
+    { nameId: "muzzle", items: ["brake", "can"] },
+  ];
+  const parts = [
+    part("plain", { recoil: -0.2 }),
+    part("lit", { recoil: -0.1 }),
+    part("lamp", { recoil: 0.05 }),
+    part("brake", { recoil: -0.1, price: 500 }),
+    part("can", { recoil: 0.05, price: 800 }),
+  ];
+  const gun = { slotTree: tree(slots), parts };
+  const withPart = (changed: AttachablePart) =>
+    parts.map((p) => (p.id === changed.id ? changed : p));
+  const withStock = (items: readonly string[]) =>
+    tree([...slots, { nameId: "stock", required: true, items }]);
+
+  it("has a part from each must-have, even one that makes the build worse", () => {
+    expect(ok(run({ ...gun, needs: [["can", "ghost"]] })).build.attachments).toEqual({
+      rail: "plain",
+      muzzle: "can",
+    });
+  });
+
+  it("meets two must-haves with one part", () => {
+    expect(ok(run({ ...gun, needs: [["can"], ["lamp", "can"]] })).build.attachments).toEqual({
+      rail: "plain",
+      muzzle: "can",
+    });
+  });
+
+  it("changes what is above a must-have that sits deeper in the tree", () => {
+    expect(ok(run({ ...gun, needs: [["lamp"]] })).build.attachments).toEqual({
+      rail: "lit",
+      "rail/light": "lamp",
+      muzzle: "brake",
+    });
+  });
+
+  it("takes 31 must-haves and no more", () => {
+    const needs = Array.from({ length: 31 }, () => ["can"]);
+    expect(ok(run({ ...gun, needs })).build.attachments.muzzle).toBe("can");
+    expect(() => run({ ...gun, needs: [...needs, ["can"]] })).toThrow(
+      new RangeError("A build can be asked for 31 parts at most"),
+    );
+  });
+
+  it("never places a left-out part, nor the copy a preset comes with", () => {
+    expect(ok(run({ ...gun, excluded: ["plain"] })).build.attachments).toEqual({
+      rail: "lit",
+      muzzle: "brake",
+    });
+    const kit = {
+      ...gun,
+      parts: withPart(part("plain", { recoil: -0.2, price: "unsold" })),
+      presets: [
+        { id: "kit", attachments: { rail: "plain" }, buyFor: part("kit", { price: 9000 }).buyFor },
+      ],
+    };
+    expect(ok(run(kit)).build.attachments.rail).toBe("plain");
+    expect(ok(run({ ...kit, excluded: ["plain"] })).build.attachments.rail).toBe("lit");
+  });
+
+  it("keeps a left-out part where it is locked, and uses it nowhere else", () => {
+    const shared = {
+      slotTree: tree([
+        { nameId: "top", items: ["plain"] },
+        { nameId: "side", items: ["plain"] },
+      ]),
+      parts,
+      excluded: ["plain"],
+    };
+    expect(ok(run({ ...shared, locks: { side: "plain" } })).build.attachments).toEqual({
+      side: "plain",
+    });
+    // Nor does it sit where a pin asks for it.
+    const pinned = ok(run({ ...shared, pins: { side: "plain" } }));
+    expect(pinned.build.attachments).toEqual({});
+    expect(pinned.pins).toEqual({ honoured: [], dropped: [] });
+  });
+
+  const MISSING = "No complete build has everything you asked for.";
+
+  it("names the must-have no part on the gun meets", () => {
+    expect(run({ ...gun, needs: [["can"], ["ghost"]] })).toEqual({
+      ok: false,
+      reason: "needs-conflict",
+      needs: [1],
+      alone: true,
+      message: MISSING,
+    });
+    // The gun alone is over this budget, but no budget would help.
+    expect(run({ ...gun, needs: [["ghost"]], budgetRub: 1 })).toMatchObject({
+      reason: "needs-conflict",
+    });
+  });
+
+  it("names a must-have only a part that clashes could meet", () => {
+    const clashing = {
+      slotTree: withStock(["butt"]),
+      parts: [...parts, part("butt", { conflicts: ["can"] })],
+    };
+    expect(run({ ...clashing, needs: [["can"], ["lamp"]] })).toMatchObject({
+      reason: "needs-conflict",
+      needs: [0],
+      alone: true,
+    });
+  });
+
+  it("names each must-have that is enough to drop, or else the ones to drop together", () => {
+    expect(run({ ...gun, needs: [["can"], ["lamp"], ["brake"]] })).toMatchObject({
+      needs: [0, 2],
+      alone: true,
+    });
+    expect(run({ ...gun, needs: [["ghost"], ["can"], ["gone"]] })).toMatchObject({
+      needs: [0, 2],
+      alone: false,
+    });
+  });
+
+  it("blames pins before must-haves, and must-haves before locks", () => {
+    expect(run({ ...gun, needs: [["can"]], pins: { muzzle: "brake" } })).toMatchObject({
+      reason: "pin-conflict",
+      paths: ["muzzle"],
+    });
+    // A slot pinned empty stops a build too, when a must-have goes there.
+    expect(run({ ...gun, needs: [["can"]], pins: { muzzle: null, rail: "plain" } })).toMatchObject({
+      reason: "pin-conflict",
+      paths: ["muzzle"],
+      message: "No complete build keeps every pin. Unpin the empty muzzle slot and run it again.",
+    });
+    expect(run({ ...gun, needs: [["can"]], locks: { muzzle: "brake" } })).toMatchObject({
+      reason: "needs-conflict",
+      needs: [0],
+    });
+    const gone = { "gone/slot": "lamp" };
+    expect(run({ ...gun, needs: [["can"]], locks: gone })).toMatchObject({
+      reason: "lock-conflict",
+      paths: ["gone/slot"],
+    });
+    // Neither goes away by dropping the other.
+    expect(run({ ...gun, needs: [["can"], ["ghost"]], locks: gone })).toMatchObject({
+      reason: "needs-conflict",
+      needs: [1],
+    });
+  });
+
+  it("says what the cheapest build with every must-have costs", () => {
+    const asked = { ...gun, needs: [["can"]] };
+    expect(run({ ...asked, budgetRub: SMALL_WEAPON_PRICE + 700 })).toEqual({
+      ok: false,
+      reason: "infeasible-budget",
+      cause: "over-budget",
+      message:
+        "The cheapest complete build with everything you asked for costs ₽10,800, over the ₽10,700 budget.",
+    });
+    expect(ok(run({ ...asked, budgetRub: SMALL_WEAPON_PRICE + 800 })).build.attachments).toEqual({
+      muzzle: "can",
+    });
+  });
+
+  it("blames a must-have, not the profile, when only builds with it have no known price", () => {
+    const vague = withPart(part("can", { price: null }));
+    expect(run({ ...gun, parts: vague, needs: [["can"]], budgetRub: 50_000 })).toMatchObject({
+      reason: "needs-conflict",
+      needs: [0],
+      message: "No complete build with a known price has everything you asked for.",
+    });
+  });
+
+  it("says a left-out part is needed, whatever else stands in the way", () => {
+    const stocked = { slotTree: withStock(["butt"]), parts: [...parts, part("butt")] };
+    const refused = {
+      ok: false,
+      reason: "excluded-conflict",
+      message: "Every complete build needs a part you left out.",
+    };
+    expect(run({ ...stocked, excluded: ["butt"] })).toEqual(refused);
+    expect(
+      run({
+        ...stocked,
+        excluded: ["butt"],
+        needs: [["ghost"]],
+        locks: { "gone/slot": "lamp" },
+        pins: { muzzle: "can" },
+      }),
+    ).toEqual(refused);
+    // Only the lock puts a stock nobody sells on the gun.
+    const unsold = {
+      slotTree: tree([
+        { nameId: "stock", required: true, items: ["butt"] },
+        { nameId: "grip", required: true, items: ["plain"] },
+      ]),
+      parts: [...parts, part("butt", { price: "unsold" })],
+    };
+    expect(run({ ...unsold, locks: { stock: "butt" }, excluded: ["plain"] })).toEqual(refused);
+  });
+
+  it("says a left-out part is needed for a known price", () => {
+    const stocked = {
+      slotTree: withStock(["butt", "vague"]),
+      parts: [...parts, part("butt"), part("vague", { price: null })],
+    };
+    expect(run({ ...stocked, excluded: ["butt"], budgetRub: 50_000 })).toEqual({
+      ok: false,
+      reason: "excluded-conflict",
+      message: "Every complete build with a known price needs a part you left out.",
+    });
+  });
+
+  it("does not call a slot empty that only a left-out part fills", () => {
+    const slotTree = tree([
+      { nameId: "front", required: true, items: ["plain"] },
+      { nameId: "back", required: true, items: ["butt"] },
+    ]);
+    const unsold = [...parts, part("butt", { price: "unsold" })];
+    expect(run({ slotTree, parts: unsold, excluded: ["plain"] })).toMatchObject({
+      reason: "required-slot",
+      slotPath: "back",
+    });
   });
 });

@@ -4,9 +4,9 @@ Pure-TypeScript solver for Tarkov weapon builds. Given a weapon, its slot tree, 
 catalog, constraints (profile, budget, pinned slots, locked slots) and an objective (min-recoil
 / max-ergonomics / min-weight / max-accuracy, or a weighted mix of ergonomics and recoil),
 `optimize` returns the best build exactly: every required slot filled, no two parts that clash,
-every pin kept wherever its path exists, every locked part kept, inside the budget — and no such
-build scores better on the objective, then costs less, then has fewer parts. When none exists it
-says why.
+every pin kept wherever its path exists, every locked part kept, a part from each of `needs`, none
+of `excluded` unless locked there, inside the budget — and no such build scores better on the
+objective, then costs less, then has fewer parts. When none exists it says why.
 
 `findBuild` answers a different question: the cheapest build that carries a part from each of
 several sets (`needs`) and keeps ergonomics, recoil and weight inside several limits at once, as a
@@ -39,8 +39,9 @@ can. Its answer is within 1% of the cheapest when `proven`, and "none" is always
   failure's `cause`), the pins (naming the ones the build that breaks the fewest breaks, found
   with the pins made soft: a pinned part still sits at its own path), a required slot nothing obtainable fills, parts that come only with the gun and are needed more
   often than any way to buy it supplies them, or parts that cannot be fitted together.
-  Locks no build keeps are named after the pins and before the required slots: each one that is
-  enough to undo alone, or else a set to undo together.
+  Needs no build meets, then locks no build keeps, are named after the pins and before the
+  required slots: each one that is enough to undo alone, or else a set to undo together. Parts
+  left out that every build needs come next.
 - `find-build.ts` — `findBuild`. Each limit becomes a price per point on the figure it limits
   (Lagrangian rates), so the frontier DP can answer for one mix of price and figures; `mix.ts`, a
   small simplex, sets the rates from the builds found so far, and what is left is settled by
@@ -79,7 +80,7 @@ accuracy modifiers out, so nothing confirms the factor matches the game.
   (`apps/web/src/features/builder/auto-build/auto-build.worker.ts`).
 - **Tests:** unit tests per module; `solve.property.test.ts` checks 400 random problems against
   a brute-force oracle; `optimize.property.test.ts` does the same from upstream-shaped records,
-  with and without locks and mixed goals; `goldens.test.ts` runs real M4A1, AKM and RSASS records
+  with and without locks, mixed goals, needs and left-out parts; `goldens.test.ts` runs real M4A1, AKM and RSASS records
   (`src/__fixtures__/goldens.json`, written by `scripts/optimizer-goldens.ts`) and pins the
   optima an independent MILP found; `find-build.property.test.ts` checks `findBuild` on 500 random weapons
   against a brute-force oracle. Coverage is enforced at 100% lines, branches, functions and

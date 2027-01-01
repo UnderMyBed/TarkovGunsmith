@@ -23,6 +23,9 @@ export const UNKNOWN_PRICE = 1e12;
  */
 export const STAT_SCALE = 1e6;
 
+/** Bits a part's needs are kept in: what a bitwise operator holds without turning negative. */
+export const MAX_NEEDS = 31;
+
 /** One part as the search sees it. */
 export interface SolverPart {
   readonly id: string;
@@ -40,7 +43,7 @@ export interface SolverPart {
   /** Whether the profile can get it on its own. A path that supplies it makes it obtainable too. */
   readonly available: boolean;
   /** The needs this part meets, as bits of {@link Problem.needs}. */
-  readonly needs?: number;
+  readonly needs: number;
   readonly conflictingItems: readonly string[];
   readonly conflictingSlotIds: readonly string[];
 }
@@ -63,6 +66,8 @@ export interface Problem {
   readonly pins: ReadonlyMap<string, string | null>;
   /** Slot path → the part every build has there. */
   readonly locks: ReadonlyMap<string, string>;
+  /** Parts placed only where they are locked. */
+  readonly excluded: ReadonlySet<string>;
   readonly budget: number | undefined;
   /**
    * The objective's real figure for a build: its summed {@link SolverPart.stat}, or for
@@ -80,7 +85,7 @@ export interface Problem {
   /** What one rouble adds to the figure to minimise, for a run that weighs price against stats. */
   readonly priceWeight?: number;
   /** Bits a build's parts must have set between them (`SolverPart.needs`). */
-  readonly needs?: number;
+  readonly needs: number;
   /** Told each time the search takes a candidate build. */
   readonly tick?: () => void;
 }
@@ -135,19 +140,22 @@ function progressCounter(onProgress: NonNullable<OptimizationInput["onProgress"]
 }
 
 const NO_LOCKS: ReadonlyMap<string, string> = new Map();
+const NONE_EXCLUDED: ReadonlySet<string> = new Set();
 
 /**
- * The pins no lock contradicts: a lock decides its own slot, and one that asks for a slot above
- * a locked part to be empty cannot hold.
+ * The pins nothing contradicts: a lock decides its own slot, a pin that asks for a slot above a
+ * locked part to be empty cannot hold, and nor can a pin of a part left out.
  */
 function pinsBeside(
   pins: ReadonlyMap<string, string | null>,
   locks: ReadonlyMap<string, string>,
+  excluded: ReadonlySet<string>,
 ): ReadonlyMap<string, string | null> {
-  if (locks.size === 0) return pins;
   const holdsLock = (path: string) => [...locks.keys()].some((l) => l.startsWith(`${path}/`));
   return new Map(
-    [...pins].filter(([path, id]) => !locks.has(path) && (id !== null || !holdsLock(path))),
+    [...pins].filter(
+      ([path, id]) => !locks.has(path) && (id === null ? !holdsLock(path) : !excluded.has(id)),
+    ),
   );
 }
 
@@ -161,7 +169,10 @@ export function buildProblem(
 ): Problem {
   const { graph, weaponId } = input.slotTree;
   const gate = input.constraints.profile;
-  const locks = input.constraints.lockedSlots ?? NO_LOCKS;
+  const { lockedSlots: locks = NO_LOCKS, excluded = NONE_EXCLUDED, needs = [] } = input.constraints;
+  if (needs.length > MAX_NEEDS) {
+    throw new RangeError(`A build can be asked for ${MAX_NEEDS} parts at most`);
+  }
   const parts = new Map<string, SolverPart>();
   // Each part is pushed once, when first reached.
   const stack = [weaponId];
@@ -178,6 +189,7 @@ export function buildProblem(
           key: input.objective === "max-accuracy" && setsDispersion(part) ? id : "",
           price: priceUnder(gate, part) ?? UNKNOWN_PRICE,
           available: itemAvailability(part, gate).available,
+          needs: needs.reduce((bits, ids, i) => bits | (ids.has(id) ? 1 << i : 0), 0),
           conflictingItems: part.conflictingItems,
           conflictingSlotIds: part.conflictingSlotIds,
         });
@@ -194,8 +206,10 @@ export function buildProblem(
     rootSlots: graph.owners[weaponId]?.slots ?? [],
     parts,
     paths,
-    pins: pinsBeside(input.constraints.pinnedSlots, locks),
+    pins: pinsBeside(input.constraints.pinnedSlots, locks, excluded),
     locks,
+    excluded,
+    needs: 2 ** needs.length - 1,
     budget: input.constraints.budgetRub,
     ...(input.onProgress === undefined ? {} : { tick: progressCounter(input.onProgress) }),
   };

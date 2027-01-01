@@ -1,6 +1,6 @@
 import { adaptMod, partsById, type AttachablePart } from "@tarkov/data";
 import { cheapestMix, type Candidate } from "./mix.js";
-import { buildProblem, type SolverPart } from "./problem.js";
+import { buildProblem, MAX_NEEDS, type SolverPart } from "./problem.js";
 import { SolveTimeout } from "./relaxed.js";
 import { search } from "./search.js";
 import type { BuildLimit, FindBuildInput, FindBuildResult } from "./types.js";
@@ -18,9 +18,6 @@ const NO_BUILD = 1e11;
 
 /** How much dearer than the cheapest the answer may be, as a share of its roubles. */
 const NEAR_ENOUGH = 0.01;
-
-/** Bits a part's needs are kept in: what a bitwise operator holds without turning negative. */
-const MAX_NEEDS = 31;
 
 /** Binary rounding, as a share of a limit. */
 const ROUNDING = 1e-9;
@@ -81,15 +78,12 @@ interface Branch {
  * builds with that part and those without it are then searched apart, the lowest floor first.
  */
 export function findBuild(input: FindBuildInput): FindBuildResult {
-  if (input.needs.length > MAX_NEEDS) {
-    throw new RangeError(`A build can be asked for ${MAX_NEEDS} parts at most`);
-  }
   const deadline = Date.now() + (input.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-  const { profile, limits, slotTree } = input;
+  const { profile, needs, limits, slotTree } = input;
   const catalog = partsById(input.parts);
   const problem = buildProblem(
     // Any objective: each run of the search replaces the figure.
-    { ...input, constraints: { profile, pinnedSlots: new Map() }, objective: "min-weight" },
+    { ...input, constraints: { profile, pinnedSlots: new Map(), needs }, objective: "min-weight" },
     catalog,
   );
   const sums = limits.map((limit) => sumOf(limit, input.weapon));
@@ -98,7 +92,6 @@ export function findBuild(input: FindBuildInput): FindBuildResult {
     available: true,
     price: Math.min(part.price, TO_FIND),
     adds: sums.map((sum) => sum.of(catalog.get(part.id)!)),
-    needs: input.needs.reduce((bits, ids, i) => bits | (ids.has(part.id) ? 1 << i : 0), 0),
   }));
   const adds = new Map(parts.map((part) => [part.id, part.adds]));
   const paths =
@@ -115,11 +108,16 @@ export function findBuild(input: FindBuildInput): FindBuildResult {
       solver.set(part.id, {
         ...part,
         stat: part.adds.reduce((sum, add, i) => sum + add * rates[i]!, 0),
-        needs: part.needs | (at === -1 ? 0 : 1 << (input.needs.length + at)),
+        needs: part.needs | (at === -1 ? 0 : 1 << (needs.length + at)),
       });
     }
-    const needs = 2 ** (input.needs.length + on.length) - 1;
-    const run = { ...problem, parts: solver, paths, priceWeight: 1, needs };
+    const run = {
+      ...problem,
+      parts: solver,
+      paths,
+      priceWeight: 1,
+      needs: 2 ** (needs.length + on.length) - 1,
+    };
     const found = search(run, slotTree, catalog, deadline);
     if (found === null) return null;
     const ids = Object.values(found.attachments);
@@ -175,7 +173,7 @@ export function findBuild(input: FindBuildInput): FindBuildResult {
       .map(([id, on]) => ({ id, even: Math.min(on, 1 - on) }))
       .filter(({ even }) => even > 1e-6)
       .sort((a, b) => b.even - a.even);
-    if (split === undefined || input.needs.length + branch.on.length === MAX_NEEDS) {
+    if (split === undefined || needs.length + branch.on.length === MAX_NEEDS) {
       // The same parts, placed differently or in other numbers: nothing left to split on.
       proven = false;
       return [];

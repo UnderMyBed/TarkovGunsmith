@@ -55,6 +55,7 @@ function run(
     budgetRub?: number;
     pins?: Record<string, string | null>;
     locks?: Record<string, string>;
+    needs?: readonly ReadonlySet<string>[];
   } = {},
 ) {
   const id = idOf(name);
@@ -71,6 +72,7 @@ function run(
       pinnedSlots: new Map(Object.entries(extra.pins ?? {})),
       ...(extra.budgetRub === undefined ? {} : { budgetRub: extra.budgetRub }),
       ...(extra.locks === undefined ? {} : { lockedSlots: new Map(Object.entries(extra.locks)) }),
+      ...(extra.needs === undefined ? {} : { needs: extra.needs }),
     },
     objective,
     // The safety net is not under test, and coverage on a shared runner is slow.
@@ -194,6 +196,34 @@ describe("goldens — real weapons", () => {
         locks: { [path]: id },
       });
       expect(valid(name, outcome, null).result.build.attachments[path], path).toBe(id);
+    }
+  }, 120_000);
+
+  // The mixes are the ones the Auto build page asks for (`CURVE_WEIGHTS` in `apps/web`).
+  it("carries a suppressor, a foregrip and a 30-round magazine on every mix, in under 2 s", () => {
+    const setOf = (meets: (part: (typeof parts)[number]) => boolean) =>
+      new Set(parts.filter(meets).map((p) => p.id));
+    const needs = [
+      setOf((p) => p.types.includes("suppressor")),
+      setOf((p) => /foregrip/i.test(p.name)),
+      setOf(
+        ({ properties }) =>
+          properties?.propertiesType === "ItemPropertiesMagazine" && properties.capacity >= 30,
+      ),
+    ];
+    for (const need of needs) expect(need.size).toBeGreaterThan(10);
+    for (const recoilWeight of [0.0005, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.9995]) {
+      const label = `weight ${recoilWeight}`;
+      const start = performance.now();
+      const outcome = run("Colt M4A1", { type: "blend", recoilWeight }, LL4, { needs });
+      const ms = performance.now() - start;
+      const { placed } = valid(label, outcome, LL4);
+      for (const need of needs)
+        expect(
+          placed.some((p) => need.has(p.id)),
+          label,
+        ).toBe(true);
+      expect(ms, label).toBeLessThan(2000);
     }
   }, 120_000);
 });

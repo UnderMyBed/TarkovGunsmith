@@ -84,7 +84,7 @@ export function search(
   }
 
   const open: Node[] = [];
-  const { needs = 0 } = problem;
+  const { needs } = problem;
   const push = (cons: Constraints, memo: Memo) => {
     let best: Point | null = null;
     let bestPath = 0;

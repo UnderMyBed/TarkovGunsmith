@@ -47,6 +47,10 @@ export interface OptimizationConstraints {
    * result names it in `unpricedLocks`. A pin a lock contradicts is ignored.
    */
   readonly lockedSlots?: ReadonlyMap<string, string>;
+  /** The build has at least one part from each of these. At most 31. */
+  readonly needs?: readonly ReadonlySet<string>[];
+  /** Parts on no build, unless locked at that slot. A pin of one is ignored. */
+  readonly excluded?: ReadonlySet<string>;
 }
 
 export interface OptimizationInput {
@@ -145,6 +149,27 @@ export type OptimizationResult =
       readonly reason: "lock-conflict";
       readonly paths: readonly string[];
       readonly alone: boolean;
+      readonly message: string;
+    }
+  | {
+      /**
+       * Complete builds exist, but none has a part from each of the `needs` (or, under a budget,
+       * none that does has a known price). `needs` are indexes into the constraint's. With
+       * `alone`, dropping any one of them is enough; otherwise they are to be dropped together.
+       */
+      readonly ok: false;
+      readonly reason: "needs-conflict";
+      readonly needs: readonly number[];
+      readonly alone: boolean;
+      readonly message: string;
+    }
+  | {
+      /**
+       * Complete builds exist (or, under a budget, ones of known price), but each has a part
+       * from `excluded`.
+       */
+      readonly ok: false;
+      readonly reason: "excluded-conflict";
       readonly message: string;
     }
   | {
