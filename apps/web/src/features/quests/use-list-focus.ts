@@ -3,6 +3,18 @@ import type { Quest } from "@tarkov/data";
 
 export const questRowId = (quest: Quest): string => `quest-${quest.slug}`;
 
+/** Marks the element that holds a quest's row and the details under it. */
+const ROW = "data-quest-row";
+export const QUEST_ROW = { [ROW]: "" };
+
+const topOf = (element: Element): number => element.getBoundingClientRect().top;
+
+/** An element, and how far down the screen it was. */
+interface Place {
+  readonly element: Element;
+  readonly top: number;
+}
+
 interface Request {
   readonly id: string;
   /** Where to scroll its row to, or `null` to leave the page where it is. */
@@ -23,13 +35,12 @@ export function useListFocus() {
     if (block !== null) button?.closest("li")?.scrollIntoView?.({ block });
   }, [request]);
 
-  const pressed = useRef<{ element: Element; top: number } | null>(null);
+  const pressed = useRef<readonly Place[]>([]);
   useLayoutEffect(() => {
-    if (pressed.current === null) return;
-    const { element, top } = pressed.current;
-    pressed.current = null;
-    if (!element.isConnected) return;
-    const moved = element.getBoundingClientRect().top - top;
+    const place = pressed.current.find(({ element }) => element.isConnected);
+    pressed.current = [];
+    if (place === undefined) return;
+    const moved = topOf(place.element) - place.top;
     if (moved !== 0) window.scrollBy(0, moved);
   });
 
@@ -39,9 +50,19 @@ export function useListFocus() {
     /** Moves focus to a quest's row once it is drawn. */
     goTo: (quest: Quest, block: ScrollLogicalPosition | null) =>
       setRequest({ id: questRowId(quest), block }),
-    /** Keeps what was pressed under the finger when something above it opens, closes or goes. */
+    /**
+     * Keeps what was pressed under the finger when something above it opens, closes or goes. When
+     * its own row goes, the next one takes that place.
+     */
     stay: (element: Element) => {
-      pressed.current = { element, top: element.getBoundingClientRect().top };
+      const row = element.closest(`[${ROW}]`);
+      const rows = [...(list.current?.querySelectorAll(`[${ROW}]`) ?? [])];
+      const next = row === null ? undefined : rows[rows.indexOf(row) + 1];
+      pressed.current = [
+        { element, top: topOf(element) },
+        ...(row !== null && next ? [{ element: next, top: topOf(row) }] : []),
+        ...(list.current ? [{ element: list.current, top: topOf(list.current) }] : []),
+      ];
     },
   };
 }

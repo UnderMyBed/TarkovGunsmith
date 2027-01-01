@@ -23,7 +23,7 @@ export function RaidTiles({
 }) {
   const [showsAll, setShowsAll] = useState(false);
   return (
-    <Card className="px-4 py-3.5">
+    <Card className={cn("px-4 py-3.5", tiles.length === 0 && "self-start")}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-15 font-semibold">{title}</h2>
         {tiles.length > firstOnPhone && (

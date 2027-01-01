@@ -40,7 +40,7 @@ export function QuestList() {
         {all.length > 0 && `You’ve finished ${count} of these ${all.length}.`}{" "}
         <Link
           to="/quests"
-          className="text-[var(--color-primary-text)] underline underline-offset-2"
+          className="text-[var(--color-primary-text)] underline underline-offset-2 max-sm:-my-3 max-sm:inline-block max-sm:py-3"
         >
           See all your quests
         </Link>

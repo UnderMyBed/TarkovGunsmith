@@ -7,13 +7,22 @@ import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } fro
  * over. Retrying is the reader's call. Data from another deploy cannot be retried into shape,
  * so for it the action reloads the page.
  */
-export function GameDataErrorCard({ error, onRetry }: { error: Error; onRetry: () => void }) {
+export function GameDataErrorCard({
+  error,
+  text = error.message,
+  onRetry,
+}: {
+  error: Error;
+  /** What to say about it, in place of the error's own words. */
+  text?: string;
+  onRetry: () => void;
+}) {
   const stale = error instanceof SnapshotVersionError;
   return (
     <Card>
       <CardHeader>
         <CardTitle>Game data couldn&apos;t be loaded</CardTitle>
-        <CardDescription>{error.message}</CardDescription>
+        <CardDescription>{text}</CardDescription>
       </CardHeader>
       <CardContent>
         {stale ? (

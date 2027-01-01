@@ -77,12 +77,41 @@ describe("with quests under way", () => {
   it("opens on the map with most to do, and the first quest there", async () => {
     await openAsPlayer();
     expect(chip("Customs 8")).toHaveAttribute("aria-pressed", "true");
-    expect(groups()).toEqual(["On Customs8", "On any map3", "No raid needed1", "On other maps8"]);
+    expect(groups()).toEqual([
+      "On Customs 8",
+      "On any map 3",
+      "No raid needed 1",
+      "On other maps 8",
+    ]);
     expect(row("The Extortionist")).toHaveAttribute("aria-pressed", "true");
     expect(details().getByRole("heading", { name: "The Extortionist" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Take to Customs" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Dorm room 114 key/ })).toBeInTheDocument();
     expect(screen.queryByText("Add the quests you have in game")).not.toBeInTheDocument();
+    expect(details().getByRole("link", { name: "Full guide on the wiki" })).toHaveAttribute(
+      "href",
+      "https://escapefromtarkov.fandom.com/wiki/The_Extortionist",
+    );
+  });
+
+  it("helps with a gun to build", async () => {
+    const user = await openAsPlayer();
+    await user.click(row("Gunsmith - MP-133"));
+    expect(details().getByRole("link", { name: /^Find a build: / })).toHaveAttribute(
+      "href",
+      "/builds",
+    );
+  });
+
+  it("has a way from the chosen row to its details, which come after the whole list", async () => {
+    const user = await openAsPlayer();
+    await user.click(row("Farming"));
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Go to details" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("complementary", { name: "Chosen quest" })).toHaveFocus();
+    await user.tab();
+    expect(details().getByRole("button", { name: "Mark done" })).toHaveFocus();
   });
 
   it("follows the map that is picked, and keeps it for the visit", async () => {
@@ -90,7 +119,7 @@ describe("with quests under way", () => {
     await user.click(tab(/^Locked/));
     await user.click(chip("Reserve 5"));
     expect(tab(/^Your quests/)).toHaveAttribute("aria-pressed", "true");
-    expect(groups()[0]).toBe("On Reserve5");
+    expect(groups()[0]).toBe("On Reserve 5");
     expect(screen.getByRole("heading", { name: "Take to Reserve" })).toBeInTheDocument();
     await act(() => user.router.navigate({ to: "/profile" }));
     await act(() => user.router.navigate({ to: "/quests" }));
@@ -138,12 +167,12 @@ describe("steps", () => {
     await user.click(step);
     expect(step).toBeChecked();
     expect(step).toHaveFocus();
-    expect(groups()[0]).toBe("On Customs8");
+    expect(groups()[0]).toBe("On Customs 8");
     expect(row("Abandoned Cargo")).toHaveAccessibleName(/Ready to hand in/);
     expect(chip("Customs 7")).toHaveAttribute("aria-pressed", "true");
     // Moving on puts it where it belongs.
     await user.click(row("Farming"));
-    expect(groups()[0]).toBe("Ready to hand in1");
+    expect(groups()[0]).toBe("Ready to hand in 1");
 
     await user.click(row("Night Sweep"));
     const hooded = within(
@@ -156,6 +185,17 @@ describe("steps", () => {
     const less = hooded.getByRole("button", { name: "One less" });
     expect(less).toHaveAttribute("aria-disabled", "true");
     expect(less).toHaveFocus();
+  });
+
+  it("leave the map as it is when another has more to do", async () => {
+    setTestQuestLog({ active: ["easy-money-part-1-pvp-zone", "protect-the-sky"] });
+    const user = await open();
+    expect(chip("Customs 1")).toHaveAttribute("aria-pressed", "true");
+    const step = details().getByRole("checkbox");
+    await user.click(step);
+    expect(chip("Customs 0")).toHaveAttribute("aria-pressed", "true");
+    expect(step).toHaveFocus();
+    expect(screen.getByRole("heading", { name: "Take to Customs" })).toBeInTheDocument();
   });
 
   it("of a large sum are one tick", async () => {
@@ -187,13 +227,28 @@ describe("a change to the player's quests", () => {
     await waitFor(() => expect(screen.getByRole("region", { name: "Quests" })).toHaveFocus());
   });
 
+  it("changes one quest for a double click, and keeps showing it", async () => {
+    const user = await openAsPlayer();
+    await user.dblClick(details().getByRole("button", { name: "Mark done" }));
+    expect(tab(/^Your quests/)).toHaveTextContent("19");
+    expect(details().getByRole("heading", { name: "The Extortionist" })).toBeInTheDocument();
+    expect(details().getByText("Skier, done")).toBeInTheDocument();
+    await user.click(row("Farming"));
+    await user.dblClick(details().getByRole("button", { name: "Remove" }));
+    expect(tab(/^Your quests/)).toHaveTextContent("18");
+    expect(tab(/^Done/)).toHaveTextContent("1");
+    expect(details().getByRole("heading", { name: "Farming" })).toBeInTheDocument();
+    await user.click(details().getByRole("button", { name: "Add to your quests" }));
+    expect(tab(/^Your quests/)).toHaveTextContent("19");
+  });
+
   it("offers the quests it opened", async () => {
     setTestQuestLog({ active: ["chemical-part-4"] });
     const user = await open();
     await user.click(details().getByRole("button", { name: "Mark done" }));
     expect(message()).toHaveTextContent(/That fails “Out of Curiosity” and “Big Customer”/);
     await user.click(tab(/^Done/));
-    expect(groups()).toEqual([expect.stringMatching(/^Done/), "Failed2"]);
+    expect(groups()).toEqual([expect.stringMatching(/^Done/), "Failed 2"]);
   });
 
   it("adds what finishing a quest opened in one go", async () => {
@@ -216,16 +271,47 @@ describe("a change to the player's quests", () => {
     });
   });
 
-  it("starts from what another tab has stored since", async () => {
+  it("shows what another tab stores", async () => {
     setTestQuestLog({ active: ["farming"] });
-    const user = await open();
+    await open();
     act(() => {
       setTestQuestLog({ active: ["farming", "big-sale"] });
       window.dispatchEvent(new StorageEvent("storage", { key: "tg:quest-log" }));
     });
     expect(rows()).toContain("Big Sale");
+  });
+
+  it("starts from what is stored, which this tab may not have heard of yet", async () => {
+    setTestQuestLog({ active: ["farming"] });
+    const user = await open();
+    setTestQuestLog({ active: ["farming", "big-sale"] });
     await user.click(details().getByRole("button", { name: "Mark done" }));
     expect(stored("tg:quest-log")).toMatchObject({ active: ["big-sale"], heldDone: ["farming"] });
+  });
+
+  it("counts from what is stored too", async () => {
+    setTestQuestLog({ active: ["night-sweep"] });
+    const user = await open();
+    const hooded = within(details().getByRole("group", { name: /^Locate and neutralize/ }));
+    const id = Object.keys(DESIGN_QUEST_LOG.progress).find((key) =>
+      data.quests
+        .find(({ slug }) => slug === "night-sweep")!
+        .steps.some(({ ids }) => ids.includes(key)),
+    )!;
+    setTestQuestLog({ active: ["night-sweep", "big-sale"], progress: { [id]: 3 } });
+    await user.click(hooded.getByRole("button", { name: "One more" }));
+    expect(stored("tg:quest-log")).toMatchObject({
+      active: ["night-sweep", "big-sale"],
+      progress: { [id]: 4 },
+    });
+  });
+
+  it("shows a quest as failed when one it excludes was finished on another page", async () => {
+    setTestQuestLog({ active: ["big-customer", "farming"], heldDone: ["chemical-part-4"] });
+    const user = await open();
+    expect(rows()).toEqual(["Farming"]);
+    await user.click(tab(/^Done/));
+    expect(groups()).toEqual(["Done 1", "Failed 1"]);
   });
 });
 
@@ -354,6 +440,7 @@ describe("what it says about itself", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await user.click(details().getByRole("button", { name: "Mark done" }));
     expect(screen.getByRole("alert")).toHaveTextContent(/storage is full or turned off/);
+    expect(message()).toHaveTextContent(/This isn’t saved, so it’s gone when you close the page\./);
     expect(tab(/^Your quests/)).toHaveTextContent("19");
     vi.restoreAllMocks();
     await user.click(within(message()).getByRole("button", { name: "Undo" }));
@@ -383,7 +470,8 @@ describe("data that doesn't load", () => {
     let fails = true;
     const quests = () => (fails ? Promise.reject(new Error("The server said no.")) : good.quests());
     await renderRoute("/quests", { builderData: { ...good, quests } });
-    expect(await screen.findByText("The server said no.")).toBeInTheDocument();
+    expect(await screen.findByText("Check your connection, then try again.")).toBeInTheDocument();
+    expect(screen.queryByText(/The server said no/)).not.toBeInTheDocument();
     fails = false;
     await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("searchbox")).toBeInTheDocument();

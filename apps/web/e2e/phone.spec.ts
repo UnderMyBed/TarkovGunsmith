@@ -266,12 +266,15 @@ test.describe("phone width", () => {
 
     // What a thumb presses is 44 px or taller; for a step, that is its label.
     const pressed = page.locator(
-      "main button:visible, main select:visible, main input:not([type=checkbox]):visible, main label:visible, main section a:visible",
+      "main button:visible, main select:visible, main input:not([type=checkbox]):visible, main label:visible, main section a:visible, main footer a:visible",
     );
     for (const control of await pressed.all()) {
       const which = await control.evaluate((el) => el.outerHTML.slice(0, 80));
       expect(Math.round((await box(control)).height), which).toBeGreaterThanOrEqual(44);
     }
+
+    // An iPhone zooms in on a box whose text is under 16 px.
+    await expect(page.getByRole("searchbox")).toHaveCSS("font-size", "16px");
 
     await page.getByRole("button", { name: "Mark done" }).tap();
     await expect(whatChanged(page)).toBeInViewport({ ratio: 1 });
@@ -279,6 +282,14 @@ test.describe("phone width", () => {
     await expectFits(page, "a message on Quests");
     await whatChanged(page).getByRole("button", { name: "Undo" }).tap();
     await expect(questRow(page, "Abandoned Cargo")).toBeInViewport();
+
+    // A double tap finishes one quest, and doesn't open the one that takes its place.
+    await expect(questRow(page, "Abandoned Cargo")).toHaveAttribute("aria-expanded", "true");
+    const done = await box(page.getByRole("button", { name: "Mark done" }));
+    for (let i = 0; i < 2; i++) await page.touchscreen.tap(done.x + 20, done.y + 20);
+    await expect(page.getByRole("button", { name: "Your quests 19" })).toBeVisible();
+    await expect(page.locator("[id^=quest-][aria-expanded=true]")).toHaveCount(0);
+    await whatChanged(page).getByRole("button", { name: "Undo" }).tap();
 
     // The maps with no button of their own are in a list.
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -399,6 +410,12 @@ test.describe("other narrow widths", () => {
       ).toBeVisible();
       expect(await contentWidth(page)).toBeLessThanOrEqual(width);
       const pages = page.getByRole("navigation", { name: "Pages" });
+      for (const link of await page.getByRole("banner").getByRole("link").all()) {
+        const { width, height } = await box(link);
+        expect(Math.round(Math.min(width, height)), (await link.textContent())!).toBeGreaterThan(
+          43,
+        );
+      }
       await pages.getByRole("link", { name: "Quests" }).click();
       await expect(page.getByRole("button", { name: /^Could start/ })).toBeVisible();
       expect(await contentWidth(page)).toBeLessThanOrEqual(width);

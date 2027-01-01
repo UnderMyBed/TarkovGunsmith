@@ -14,12 +14,16 @@ export function QuestList({
   board,
   ref,
   onPress,
+  onAdd,
+  onDetails,
   onShowAll,
   children,
 }: {
   board: QuestBoardState;
   ref: Ref<HTMLDivElement>;
   onPress: (quest: Quest, button: HTMLElement) => void;
+  onAdd: (quest: Quest, button: HTMLElement) => void;
+  onDetails: () => void;
   /** Called with the first quest that was left out. */
   onShowAll: (next: Quest) => void;
   /** The open quest's details, when they go under its row. */
@@ -65,7 +69,8 @@ export function QuestList({
               isOpen={board.shown === quest}
               inline={board.inline}
               onPress={onPress}
-              onAdd={board.add}
+              onAdd={onAdd}
+              onDetails={onDetails}
             >
               {board.shown === quest ? children : null}
             </QuestRowItem>
@@ -137,9 +142,12 @@ function Group({ group, children }: { group: QuestGroup; children: ReactNode }) 
           <h2 id={id} className="text-15 font-semibold">
             {title}
             {count !== null && (
-              <span className="ml-1.5 text-13 font-normal text-[var(--color-muted-foreground)]">
-                {count}
-              </span>
+              <>
+                {" "}
+                <span className="ml-0.5 text-13 font-normal text-[var(--color-muted-foreground)]">
+                  {count}
+                </span>
+              </>
             )}
           </h2>
           {note !== "" && <p className="text-13 text-[var(--color-muted-foreground)]">{note}</p>}

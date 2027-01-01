@@ -40,17 +40,21 @@ test("says what to do, take and keep on the map with most to do", async ({ page 
     page.getByRole("button", { name: /^CPU fan Semiconductor Crisis ×5/ }),
   ).toBeVisible();
   await expect(headings(page)).toHaveText([
-    "On Customs8",
-    "On any map3",
-    "No raid needed1",
-    "On other maps8",
+    "On Customs 8",
+    "On any map 3",
+    "No raid needed 1",
+    "On other maps 8",
   ]);
   await expect(questRow(page, "Shooter Born in Heaven")).toContainText("(2 of 5)");
   await expect(details(page).getByRole("heading", { name: "The Extortionist" })).toBeVisible();
   await expect(details(page).getByText("Needs Unknown key")).toBeVisible();
+  await expect(details(page).getByRole("link", { name: "Full guide on the wiki" })).toHaveAttribute(
+    "href",
+    "https://escapefromtarkov.fandom.com/wiki/The_Extortionist",
+  );
 
   await map(page, "Streets 5").click();
-  await expect(headings(page).first()).toHaveText("On Streets of Tarkov5");
+  await expect(headings(page).first()).toHaveText("On Streets of Tarkov 5");
   await expect(
     details(page).getByRole("heading", { name: "Shooter Born in Heaven" }),
   ).toBeVisible();
@@ -101,6 +105,22 @@ test("a finished quest is undone, or stays done on every page", async ({ page })
   await expect(tab(page, "Your quests 19")).toBeVisible();
 });
 
+test("a double click changes one quest, which stays in view", async ({ page }) => {
+  await openQuests(page);
+  await details(page).getByRole("button", { name: "Mark done" }).dblclick();
+  await expect(tab(page, "Your quests 19")).toBeVisible();
+  await expect(tab(page, "Done 1")).toBeVisible();
+  await expect(details(page).getByText("Skier, done")).toBeVisible();
+  await questRow(page, "Farming").click();
+  await details(page).getByRole("button", { name: "Remove" }).dblclick();
+  await expect(tab(page, "Your quests 18")).toBeVisible();
+  await expect(tab(page, "Done 1")).toBeVisible();
+  await expect(details(page).getByRole("heading", { name: "Farming" })).toBeVisible();
+  await tab(page, "Could start").click();
+  await questList(page).getByRole("button", { name: /^Add / }).first().dblclick();
+  await expect(tab(page, "Your quests 19")).toBeVisible();
+});
+
 test("adding a locked quest marks the earlier ones, and finishing it fails what it excludes", async ({
   page,
 }) => {
@@ -123,7 +143,7 @@ test("adding a locked quest marks the earlier ones, and finishing it fails what 
   await details(page).getByRole("button", { name: "Mark done" }).click();
   await expect(whatChanged(page)).toContainText(/fails .*“Out of Curiosity”/);
   await tab(page, "Done 5").click();
-  await expect(headings(page)).toHaveText(["Done3", "Failed2"]);
+  await expect(headings(page)).toHaveText(["Done 3", "Failed 2"]);
 });
 
 test("a search looks in names, traders, steps and items, and a trader's list is theirs", async ({
@@ -151,11 +171,17 @@ test("works by keyboard alone, and focus is never lost", async ({ page }) => {
   await map(page, "Reserve 5").focus();
   await page.keyboard.press("Enter");
   await expect(map(page, "Reserve 5")).toBeFocused();
-  await expect(headings(page).first()).toHaveText("On Reserve5");
+  await expect(headings(page).first()).toHaveText("On Reserve 5");
 
   await questRow(page, "Disease History").focus();
   await page.keyboard.press("Space");
   await expect(questRow(page, "Disease History")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Go to details" })).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(details(page)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(details(page).getByRole("button", { name: "Mark done" })).toBeFocused();
   const step = details(page).getByRole("checkbox").first();
   await step.focus();
   await page.keyboard.press("Space");
@@ -192,6 +218,28 @@ test.describe("on a first visit", () => {
     expect(await addedQuests(page)).toEqual(["the-extortionist"]);
     expect(await page.evaluate(() => localStorage.getItem("tg:player-profile"))).toBeNull();
   });
+});
+
+test("the first quest added leaves the list where it is, though the maps open above it", async ({
+  page,
+}) => {
+  await page.goto("/quests", { waitUntil: "networkidle" });
+  const row = questList(page).getByRole("listitem");
+  const [first, second] = [await row.nth(0).boundingBox(), await row.nth(1).textContent()];
+  await questList(page).getByRole("button", { name: /^Add / }).first().click();
+  await expect(whatChanged(page)).toBeVisible();
+  await expect(row.nth(0)).toHaveText(second!);
+  expect(Math.abs((await row.nth(0).boundingBox())!.y - first!.y)).toBeLessThanOrEqual(2);
+});
+
+test("a card that only says nothing is needed is no taller than that", async ({ page }) => {
+  await openQuests(page, {
+    ...DESIGN_QUEST_LOG,
+    active: ["big-sale", "semiconductor-crisis", "special-equipment"],
+  });
+  const none = page.getByText(/^Nothing special\./);
+  const card = none.locator("xpath=..");
+  expect((await card.boundingBox())!.height).toBeLessThan(110);
 });
 
 for (const width of [768, 1000, 1100, 1280, 1440]) {

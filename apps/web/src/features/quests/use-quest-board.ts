@@ -12,7 +12,14 @@ import {
 } from "@tarkov/data";
 import { useMediaQuery } from "../builder/use-narrow-layout.js";
 import { questBook } from "./book.js";
-import { addQuests, dropQuest, finishQuest, undoChange, type QuestChange } from "./changes.js";
+import {
+  addQuests,
+  dropQuest,
+  failExcluded,
+  finishQuest,
+  undoChange,
+  type QuestChange,
+} from "./changes.js";
 import { questDetails } from "./details.js";
 import {
   cutGroups,
@@ -61,9 +68,10 @@ const kept = new WeakMap<BuilderDataSource, Choices>();
 /** The page's state, what it shows for it, and everything a press can change. */
 export function useQuestBoard(data: QuestData) {
   const { gate, hasProfile, profile } = usePlayerProfile();
-  const { progress } = useQuestProgress();
+  const { progress: log, isStored } = useQuestProgress();
   const inline = useMediaQuery(INLINE_DETAILS_QUERY);
   const book = useMemo(() => questBook(data), [data]);
+  const progress = useMemo(() => failExcluded(book, log), [book, log]);
   const view = useMemo(() => questView({ book, progress, gate }), [book, progress, gate]);
 
   const visit = useBuilderData();
@@ -102,17 +110,16 @@ export function useQuestBoard(data: QuestData) {
     setShowsAll(false);
   };
 
-  /** Makes a change from what is stored now, and says what it did. */
-  const tell = (
-    make: (input: QuestInput) => QuestChange,
-    [quest]: readonly Quest[],
-    staysOpen: boolean,
-  ) => {
+  /** Keeps the map that shows, which may be there only for having most to do. */
+  const stayOnMap = () => map !== null && choose({ map });
+
+  /** Makes a change from what is stored now, and says what it did. The quest stays shown. */
+  const tell = (make: (input: QuestInput) => QuestChange, [quest]: readonly Quest[]) => {
     if (quest === undefined) return;
-    const told = make({ book, gate, progress: readQuestProgress().progress });
+    const told = make({ book, gate, progress: failExcluded(book, readQuestProgress().progress) });
     setQuestProgress(told.progress);
     setHold(null);
-    setChosen(staysOpen ? quest.slug : null);
+    setChosen(quest.slug);
     setChange({ told, quest });
   };
 
@@ -134,6 +141,8 @@ export function useQuestBoard(data: QuestData) {
     shown,
     details: shown && questDetails(view, shown, map),
     change,
+    /** Whether the browser keeps the player's changes. */
+    isStored,
     setQuery: (text: string) => {
       setQuery(text);
       startOver();
@@ -175,9 +184,9 @@ export function useQuestBoard(data: QuestData) {
       setShowsAll(!first.some(({ quests }) => quests.includes(quest)));
       setChosen(quest.slug);
     },
-    add: (...quests: readonly Quest[]) => tell((input) => addQuests(input, quests), quests, true),
-    finish: (quest: Quest) => tell((input) => finishQuest(input, quest), [quest], false),
-    drop: (quest: Quest) => tell((input) => dropQuest(input, quest), [quest], false),
+    add: (...quests: readonly Quest[]) => tell((input) => addQuests(input, quests), quests),
+    finish: (quest: Quest) => tell((input) => finishQuest(input, quest), [quest]),
+    drop: (quest: Quest) => tell((input) => dropQuest(input, quest), [quest]),
     undo: () => {
       if (change === null) return;
       setQuestProgress(undoChange(readQuestProgress().progress, change.told.undo));
@@ -188,6 +197,7 @@ export function useQuestBoard(data: QuestData) {
     /** Ticks a step, or counts it up or down from what is stored now. */
     setCount: (quest: Quest, step: QuestStep, next: (count: number) => number) => {
       const { progress: now } = readQuestProgress();
+      stayOnMap();
       setHold(holdQuest(view, quest, map, hold));
       setChosen(quest.slug);
       setChange(null);

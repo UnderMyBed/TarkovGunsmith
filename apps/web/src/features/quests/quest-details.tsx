@@ -7,6 +7,7 @@ import type { DetailItem, DetailStep, QuestAct, QuestDetails } from "./details.j
 import { ItemPicture } from "./item-picture.js";
 import { QuestNeeds } from "./quest-needs.js";
 import { QuestStepItem } from "./quest-step.js";
+import { onSinglePress } from "./single-press.js";
 
 const LINK =
   "inline-flex min-h-11 items-center rounded-[var(--radius)] text-[var(--color-primary-text)] underline underline-offset-2";
@@ -24,7 +25,7 @@ export function QuestDetailsPanel({
   details: QuestDetails;
   /** Under the quest's row, which has its name and its trader's face already. */
   inline: boolean;
-  onAct: (act: QuestAct) => void;
+  onAct: (act: QuestAct, pressed: Element) => void;
   onCount: (step: QuestStep, next: (count: number) => number, pressed: Element) => void;
   onOpen: (quest: Quest) => void;
 }) {
@@ -51,7 +52,7 @@ export function QuestDetailsPanel({
               key={act}
               variant={isPrimary ? "default" : "secondary"}
               className="h-11 flex-1 px-2 text-15 font-semibold"
-              onClick={() => onAct(act)}
+              onClick={onSinglePress((button) => onAct(act, button))}
             >
               {label}
             </Button>
@@ -105,12 +106,7 @@ export function QuestDetailsPanel({
       )}
       {details.wiki !== "" && (
         <p className="mt-1.5">
-          <a
-            href={`https://escapefromtarkov.fandom.com/wiki/${details.wiki}`}
-            target="_blank"
-            rel="noreferrer"
-            className={cn(LINK, focusRing)}
-          >
+          <a href={details.wiki} target="_blank" rel="noreferrer" className={cn(LINK, focusRing)}>
             Full guide on the wiki
           </a>
         </p>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuestData } from "@tarkov/data";
+import { SnapshotVersionError, useQuestData } from "@tarkov/data";
 import { Skeleton } from "@tarkov/ui";
 import { GameDataErrorCard } from "../builder/game-data-error.js";
 import { PAGE } from "../nav/page.js";
@@ -23,7 +23,15 @@ export function QuestsPage() {
     <div className={PAGE}>
       <QuestsTitle ref={title} />
       {error !== null ? (
-        <GameDataErrorCard error={error} onRetry={retry} />
+        <GameDataErrorCard
+          error={error}
+          text={
+            error instanceof SnapshotVersionError
+              ? "The site was updated, so reload the page."
+              : "Check your connection, then try again."
+          }
+          onRetry={retry}
+        />
       ) : (
         <div role="status" aria-busy="true" aria-label="Loading the quests">
           <Skeleton rows={8} height="3rem" />

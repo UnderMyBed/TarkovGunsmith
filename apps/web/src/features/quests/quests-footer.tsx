@@ -16,7 +16,11 @@ export function QuestsFooter({
   const profile = (
     <Link
       to="/profile"
-      className={cn("text-[var(--color-primary-text)] underline underline-offset-2", focusRing)}
+      className={cn(
+        "text-[var(--color-primary-text)] underline underline-offset-2",
+        "max-[43.8125rem]:-my-3.5 max-[43.8125rem]:inline-block max-[43.8125rem]:py-3.5",
+        focusRing,
+      )}
     >
       your profile
     </Link>

@@ -1,4 +1,4 @@
-import { useMemo, type RefObject } from "react";
+import { useMemo, useRef, type RefObject } from "react";
 import type { Quest, QuestData } from "@tarkov/data";
 import { Card, Input, cn } from "@tarkov/ui";
 import { PAGE } from "../nav/page.js";
@@ -30,6 +30,7 @@ export function QuestBoardView({
   const take = useMemo(() => takeTiles(view, map), [view, map]);
   const keep = useMemo(() => keepTiles(view), [view]);
   const text = takeText(view, map);
+  const side = useRef<HTMLDivElement>(null);
 
   const reveal = (quest: Quest) => {
     board.reveal(quest);
@@ -41,7 +42,10 @@ export function QuestBoardView({
       quest={shown}
       details={details}
       inline={inline}
-      onAct={(act) => board[act](shown)}
+      onAct={(act, pressed) => {
+        stay(pressed);
+        board[act](shown);
+      }}
       onCount={(step, next, pressed) => {
         stay(pressed);
         board.setCount(shown, step, next);
@@ -54,13 +58,14 @@ export function QuestBoardView({
     <div className={cn(PAGE, "text-15 leading-[1.45]")}>
       <div className="flex items-center justify-between gap-4">
         <QuestsTitle ref={title} />
+        {/* At 16 px on phones: an iPhone zooms in on a smaller box. */}
         <Input
           type="search"
           aria-label="Search all quests"
           placeholder="Search all quests"
           value={board.board.query}
           onChange={(e) => board.setQuery(e.target.value)}
-          className="h-11 w-[300px] max-[43.8125rem]:w-[190px]"
+          className="h-11 w-[300px] max-[43.8125rem]:w-[190px] max-[43.8125rem]:text-base"
         />
       </div>
       <NotSavedNotice />
@@ -111,6 +116,11 @@ export function QuestBoardView({
             if (inline) stay(button);
             board.toggle(quest);
           }}
+          onAdd={(quest, button) => {
+            stay(button);
+            board.add(quest);
+          }}
+          onDetails={() => side.current?.focus()}
           onShowAll={(next) => {
             board.showAll();
             goTo(next, "nearest");
@@ -120,9 +130,11 @@ export function QuestBoardView({
         </QuestList>
         {!inline && panel && (
           <Card
+            ref={side}
             role="complementary"
             aria-label="Chosen quest"
-            className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto px-5 py-[18px]"
+            tabIndex={-1}
+            className="outline-none focus-visible:border-[var(--color-ring)] sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto px-5 py-[18px]"
           >
             {panel}
           </Card>
@@ -131,6 +143,7 @@ export function QuestBoardView({
       {change && (
         <ChangeMessage
           change={change.told}
+          isStored={board.isStored}
           onAddOpened={() => board.add(...change.told.opened)}
           onUndo={() => {
             board.undo();
