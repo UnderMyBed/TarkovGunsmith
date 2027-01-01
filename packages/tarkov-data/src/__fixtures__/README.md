@@ -62,7 +62,8 @@ Workbench, the only station that makes a captured round):
 - the vests PACA and DRD (soft armor only), AVS (soft armor and plates) and Hexgrid (plates only),
   and every plate that a captured vest takes;
 - every barter and craft that gives a captured round, the quests that open one, and what they
-  take. A craft's tools are left out, since nothing reads them.
+  take. A craft's tools are left out, since nothing reads them;
+- the quest "Psycho Sniper", which opens a round in `preset-oracle-sample.json`.
 
 The captures have to stay closed: a round, vest or craft added here needs the quests, plates and
 ingredients it names added too, or the generator reports them as missing.

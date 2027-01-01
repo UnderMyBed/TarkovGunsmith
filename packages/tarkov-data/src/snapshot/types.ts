@@ -71,8 +71,8 @@ export interface BuilderSnapshot {
   readonly traders: readonly TraderListItem[];
   /**
    * The quests a profile can mark done, sorted by `normalizedName`: the ones that gate an offer
-   * above, the Gunsmith quests, and every quest that comes before one of those. Every other
-   * upstream task is left out.
+   * above or a round from a trader the profile tracks, the Gunsmith quests, and every quest that
+   * comes before one of those. Every other upstream task is left out.
    */
   readonly tasks: readonly TaskListItem[];
   /** The quests that ask for a built gun, and the kinds of part they ask for by category id. */

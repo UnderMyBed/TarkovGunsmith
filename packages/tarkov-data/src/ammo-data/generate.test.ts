@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { fixtureClient } from "../__fixtures__/client.js";
+import { buildBuilderSnapshot } from "../snapshot/generate.js";
 import { SnapshotDriftError } from "../snapshot/records.js";
 import { buildAmmoData, fetchAmmoDocuments } from "./generate.js";
 import { AMMO_FLOORS } from "./limits.js";
+import { opensToProfile } from "./rounds.js";
 import type { AmmoDocuments } from "./read.js";
 
 const M855 = "54527a984bdc2d4e668b4567";
@@ -26,6 +28,7 @@ interface RawItem {
   shortName: string;
   name: string;
   lastLowPrice: unknown;
+  avg24hPrice: unknown;
   types: string[];
   properties: Record<string, unknown> & { armorSlots?: Record<string, unknown>[] };
   buyFromTrader: Record<string, unknown>[];
@@ -130,7 +133,7 @@ describe("buildAmmoData over the captured documents", () => {
         needs: "25.23x GP",
       },
       // M855 is priced at Peacekeeper's 357, and the powders, which nobody sells, at the flea's
-      // 15,000 and 79,500: (180 × 357 + 15,000 + 79,500) / 90.
+      // daily average of 16,938 and 53,227: (180 × 357 + 16,938 + 53,227) / 90.
       {
         kind: "craft",
         seller: "Workbench",
@@ -140,7 +143,7 @@ describe("buildAmmoData over the captured documents", () => {
           name: "Special Equipment",
           normalizedName: "special-equipment",
         },
-        priceRUB: 1764,
+        priceRUB: 1494,
         gives: 90,
         needs: "180x M855, Kite, Eagle",
       },
@@ -161,18 +164,21 @@ describe("buildAmmoData over the captured documents", () => {
     expect(round.sources.map((s) => s.kind)).toEqual(["cash"]);
   });
 
-  it("values an item at the cheaper of its trader and flea prices, and never at a banned flea's", async () => {
+  it("values an item at the cheaper of its trader and average flea prices, and never at a banned flea's", async () => {
     const { docs, item } = await captured();
     const craftPrice = () =>
       build(docs)
         .rounds.find((r) => r.id === M855A1)!
         .sources.find((s) => s.kind === "craft")!.priceRUB;
     item(KITE).buyFromTrader = [{ priceRUB: 6000 }, { priceRUB: 9000 }];
-    expect(craftPrice()).toBe(1664);
+    expect(craftPrice()).toBe(1372);
+    // One cheap listing does not set the price, unless there is no average.
     item(KITE).lastLowPrice = 1500;
-    expect(craftPrice()).toBe(1614);
+    expect(craftPrice()).toBe(1372);
+    item(KITE).avg24hPrice = null;
+    expect(craftPrice()).toBe(1322);
     item(KITE).types.push("noFlea");
-    expect(craftPrice()).toBe(1664);
+    expect(craftPrice()).toBe(1372);
     item(KITE).buyFromTrader = [];
     expect(craftPrice()).toBeNull();
   });
@@ -248,6 +254,16 @@ describe("buildAmmoData over the captured documents", () => {
     // A gun whose ammo upstream publishes no figures for (the RShG-2) has nothing to show.
     item("573719762459775a626ccbc1").properties = null as never;
     expect(guns().some((g) => g.id === PM)).toBe(false);
+  });
+
+  it("names no quest behind a trader's round that a profile cannot mark done", async () => {
+    const { docs } = await captured();
+    const quests = build(docs)
+      .rounds.flatMap((r) => r.sources)
+      .flatMap((s) => (opensToProfile(s) && s.quest !== null ? [s.quest.normalizedName] : []));
+    expect(quests).toContain("the-punisher-part-3");
+    const { snapshot } = buildBuilderSnapshot(docs, "fixtures");
+    expect(snapshot.tasks.map((t) => t.normalizedName)).toEqual(expect.arrayContaining(quests));
   });
 
   it("is byte-identical across runs", async () => {

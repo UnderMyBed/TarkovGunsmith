@@ -13,7 +13,7 @@
  *
  *   - records: each weapon, every item its slots reach, its default ammo, every preset of a
  *     kept item and what the preset contains, the barters that sell a kept item and the items
- *     they take, the tasks that gate a kept offer, and every trader;
+ *     they take, the tasks that gate a kept offer or a kept round, and every trader;
  *   - fields: a field is dropped, for every record of its kind at once, when the snapshot
  *     generated without it is byte-identical to the one generated with it. Fields are tried
  *     shallowest first, so the result is what this generator reads today, not a hand-kept list
@@ -30,8 +30,8 @@ import { createTarkovClient } from "../packages/tarkov-data/src/client.js";
 import {
   buildBuilderSnapshot,
   fetchSnapshotDocuments,
-  type SnapshotDocuments,
 } from "../packages/tarkov-data/src/snapshot/generate.js";
+import type { SnapshotDocuments } from "../packages/tarkov-data/src/snapshot/records.js";
 import { PART_TYPES } from "../packages/tarkov-data/src/queries/parts.js";
 import {
   snapshotPartCatalog,
