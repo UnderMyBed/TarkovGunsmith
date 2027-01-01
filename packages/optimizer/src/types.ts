@@ -228,6 +228,23 @@ export type OptimizationResult =
       readonly message: string;
     };
 
+export interface LeastRecoilInput extends Omit<OptimizationInput, "objective" | "onProgress"> {
+  /** The build's ergonomics, as `weaponSpec` gives it, are at least this. */
+  readonly minErgonomics: number;
+}
+
+export type LeastRecoilResult =
+  | { readonly ok: true; readonly build: BuildV6; readonly stats: WeaponSpec }
+  | {
+      readonly ok: false;
+      /**
+       * `none`: no build reaches the ergonomics and keeps the constraints. `over-budget`: the one
+       * with the least recoil costs more than the budget, or its price is not known; a cheaper
+       * one may still fit. `timeout`: the safety net fired first.
+       */
+      readonly reason: "none" | "over-budget" | "timeout";
+    };
+
 export type OptimizationReason = Extract<OptimizationResult, { ok: false }>["reason"];
 
 /** A limit on a finished build's figure, as `weaponSpec` gives it. */

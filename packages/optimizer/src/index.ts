@@ -1,4 +1,5 @@
 export { findBuild } from "./find-build.js";
+export { leastRecoilAt } from "./least-recoil.js";
 export { optimize } from "./optimize.js";
 export type {
   BlendObjective,
@@ -7,6 +8,8 @@ export type {
   DroppedPinReason,
   FindBuildInput,
   FindBuildResult,
+  LeastRecoilInput,
+  LeastRecoilResult,
   Objective,
   OptimizationConstraints,
   OptimizationInput,

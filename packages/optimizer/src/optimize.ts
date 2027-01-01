@@ -1,5 +1,12 @@
-import { adaptMod, itemAvailability, partsById, resolveBuild, type BuildV6 } from "@tarkov/data";
-import { weaponSpec } from "@tarkov/ballistics";
+import {
+  adaptMod,
+  itemAvailability,
+  partsById,
+  resolveBuild,
+  type AttachablePart,
+  type BuildV6,
+} from "@tarkov/data";
+import { weaponSpec, type WeaponSpec } from "@tarkov/ballistics";
 import {
   cheapestBuild,
   diagnose,
@@ -15,7 +22,7 @@ import type { Found } from "./search.js";
 import { solve } from "./solve.js";
 import type { OptimizationInput, OptimizationResult } from "./types.js";
 
-const DEFAULT_TIMEOUT_MS = 2000;
+export const DEFAULT_TIMEOUT_MS = 2000;
 
 type Refusal = Extract<OptimizationResult, { reason: "infeasible-budget" }>;
 
@@ -136,6 +143,29 @@ function unpricedLocks(problem: Problem, attachments: Found["attachments"]): str
   return ways[0]!.left;
 }
 
+/** The build to return, and its stats. */
+export function finished(
+  weapon: OptimizationInput["weapon"],
+  attachments: Found["attachments"],
+  placed: readonly { readonly part: AttachablePart }[],
+): { build: BuildV6; stats: WeaponSpec } {
+  return {
+    // Pure function: no clock-derived field in the returned build. Callers that want a real
+    // timestamp stamp it themselves.
+    build: {
+      version: 6,
+      weaponId: weapon.id,
+      attachments: { ...attachments },
+      orphaned: [],
+      createdAt: "1970-01-01T00:00:00.000Z",
+    },
+    stats: weaponSpec(
+      weapon,
+      placed.map((p) => adaptMod(p.part)),
+    ),
+  };
+}
+
 /**
  * The best build for the objective, exactly: no build that fills every required slot, has no
  * clashing parts, keeps the pins and the locks, has a part from each of the needs and none of
@@ -173,22 +203,9 @@ export function optimize(input: OptimizationInput): OptimizationResult {
     const found = solve(problem, tree, catalog, deadline);
     if (found === null) return diagnose(problem, tree, catalog, deadline);
     const { placed, attachments } = resolveBuild(tree, found.attachments, catalog);
-    // Pure function: no clock-derived field in the returned build. Callers that want a real
-    // timestamp stamp it themselves.
-    const build: BuildV6 = {
-      version: 6,
-      weaponId: input.weapon.id,
-      attachments: { ...attachments },
-      orphaned: [],
-      createdAt: "1970-01-01T00:00:00.000Z",
-    };
     return {
       ok: true,
-      build,
-      stats: weaponSpec(
-        input.weapon,
-        placed.map((p) => adaptMod(p.part)),
-      ),
+      ...finished(input.weapon, attachments, placed),
       pins: pinReport(tree.graph, tree.weaponId, attachments, problem.pins, (id) =>
         catalog.has(id),
       ),

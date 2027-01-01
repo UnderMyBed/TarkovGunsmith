@@ -24,8 +24,12 @@ interface Node {
   readonly pathIndex: number;
 }
 
-/** Real objective figure (and price, where the problem weighs it in), then price, then part count. MOA ties are compared with a tolerance. */
+/**
+ * Real objective figure (and price, where the problem weighs it in), then price, then part count.
+ * MOA ties are compared with a tolerance. With a cap, the stat alone, exactly.
+ */
 export function compareRoots(problem: Problem, a: Point, b: Point): number {
+  if (problem.cap !== undefined) return a.stat - b.stat;
   const { priceWeight = 0 } = problem;
   const ra = problem.rate(a.key, a.stat) + priceWeight * a.price;
   const rb = problem.rate(b.key, b.stat) + priceWeight * b.price;
@@ -84,13 +88,13 @@ export function search(
   }
 
   const open: Node[] = [];
-  const { needs } = problem;
+  const { needs, cap = Number.POSITIVE_INFINITY } = problem;
   const push = (cons: Constraints, memo: Memo) => {
     let best: Point | null = null;
     let bestPath = 0;
     for (let i = 0; i < problem.paths.length; i++) {
       for (const point of relaxedBest(problem, index, cons, i, memo, deadline)) {
-        if ((point.needs & needs) !== needs) continue;
+        if ((point.needs & needs) !== needs || point.price > cap) continue;
         if (best === null || compareRoots(problem, point, best) < 0) {
           best = point;
           bestPath = i;

@@ -14,6 +14,11 @@ Gunsmith quest asks. Parts the profile can't buy are allowed, and it uses as few
 can. Its answer is within 1% of the cheapest when `proven`, and "none" is always proven;
 `not-found` means it ran out of time or could not tell.
 
+`leastRecoilAt` (`least-recoil.ts`) gives the least recoil at a least ergonomics, exactly, with the
+gun taken as bought bare. It runs the search with ergonomics in the place of price, held to
+`Problem.cap` on whole builds only, since a later part can win ergonomics back. Its `over-budget`
+says nothing of cheaper builds.
+
 ## How it works
 
 - `problem.ts` — reduces the input to what the search needs: each reachable part's objective
