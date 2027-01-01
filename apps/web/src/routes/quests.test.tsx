@@ -242,6 +242,25 @@ describe("a change to the player's quests", () => {
     expect(tab(/^Your quests/)).toHaveTextContent("19");
   });
 
+  it.each(["Mark done", "Remove"])(
+    "stays on the map after “%s” when another has more to do",
+    async (press) => {
+      setTestQuestLog({
+        active: [
+          "abandoned-cargo",
+          "setup",
+          "the-survivalist-path-thrifty",
+          "the-survivalist-path-tough-guy",
+        ],
+      });
+      const user = await open();
+      expect(chip("Customs 2")).toHaveAttribute("aria-pressed", "true");
+      await user.click(details().getByRole("button", { name: press }));
+      expect(chip("Customs 1")).toHaveAttribute("aria-pressed", "true");
+      expect(chip("Woods 2")).toHaveAttribute("aria-pressed", "false");
+    },
+  );
+
   it("offers the quests it opened", async () => {
     setTestQuestLog({ active: ["chemical-part-4"] });
     const user = await open();

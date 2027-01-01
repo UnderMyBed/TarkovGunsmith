@@ -185,8 +185,14 @@ export function useQuestBoard(data: QuestData) {
       setChosen(quest.slug);
     },
     add: (...quests: readonly Quest[]) => tell((input) => addQuests(input, quests), quests),
-    finish: (quest: Quest) => tell((input) => finishQuest(input, quest), [quest]),
-    drop: (quest: Quest) => tell((input) => dropQuest(input, quest), [quest]),
+    finish: (quest: Quest) => {
+      stayOnMap();
+      tell((input) => finishQuest(input, quest), [quest]);
+    },
+    drop: (quest: Quest) => {
+      stayOnMap();
+      tell((input) => dropQuest(input, quest), [quest]);
+    },
     undo: () => {
       if (change === null) return;
       setQuestProgress(undoChange(readQuestProgress().progress, change.told.undo));
