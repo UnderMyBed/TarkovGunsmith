@@ -1623,11 +1623,11 @@ describe("optimize — must-haves and left-out parts", () => {
         ok: false,
         reason: "infeasible-budget",
         cause: "over-budget",
-        message: `The cheapest complete build without the parts you left out ${costs}`,
+        message: `The cheapest complete build, without the parts you left out, ${costs}`,
       });
       expect(run({ ...stocked, locks: { stock: "dear" } })).toHaveProperty(
         "message",
-        `The cheapest complete build that keeps your locked parts without the parts you left out ${costs}`,
+        `The cheapest complete build that keeps your locked parts, without the parts you left out, ${costs}`,
       );
       // With the part allowed back a build fits.
       expect(run({ ...stocked, excluded: [] }).ok).toBe(true);

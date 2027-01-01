@@ -95,11 +95,13 @@ export function diagnose(
       // What was asked for includes the locks.
       const locked =
         problem.needs === 0 && problem.locks.size > 0 ? " that keeps your locked parts" : "";
+      const asked = scope(problem, "everything");
+      const which = problem.needs === 0 && asked !== "" ? `,${asked},` : asked;
       return {
         ok: false,
         reason: "infeasible-budget",
         cause: "over-budget",
-        message: `The cheapest complete build${locked}${scope(problem, "everything")} costs ${rub(price)}, over the ${rub(problem.budget)} budget.`,
+        message: `The cheapest complete build${locked}${which} costs ${rub(price)}, over the ${rub(problem.budget)} budget.`,
       };
     }
     return unknownPriceVerdict(problem, tree, catalog, deadline);
