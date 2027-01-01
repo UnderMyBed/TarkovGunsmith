@@ -1,7 +1,7 @@
 # Upstream fixtures
 
-Trimmed captures of `json.tarkov.dev/regular/{items,tasks,traders,barters}` and their `_en`
-siblings, taken 2026-08-18. `barters-sample.json`, and the presets, signal items and barter
+Trimmed captures of `json.tarkov.dev/regular/{items,tasks,traders,barters,crafts,hideout}` and
+their `_en` siblings, taken 2026-08-18 unless noted below. `barters-sample.json`, and the presets, signal items and barter
 ingredients added to `items-sample.json` alongside it, were captured 2026-10-16. Each `*-sample.json` is `{ document, lang }` — `document` is the raw upstream
 envelope (`{ data, translations }`), `lang` is the subset of the `_en` map those records need.
 
@@ -10,7 +10,7 @@ used to call went down for over a month; tests that need a live API stop being t
 that happens.
 
 Three consumers read them: this package's unit tests via `client.ts`; every `apps/web` build
-other than the release deploy, which generates the Builder snapshot from them
+other than the release deploy, which generates the Builder snapshot and the ammo data from them
 (`apps/web/scripts/builder-snapshot.ts`); and the Playwright suite via
 `apps/web/e2e/upstream-fixtures.ts`, which serves the raw envelopes to the browser. Trimming an
 item out of `items-sample.json` can therefore empty a picker in an e2e spec —
@@ -53,6 +53,19 @@ Every captured weapon's default ammo is in the capture, because the snapshot gen
 each weapon's `defaultAmmo` to that cartridge's `shortName` and `initialSpeed` and treats a
 missing one as drift: the PM's 9x18mm PM P gzh (`573719762459775a626ccbc1`) and the TT's 7.62x25mm
 TT P gl (`5736026a245977644601dc61`), captured 2026-10-17.
+
+Captured 2026-12-30 for the ammo data, with `crafts-sample.json` and `hideout-sample.json` (the
+Workbench, the only station that makes a captured round):
+
+- every 5.56x45, 7.62x39 and 12 gauge round, the 40x46 M386, and the .308 ME;
+- the 26x75 Yellow flare, which the generator must leave out;
+- the vests PACA and DRD (soft armor only), AVS (soft armor and plates) and Hexgrid (plates only),
+  and every plate that a captured vest takes;
+- every barter and craft that gives a captured round, the quests that open one, and what they
+  take. A craft's tools are left out, since nothing reads them.
+
+The captures have to stay closed: a round, vest or craft added here needs the quests, plates and
+ingredients it names added too, or the generator reports them as missing.
 
 `legacy-buy-for.json` pins what the offer resolver returned for the fixture weapons and parts
 captured before offers were split from prices (main at `2b8c53b`, over these same captures).

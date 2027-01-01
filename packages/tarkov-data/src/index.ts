@@ -114,6 +114,23 @@ export {
   type SavePairResponse,
 } from "./pairsApi.js";
 
+// Ammo data (build-time game data)
+export { AMMO_DATA_SCHEMA } from "./ammo-data/types.js";
+export type {
+  AmmoData,
+  AmmoGun,
+  AmmoLayer,
+  AmmoPlate,
+  AmmoRound,
+  AmmoSource,
+  AmmoVest,
+} from "./ammo-data/types.js";
+export { buildAmmoData, fetchAmmoDocuments } from "./ammo-data/generate.js";
+export type { AmmoDocuments } from "./ammo-data/read.js";
+export { AMMO_BUDGET, AMMO_FLOORS } from "./ammo-data/limits.js";
+export { parseAmmoData } from "./ammo-data/load.js";
+export { useAmmoData } from "./hooks/useAmmoData.js";
+
 // Builder snapshot (build-time game data)
 export { BUILDER_SNAPSHOT_SCHEMA } from "./snapshot/types.js";
 export type {
@@ -124,12 +141,9 @@ export type {
   SnapshotSource,
   SnapshotWeapon,
 } from "./snapshot/types.js";
-export {
-  buildBuilderSnapshot,
-  fetchSnapshotDocuments,
-  SnapshotDriftError,
-} from "./snapshot/generate.js";
-export type { SnapshotDocuments } from "./snapshot/generate.js";
+export { buildBuilderSnapshot, fetchSnapshotDocuments } from "./snapshot/generate.js";
+export { SnapshotDriftError } from "./snapshot/records.js";
+export type { SnapshotDocuments } from "./snapshot/records.js";
 export { SNAPSHOT_BUDGET, UPSTREAM_FLOORS } from "./snapshot/limits.js";
 export { packSnapshot, type PackedSnapshot } from "./snapshot/packed.js";
 export {

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fixtureSnapshot } from "../__test-utils__/fixture-snapshot.js";
+import { fixtureAmmoData, fixtureSnapshot } from "../__test-utils__/fixture-snapshot.js";
 import itemsCapture from "../__fixtures__/items-sample.json" with { type: "json" };
+import { SnapshotVersionError } from "./load.js";
 import { packSnapshot } from "./packed.js";
 import { PriceFetchError, type PriceReply, type PriceRequest } from "../prices/fetch.js";
 import {
@@ -12,6 +13,7 @@ import {
 } from "./source.js";
 
 const SNAPSHOT_URL = "/data/builder-snapshot.json";
+const AMMO_URL = "/data/ammo.json";
 const ITEMS_URL = "https://json.tarkov.dev/regular/items";
 
 const urlOf = (input: RequestInfo | URL): string =>
@@ -70,6 +72,7 @@ describe("createBuilderDataSource", () => {
     const up = await fakeUpstream();
     const source = createBuilderDataSource({
       snapshotUrl: SNAPSHOT_URL,
+      ammoUrl: AMMO_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl: up.fetchImpl,
     });
@@ -86,6 +89,7 @@ describe("createBuilderDataSource", () => {
     const up = await fakeUpstream();
     const source = createBuilderDataSource({
       snapshotUrl: SNAPSHOT_URL,
+      ammoUrl: AMMO_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl: up.fetchImpl,
       priceTtlMs: 0,
@@ -106,6 +110,7 @@ describe("createBuilderDataSource", () => {
     const store = memoryFetchedAtStore();
     const source = createBuilderDataSource({
       snapshotUrl: SNAPSHOT_URL,
+      ammoUrl: AMMO_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl,
       priceTtlMs: 0,
@@ -132,6 +137,7 @@ describe("createBuilderDataSource", () => {
     const stored: number[] = [];
     const source = createBuilderDataSource({
       snapshotUrl: SNAPSHOT_URL,
+      ammoUrl: AMMO_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl,
       fetchedAtStore: { get: () => null, set: (at) => stored.push(at) },
@@ -144,6 +150,7 @@ describe("createBuilderDataSource", () => {
     const up = await fakeUpstream();
     const source = createBuilderDataSource({
       snapshotUrl: SNAPSHOT_URL,
+      ammoUrl: AMMO_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl: up.fetchImpl,
     });
@@ -157,6 +164,7 @@ describe("createBuilderDataSource", () => {
     const up = await fakeUpstream();
     const source = createBuilderDataSource({
       snapshotUrl: SNAPSHOT_URL,
+      ammoUrl: AMMO_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl: up.fetchImpl,
     });
@@ -185,6 +193,7 @@ describe("createBuilderDataSource", () => {
     }) as typeof fetch;
     const source = createBuilderDataSource({
       snapshotUrl: SNAPSHOT_URL,
+      ammoUrl: AMMO_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl,
       priceTtlMs: 0,
@@ -203,12 +212,56 @@ describe("createBuilderDataSource", () => {
   it("uses the global fetch when given none", async () => {
     const up = await fakeUpstream();
     vi.stubGlobal("fetch", up.fetchImpl);
-    const source = createBuilderDataSource({ snapshotUrl: SNAPSHOT_URL, itemsUrl: ITEMS_URL });
+    const source = createBuilderDataSource({
+      snapshotUrl: SNAPSHOT_URL,
+      ammoUrl: AMMO_URL,
+      itemsUrl: ITEMS_URL,
+    });
     expect(await source.snapshot()).toEqual(up.snapshot);
   });
 });
 
+describe("createBuilderDataSource ammo", () => {
+  const sourceOver = (fetchImpl: typeof fetch) =>
+    createBuilderDataSource({
+      snapshotUrl: SNAPSHOT_URL,
+      ammoUrl: AMMO_URL,
+      itemsUrl: ITEMS_URL,
+      fetchImpl,
+    });
+
+  it("loads the ammo data once, and nothing else with it", async () => {
+    const data = await fixtureAmmoData();
+    const calls: string[] = [];
+    const source = sourceOver((input) => {
+      calls.push(urlOf(input));
+      return Promise.resolve(json(data));
+    });
+    expect(await source.ammo()).toEqual(data);
+    expect(await source.ammo()).toEqual(data);
+    expect(calls).toEqual([AMMO_URL]);
+  });
+
+  it("reports a failed load and a file of another version, and tries again", async () => {
+    const data = await fixtureAmmoData();
+    const replies = [json("", 503), json({ ...data, schema: 0 }), json(data)];
+    const source = sourceOver(() => Promise.resolve(replies.shift()!));
+    await expect(source.ammo()).rejects.toThrow("Failed to load game data: 503 Nope");
+    await expect(source.ammo()).rejects.toThrow(SnapshotVersionError);
+    expect(await source.ammo()).toEqual(data);
+  });
+});
+
 describe("staticBuilderDataSource", () => {
+  it("hands back the ammo data it was given, and refuses when it was given none", async () => {
+    const { snapshot, prices } = await fixtureSnapshot();
+    const data = await fixtureAmmoData();
+    expect(await staticBuilderDataSource(snapshot, prices, data).ammo()).toBe(data);
+    await expect(staticBuilderDataSource(snapshot, prices).ammo()).rejects.toThrow(
+      "This data source was given no ammo data",
+    );
+  });
+
   it("hands back what it was given", async () => {
     const { snapshot, prices } = await fixtureSnapshot();
     const source = staticBuilderDataSource(snapshot, prices);
@@ -300,6 +353,7 @@ describe("requestPricesFromWorker", () => {
     const w = fakeWorker();
     const source = createBuilderDataSource({
       snapshotUrl: SNAPSHOT_URL,
+      ammoUrl: AMMO_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl: up.fetchImpl,
       createPriceWorker: () => w.worker,

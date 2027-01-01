@@ -1,0 +1,289 @@
+{
+  "document": {
+    "data": [
+      {
+        "id": "5d78d81757c9b8484a2bcb99",
+        "requiredItems": [
+          {
+            "item": "590c5a7286f7747884343aea",
+            "count": 2,
+            "attributes": {}
+          },
+          {
+            "item": "5d6fc78386f77449d825f9dc",
+            "count": 1,
+            "attributes": {}
+          },
+          {
+            "item": "5af04b6486f774195a3ebb49",
+            "count": 1,
+            "attributes": {
+              "tool": true
+            }
+          }
+        ],
+        "requiredQuestItems": [],
+        "station": "5d484fda654e7600681d9315",
+        "duration": 6250,
+        "gameEditions": [],
+        "level": 2,
+        "productItem": {
+          "item": "60194943740c5d77f6705eea",
+          "count": 90,
+          "attributes": {}
+        }
+      },
+      {
+        "id": "655b5af31273611d2462ab76",
+        "requiredItems": [
+          {
+            "item": "5d6fc78386f77449d825f9dc",
+            "count": 3,
+            "attributes": {}
+          },
+          {
+            "item": "560d5e524bdc2d25448b4571",
+            "count": 50,
+            "attributes": {}
+          },
+          {
+            "item": "590c5c9f86f77477c91c36e7",
+            "count": 1,
+            "attributes": {}
+          },
+          {
+            "item": "5d1b317c86f7742523398392",
+            "count": 1,
+            "attributes": {
+              "tool": true
+            }
+          }
+        ],
+        "requiredQuestItems": [],
+        "station": "5d484fda654e7600681d9315",
+        "duration": 8400,
+        "gameEditions": [],
+        "level": 3,
+        "taskUnlock": "5d25d2c186f77443e35162e5",
+        "productItem": {
+          "item": "5d6e68a8a4b9360b6c0d54e2",
+          "count": 50,
+          "attributes": {}
+        }
+      },
+      {
+        "id": "655b58a49db22d43ab42b709",
+        "requiredItems": [
+          {
+            "item": "560d5e524bdc2d25448b4571",
+            "count": 60,
+            "attributes": {}
+          },
+          {
+            "item": "5d6fc87386f77449db3db94e",
+            "count": 1,
+            "attributes": {}
+          },
+          {
+            "item": "590c5bbd86f774785762df04",
+            "count": 1,
+            "attributes": {}
+          },
+          {
+            "item": "544fb5454bdc2df8738b456a",
+            "count": 1,
+            "attributes": {
+              "tool": true
+            }
+          }
+        ],
+        "requiredQuestItems": [],
+        "station": "5d484fda654e7600681d9315",
+        "duration": 4200,
+        "gameEditions": [],
+        "level": 2,
+        "productItem": {
+          "item": "5d6e68c4a4b9361b93413f79",
+          "count": 60,
+          "attributes": {}
+        }
+      },
+      {
+        "id": "655b4489065b076eb02c4b45",
+        "requiredItems": [
+          {
+            "item": "54527a984bdc2d4e668b4567",
+            "count": 180,
+            "attributes": {}
+          },
+          {
+            "item": "590c5a7286f7747884343aea",
+            "count": 1,
+            "attributes": {}
+          },
+          {
+            "item": "5d6fc78386f77449d825f9dc",
+            "count": 1,
+            "attributes": {}
+          },
+          {
+            "item": "544fb5454bdc2df8738b456a",
+            "count": 1,
+            "attributes": {
+              "tool": true
+            }
+          }
+        ],
+        "requiredQuestItems": [],
+        "station": "5d484fda654e7600681d9315",
+        "duration": 8400,
+        "gameEditions": [],
+        "level": 3,
+        "taskUnlock": "60e71ce009d7c801eb0c0ec6",
+        "productItem": {
+          "item": "54527ac44bdc2d36668b4567",
+          "count": 90,
+          "attributes": {}
+        }
+      },
+      {
+        "id": "655b4a73975a7f3c734661a5",
+        "requiredItems": [
+          {
+            "item": "619cbfccbedcde2f5b3f7bdd",
+            "count": 1,
+            "attributes": {
+              "tool": true
+            }
+          },
+          {
+            "item": "59e35de086f7741778269d84",
+            "count": 1,
+            "attributes": {
+              "tool": true
+            }
+          },
+          {
+            "item": "64b7af434b75259c590fa893",
+            "count": 90,
+            "attributes": {}
+          },
+          {
+            "item": "5d6fc78386f77449d825f9dc",
+            "count": 1,
+            "attributes": {}
+          },
+          {
+            "item": "5751496424597720a27126da",
+            "count": 1,
+            "attributes": {}
+          }
+        ],
+        "requiredQuestItems": [],
+        "station": "5d484fda654e7600681d9315",
+        "duration": 9400,
+        "gameEditions": [],
+        "level": 3,
+        "taskUnlock": "60e71bb4e456d449cd47ca75",
+        "productItem": {
+          "item": "59e0d99486f7744a32234762",
+          "count": 60,
+          "attributes": {}
+        }
+      },
+      {
+        "id": "655b47d1769de97e1d62d115",
+        "requiredItems": [
+          {
+            "item": "5d6fc78386f77449d825f9dc",
+            "count": 1,
+            "attributes": {}
+          },
+          {
+            "item": "62a0a098de7ac8199358053b",
+            "count": 1,
+            "attributes": {
+              "tool": true
+            }
+          }
+        ],
+        "requiredQuestItems": [],
+        "station": "5d484fda654e7600681d9315",
+        "duration": 4400,
+        "gameEditions": [],
+        "level": 1,
+        "productItem": {
+          "item": "64b7af5a8532cf95ee0a0dbd",
+          "count": 200,
+          "attributes": {}
+        }
+      },
+      {
+        "id": "5ffcad24f3fdc212a91d5536",
+        "requiredItems": [
+          {
+            "item": "590c31c586f774245e3141b2",
+            "count": 1,
+            "attributes": {}
+          },
+          {
+            "item": "5d6fc87386f77449db3db94e",
+            "count": 1,
+            "attributes": {}
+          },
+          {
+            "item": "544fb5454bdc2df8738b456a",
+            "count": 1,
+            "attributes": {
+              "tool": true
+            }
+          }
+        ],
+        "requiredQuestItems": [],
+        "station": "5d484fda654e7600681d9315",
+        "duration": 5250,
+        "gameEditions": [],
+        "level": 1,
+        "productItem": {
+          "item": "64b8ee384b75259c590fa89b",
+          "count": 120,
+          "attributes": {}
+        }
+      },
+      {
+        "id": "655b598db71eeb7c4168c626",
+        "requiredItems": [
+          {
+            "item": "590c31c586f774245e3141b2",
+            "count": 3,
+            "attributes": {}
+          },
+          {
+            "item": "5d6fc78386f77449d825f9dc",
+            "count": 2,
+            "attributes": {}
+          },
+          {
+            "item": "63a0b208f444d32d6f03ea1e",
+            "count": 1,
+            "attributes": {
+              "tool": true
+            }
+          }
+        ],
+        "requiredQuestItems": [],
+        "station": "5d484fda654e7600681d9315",
+        "duration": 3000,
+        "gameEditions": [],
+        "level": 3,
+        "productItem": {
+          "item": "5d6e6911a4b9361bd5780d52",
+          "count": 40,
+          "attributes": {}
+        }
+      }
+    ],
+    "translations": []
+  },
+  "lang": {}
+}
