@@ -181,11 +181,14 @@ export type OptimizationResult =
   | {
       /**
        * No complete build fits the budget: the gun alone costs more, or the cheapest build that
-       * keeps the pins and locks, meets the needs and has no part left out does.
+       * keeps the pins and locks, meets the needs and has no part left out does. `cheapest` is
+       * that price in roubles, the one `message` names, and `of` says which of the two it is for.
        */
       readonly ok: false;
       readonly reason: "infeasible-budget";
       readonly cause: "over-budget";
+      readonly cheapest: number;
+      readonly of: "gun" | "build";
       readonly message: string;
     }
   | {

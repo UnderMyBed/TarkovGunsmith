@@ -424,6 +424,8 @@ describe("optimize — what it refuses", () => {
       ok: false,
       reason: "infeasible-budget",
       cause: "over-budget",
+      cheapest: 10_000,
+      of: "gun",
       message: "The cheapest TR you can get costs ₽10,000, over the ₽9,999 budget.",
     });
   });
@@ -531,6 +533,8 @@ describe("optimize — why no build exists", () => {
       ok: false,
       reason: "infeasible-budget",
       cause: "over-budget",
+      cheapest: 12_200,
+      of: "build",
       message: "The cheapest complete build costs ₽12,200, over the ₽11,000 budget.",
     });
     const unpricedStock = [...SMALL_MODS.slice(0, 3), part("stock_standard", { price: null })];
@@ -1623,6 +1627,8 @@ describe("optimize — must-haves and left-out parts", () => {
         ok: false,
         reason: "infeasible-budget",
         cause: "over-budget",
+        cheapest: 13_000,
+        of: "build",
         message: `The cheapest complete build, without the parts you left out, ${costs}`,
       });
       expect(run({ ...stocked, locks: { stock: "dear" } })).toHaveProperty(
@@ -1640,6 +1646,8 @@ describe("optimize — must-haves and left-out parts", () => {
       ok: false,
       reason: "infeasible-budget",
       cause: "over-budget",
+      cheapest: 10_800,
+      of: "build",
       message:
         "The cheapest complete build with everything you asked for costs ₽10,800, over the ₽10,700 budget.",
     });
