@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.32.0...v1.33.0) (2027-01-01)
+
+
+### Features
+
+* add the Quests page, what to do, take and keep on each map ([#352](https://github.com/UnderMyBed/TarkovGunsmith/issues/352)) ([0abd365](https://github.com/UnderMyBed/TarkovGunsmith/commit/0abd365691de1b6a3eefac6a1e5bbb8c89ddb424))
+
 ## [1.32.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.31.0...v1.32.0) (2027-01-01)
 
 
