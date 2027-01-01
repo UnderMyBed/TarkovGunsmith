@@ -112,7 +112,7 @@ describe("the whole answer for a player on Customs", () => {
           "Provide Viewership: Install the third WI-FI Camera inside the industrial plant, and 2 more here [2 of 5]",
           "Shooter Born in Heaven: Eliminate PMC operatives with a bolt-action rifle headshot on Customs or Lighthouse (2 of 5) [0 of 4]",
           "Peacekeeping Mission: Eliminate Scavs while using UNTAR helmet and armor, and 5.56x45 UN weapons on Customs or Lighthouse (7 of 12) [0 of 4]",
-          "Night Sweep: Locate and neutralize the hooded men, at night only (2 of 5) [0 of 2]",
+          "Night Sweep: Locate and neutralize the hooded men (2 of 5) [0 of 2]",
         ],
         [
           "On any map 3",

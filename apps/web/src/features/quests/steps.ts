@@ -49,6 +49,17 @@ function withoutMap(book: QuestBook, text: string, map: string | null): string {
   return text.replace(new RegExp(` (?:on|at|in) (?:the )?${name}(?=$|[,.]| \\()`), "").trim();
 }
 
+/** Whether a step's time of day has to be said: some texts have it. */
+const isTimed = ({ time, text }: QuestStep): boolean =>
+  time !== null && !/\b(?:day|night)[ -]?time\b|\bat night\b/i.test(text);
+
+/** When a step counts on Factory, unless the page is showing another map. */
+function timeText(step: QuestStep, map: string | null): string {
+  if (!isTimed(step) || (map !== null && map !== "factory")) return "";
+  const where = map === null && step.maps.length > 1 ? " on Factory" : "";
+  return (step.time === "night" ? ", at night only" : ", by day only") + where;
+}
+
 /** A step in one line: "Find 5 Graphics card". `map` is the one the page already names. */
 export function stepLine(book: QuestBook, step: QuestStep, map: string | null = null): string {
   const item = onlyItem(step);
@@ -57,11 +68,10 @@ export function stepLine(book: QuestBook, step: QuestStep, map: string | null = 
     return `${step.foundInRaid ? "Find" : "Hand in"} ${count}${itemName(book, item)}`;
   }
   const unnamed = unnamedItem(book, step);
-  const time = { night: ", at night only", day: ", by day only" };
   return (
     withoutMap(book, step.text, map) +
     (unnamed === null ? "" : ` (${unnamed})`) +
-    (step.time === null ? "" : time[step.time])
+    timeText(step, map)
   );
 }
 
@@ -85,7 +95,7 @@ export function stepNotes(book: QuestBook, step: QuestStep): string {
         : "Hand in. It doesn’t have to be found in raid",
     );
   }
-  if (step.time !== null) {
+  if (isTimed(step)) {
     notes.push(step.time === "night" ? "Factory at night only" : "Factory by day only");
   }
   const others = step.items.length - 1;

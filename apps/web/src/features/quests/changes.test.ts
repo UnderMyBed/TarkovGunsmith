@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import type { Quest, QuestProgress } from "@tarkov/data";
+import type { Quest, QuestProgress, QuestStatus } from "@tarkov/data";
 import { profileAt } from "../../test/ammo.js";
 import { capturedQuestData } from "../../test/captured-data.js";
 import { questBook, type QuestBook } from "./book.js";
@@ -94,6 +94,71 @@ describe("adding a quest", () => {
     expect(addQuests(at([usec, b], { faction: "BEAR" }), [b]).progress.done).toEqual([]);
   });
 
+  it("says so instead when only one side had to, and the player has chosen none", () => {
+    const usec = makeQuest("a", { faction: "USEC", after: afterDone("z") });
+    const change = addQuests(at([makeQuest("z"), usec, b]), [b]);
+    expect(change.progress.done).toEqual([]);
+    expect(change.text).toBe("Added “B”. If you’re USEC, you also had to finish “A” first.");
+    const usecOnly = { ...b, faction: "USEC" as const };
+    expect(addQuests(at([makeQuest("z"), usec, usecOnly]), [usecOnly]).progress.done).toEqual([
+      "a",
+      "z",
+    ]);
+  });
+
+  it("looks past a quest that only had to be started, and says it can't tell about that one", () => {
+    const started = (...statuses: QuestStatus[]) =>
+      makeQuest("q", { after: [{ quest: "b", statuses }] });
+    const text = / This page can’t tell every quest you did before, so mark the ones it missed\.$/;
+    for (const quest of [
+      started("active"),
+      started("active", "complete"),
+      started("complete", "failed"),
+    ]) {
+      const change = addQuests(at([a, b, quest]), [quest]);
+      expect(lists(change.progress)).toEqual({ active: ["q"], failed: [], done: ["a"] });
+      expect(change.text).toMatch(text);
+    }
+    const known = addQuests(at([a, b, started("active")], { active: ["b"] }), [started("active")]);
+    expect(lists(known.progress)).toEqual({ active: ["b", "q"], failed: [], done: ["a"] });
+    expect(known.text).not.toMatch(text);
+  });
+
+  it("moves a quest that had to fail to the failed ones, and says so", () => {
+    const quest = makeQuest("q", { after: [{ quest: "b", statuses: ["failed"] }] });
+    for (const from of [{}, { active: ["b"] }, { done: ["b"] }]) {
+      const where = at([a, b, quest], from);
+      const change = addQuests(where, [quest]);
+      expect(lists(change.progress)).toEqual({ active: ["q"], failed: ["b"], done: ["a"] });
+      expect(change.text).toBe(
+        "Added “Q”. Marked 1 earlier quest done, because you had to finish it to get this one. Marked “B” failed, because that had to happen first.",
+      );
+      expect(lists(undoChange(change.progress, change.undo))).toEqual(lists(where.progress));
+    }
+    const already = addQuests(at([a, b, quest], { failed: ["b"], done: ["a"] }), [quest]);
+    expect(already.text).toBe("Added “Q”.");
+  });
+
+  it("marks the quest that opened its trader done", () => {
+    const opener = makeQuest("opener", { opensTrader: "skier" });
+    const quest = makeQuest("q", { trader: "skier" });
+    expect(addQuests(at([opener, quest]), [quest]).progress.done).toEqual(["opener"]);
+    const ref = named(real, "Provide Viewership");
+    expect(addQuests(at(real), [ref]).progress.done).toContain("easy-money-part-1-pvp-zone");
+  });
+
+  it("names the one quest a pool can mean, and still leaves it to the player", () => {
+    const pooled = (atLeast: number) =>
+      makeQuest("q", { pools: [{ atLeast, quests: ["a", "d"] }] });
+    const d = makeQuest("d");
+    expect(addQuests(at([a, d, pooled(1)], { failed: ["a"] }), [pooled(1)]).text).toBe(
+      "Added “Q”. You also had to finish “D” first. It isn’t marked, so mark it if you did.",
+    );
+    expect(addQuests(at([a, d, pooled(2)]), [pooled(2)]).text).toBe(
+      "Added “Q”. You also had to finish “A” and “D” first. They aren’t marked, so mark them if you did.",
+    );
+  });
+
   it("never hangs on quests that wait for each other", () => {
     const x = makeQuest("x", { after: afterDone("y") });
     const y = makeQuest("y", { after: afterDone("x", "y") });
@@ -139,12 +204,23 @@ describe("finishing a quest", () => {
     );
   });
 
-  it("fails the quests it excludes, even one that was done", () => {
+  it("fails the quests it excludes", () => {
     const x = makeQuest("x", { failsWith: ["a"] });
     const y = makeQuest("y", { failsWith: ["a"] });
-    const change = finishQuest(at([a, x, y], { active: ["a", "x"], done: ["y"] }), a);
+    const change = finishQuest(at([a, x, y], { active: ["a", "x"] }), a);
     expect(lists(change.progress)).toEqual({ active: [], failed: ["x", "y"], done: ["a"] });
     expect(change.text).toBe("“A” is done. That fails “X” and “Y”.");
+  });
+
+  it("takes back a finished one only when each excludes the other", () => {
+    const x = makeQuest("x", { failsWith: ["a"] });
+    const one = finishQuest(at([a, x], { done: ["x"] }), a);
+    expect(lists(one.progress)).toEqual({ active: [], failed: [], done: ["x", "a"] });
+    expect(one.text).toBe("“A” is done.");
+    const both = makeQuest("a", { failsWith: ["x"] });
+    const two = finishQuest(at([both, x], { done: ["x"] }), both);
+    expect(lists(two.progress)).toEqual({ active: [], failed: ["x"], done: ["a"] });
+    expect(two.text).toBe("“A” is done. That fails “X”.");
   });
 
   it("doesn't say it opened what was open already", () => {
@@ -199,7 +275,9 @@ describe("finishing a quest", () => {
     expect(finishQuest(at([quest], {}, profileAt(2)), quest).text).toBe(
       "“Q” is done. Prapor now sells marker and wire. Skier sells gas at LL3.",
     );
-    expect(finishQuest(at([quest]), quest).text).toContain("Skier now sells gas.");
+    expect(finishQuest(at([quest]), quest).text).toBe(
+      "“Q” is done. Skier sells gas at LL3. Prapor sells marker and wire at LL1.",
+    );
   });
 
   it("says when a quest marked done straight away took others the page can't name", () => {
@@ -274,7 +352,13 @@ it.each([1, 2, 3, 4, 5, 6])("keeps the lists sound through any run of changes, s
     if (act === 1) {
       const excluded = (real.failing.get(quest.slug) ?? []).map(({ slug }) => slug);
       expect(done).toContain(quest.slug);
-      expect([...active, ...done].filter((slug) => excluded.includes(slug))).toEqual([]);
+      expect(active.filter((slug) => excluded.includes(slug))).toEqual([]);
+      const mutual = excluded.filter((slug) => quest.failsWith.includes(slug));
+      expect(done.filter((slug) => mutual.includes(slug))).toEqual([]);
+      const spared = before.done.filter(
+        (slug) => excluded.includes(slug) && !mutual.includes(slug),
+      );
+      expect(done).toEqual(expect.arrayContaining(spared));
     }
     expect(change.text).not.toMatch(/undefined|null|NaN/);
     expect(undoChange(change.progress, change.undo)).toEqual(before);

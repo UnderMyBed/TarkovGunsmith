@@ -131,6 +131,18 @@ describe("what to keep", () => {
     expect(named("Find in raid")).toBe("The gas or The wire");
   });
 
+  it("tells a choice from the one kind of it another quest wants", () => {
+    const quests = [
+      makeQuest("a", { steps: [find("a1", "Hand over the item: The gas", 2, "gas", "wire")] }),
+      makeQuest("b", { steps: [find("b1", "Hand over gas", 1, "gas")] }),
+    ];
+    expect(shown(keepTiles(view(quests)))).toEqual([
+      "The gas, any kind×2 (A)",
+      "The gas, one kind (B)",
+    ]);
+    expect(shown(keepTiles(view(quests.slice(1))))).toEqual(["The gas (B)"]);
+  });
+
   it("keeps a choice apart from one of its items", () => {
     const quests = [
       makeQuest("a", { steps: [find("a1", "Find any fuel", 1, "gas", "wire")] }),

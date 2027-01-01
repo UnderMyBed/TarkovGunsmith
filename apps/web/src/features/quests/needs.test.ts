@@ -104,6 +104,32 @@ describe("earlier quests", () => {
   });
 });
 
+describe("a trader another quest opens", () => {
+  const opener = makeQuest("opener", { opensTrader: "skier" });
+  const quest = makeQuest("q", { trader: "skier" });
+
+  it("keeps his quests closed until it is done or his level shows he is open", () => {
+    const where = at([opener, quest], {}, profileAt(1));
+    expect(texts(where, quest)).toEqual(["“OPENER”"]);
+    expect(texts(at([opener, quest]), quest)).toEqual(["“OPENER”"]);
+    expect(stateOf(at([opener, quest], { done: ["opener"] }, profileAt(1)), "q")).toBe("open");
+    expect(stateOf(at([opener, quest], {}, profileAt(1, { skier: 2 })), "q")).toBe("open");
+    expect(stateOf(where, "opener")).toBe("open");
+  });
+
+  it("is known to be open once it is done, also when a profile has no level for him", () => {
+    const ref = makeQuest("q", { trader: "ref" });
+    const quests = [{ ...opener, opensTrader: "ref" }, ref];
+    expect(stateOf(at(quests, {}, profileAt(4)), "q")).toBe("locked");
+    expect(stateOf(at(quests, { done: ["opener"] }, profileAt(4)), "q")).toBe("open");
+  });
+
+  it("is asked for once when the quest names it too", () => {
+    const named = { ...quest, after: afterDone("opener") };
+    expect(texts(at([opener, named]), named)).toEqual(["“OPENER”"]);
+  });
+});
+
 describe("pools", () => {
   const many = ["a", "b", "c", "d", "e"].map((slug) => makeQuest(slug));
   const pool = (atLeast: number, quests = many) =>
@@ -191,11 +217,12 @@ describe("what the page can't see", () => {
     expect(rep(">", 0)).toBe("Fence reputation above 0");
   });
 
-  it("includes what Fence offers, who is never closed", () => {
-    expect(maybe({ trader: "fence" })).toEqual(["Check whether Fence offers it."]);
+  it("is not that Fence trades with the player: he always does", () => {
+    const where = at([makeQuest("q", { trader: "fence" })], {}, profileAt(1));
+    expect(stateOf(where, "q")).toBe("open");
     expect(
       maybe({ trader: "fence", reputation: [{ trader: "fence", compare: ">=", value: 1 }] }),
-    ).toHaveLength(1);
+    ).toEqual(["Fence reputation 1 or higher"]);
   });
 
   it("is not known without a profile either", () => {

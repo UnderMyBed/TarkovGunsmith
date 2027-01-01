@@ -8,6 +8,8 @@ export interface QuestBook {
   readonly leadsTo: ReadonlyMap<string, readonly Quest[]>;
   /** By quest: the ones that wait for it in any way, or count it among others. */
   readonly waiting: ReadonlyMap<string, readonly Quest[]>;
+  /** By trader: the quest that has to be done before they give any. */
+  readonly openers: ReadonlyMap<string, Quest>;
   /** By quest: the ones that fail when it is finished. */
   readonly failing: ReadonlyMap<string, readonly Quest[]>;
   /** By quest: everything a search looks in, folded. */
@@ -43,18 +45,37 @@ function byQuest(
   return found;
 }
 
+/** The quests a quest waits for, with the one that opens its trader. */
+export function requirements(
+  { openers }: Pick<QuestBook, "openers">,
+  quest: Quest,
+): Quest["after"] {
+  const opener = openers.get(quest.trader)?.slug;
+  return opener === undefined ||
+    opener === quest.slug ||
+    quest.after.some((need) => need.quest === opener)
+    ? quest.after
+    : [...quest.after, { quest: opener, statuses: ["complete"] }];
+}
+
 export function questBook(data: QuestData): QuestBook {
   const { quests } = data;
+  const openers = new Map(
+    quests.flatMap((quest) =>
+      quest.opensTrader === null ? [] : [[quest.opensTrader, quest] as const],
+    ),
+  );
   return {
     data,
     bySlug: new Map(quests.map((quest) => [quest.slug, quest])),
     leadsTo: byQuest(quests, ({ after }) =>
       after.filter((need) => need.statuses.includes("complete")).map((need) => need.quest),
     ),
-    waiting: byQuest(quests, ({ after, pools }) => [
-      ...after.map((need) => need.quest),
-      ...pools.flatMap((pool) => pool.quests),
+    waiting: byQuest(quests, (quest) => [
+      ...requirements({ openers }, quest).map((need) => need.quest),
+      ...quest.pools.flatMap((pool) => pool.quests),
     ]),
+    openers,
     failing: byQuest(quests, (quest) => quest.failsWith),
     words: new Map(
       quests.map((quest) => [

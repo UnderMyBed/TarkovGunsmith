@@ -5,7 +5,7 @@ import {
   type Quest,
   type QuestProgress,
 } from "@tarkov/data";
-import { traderName, type QuestBook } from "./book.js";
+import { requirements, traderName, type QuestBook } from "./book.js";
 import { listed, questNames, quoted, upperFirst } from "./words.js";
 
 /** What a player's quests are worked out from. `gate` is their profile, or `null` with none. */
@@ -41,6 +41,8 @@ export interface QuestNeed {
   readonly from: readonly Quest[];
   /** How many quests it takes, or 1 for anything else. */
   readonly short: number;
+  /** Whether only the quests named in `text` can meet it. */
+  readonly isExact: boolean;
 }
 
 /** Whether only the other side is given the quest. With no side chosen, none are. */
@@ -53,6 +55,7 @@ const need = (text: string, quest: Quest | null = null): QuestNeed => ({
   quest,
   from: [],
   short: 1,
+  isExact: true,
 });
 
 function loyaltyState({ gate }: QuestPlayer, { trader, level }: Quest["loyalty"][number]) {
@@ -97,12 +100,23 @@ function poolNeed(player: QuestPlayer, pool: Quest["pools"][number]): QuestNeed 
       trader === undefined || others.length > 0 ? "these" : `${traderName(book, trader)}’s`;
     text = `${short} more of ${whose} quests`;
   }
-  return { text, label: `Finish ${text}`, quest: null, from, short };
+  return {
+    text,
+    label: `Finish ${text}`,
+    quest: null,
+    from,
+    short,
+    isExact: left.length === short,
+  };
 }
 
 /** The pools of a quest the player is short of. */
 export const poolNeeds = (player: QuestPlayer, quest: Quest): readonly QuestNeed[] =>
   quest.pools.flatMap((pool) => poolNeed(player, pool) ?? []);
+
+/** Whether the profile has a trader above level 1, who then must be open to the player. */
+const isTraderRaised = (player: QuestPlayer, trader: string): boolean =>
+  player.gate !== null && loyaltyState(player, { trader, level: 2 }) === "open";
 
 /** Everything known that keeps a quest from the player. */
 export function missing(player: QuestPlayer, quest: Quest): readonly QuestNeed[] {
@@ -112,7 +126,9 @@ export function missing(player: QuestPlayer, quest: Quest): readonly QuestNeed[]
     ...quest.loyalty
       .filter((loyalty) => loyaltyState(player, loyalty) === "level")
       .map(({ trader, level }) => need(`${traderName(book, trader)} LL${level}`)),
-    ...quest.after.flatMap((after) => questNeed(player, after) ?? []),
+    ...requirements(book, quest)
+      .filter((after) => quest.after.includes(after) || !isTraderRaised(player, quest.trader))
+      .flatMap((after) => questNeed(player, after) ?? []),
     ...poolNeeds(player, quest),
   ];
 }
@@ -151,16 +167,16 @@ export function unsure(player: QuestPlayer, quest: Quest): readonly string[] {
       );
     }
   }
-  if (!isProfileTrader({ normalizedName: quest.trader }) && quest.trader !== "fence") {
+  const isKnownOpen =
+    isProfileTrader({ normalizedName: quest.trader }) ||
+    quest.trader === "fence" ||
+    done.has(book.openers.get(quest.trader)?.slug ?? "");
+  if (!isKnownOpen) {
     reasons.push(`${giver} has to be open to you`);
   }
   if (quest.hidden === "dialogue") reasons.push(`Talk to ${giver}`);
   if (quest.hidden === "variable") {
     reasons.push(`Something the game doesn’t show. Check whether ${giver} offers it.`);
-  }
-  // Fence trades with everyone, but a profile has no level for him.
-  if (quest.trader === "fence" && reasons.length === 0) {
-    reasons.push(`Check whether ${giver} offers it.`);
   }
   return reasons;
 }

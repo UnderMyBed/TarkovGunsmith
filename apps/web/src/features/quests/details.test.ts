@@ -104,6 +104,13 @@ describe("steps", () => {
     expect(shown[1]?.step).toBe(steps[1]);
   });
 
+  it("write large sums with separators", () => {
+    const sum = makeQuest("q", { steps: [makeStep("s", { count: 1000000 })] });
+    expect(details(sum).steps[0]?.countText).toBe("×1,000,000");
+    const paid = details(sum, { active: ["q"], progress: { s: 400000 } });
+    expect(paid.steps[0]?.countText).toBe("400,000/1,000,000");
+  });
+
   it("are only text on any other quest", () => {
     expect(details(quest, {}, [], "customs").steps).toMatchObject([
       { control: "none", countText: "", isElsewhere: false },

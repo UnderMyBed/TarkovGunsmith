@@ -135,6 +135,16 @@ describe("searching", () => {
     expect(find("Pets Won't")).toEqual(["Pets Won't Need It"]);
   });
 
+  it("finds a name typed without its spaces or hyphens", () => {
+    expect(find("mp133")).toContain("Gunsmith - MP-133");
+    expect(find("petswont")).toEqual(["Pets Won't Need It"]);
+  });
+
+  it("finds nothing for one letter and signs, which would be nearly everything", () => {
+    for (const query of ["c++", "a-", "(b)"]) expect(find(query)).toEqual([]);
+    expect(find("c").length).toBeGreaterThan(20);
+  });
+
   it("finds them by what a step says or takes", () => {
     expect(find("graphics card")).toEqual(
       expect.arrayContaining(["Farming", "Semiconductor Crisis"]),

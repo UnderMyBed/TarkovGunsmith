@@ -106,7 +106,8 @@ function stepOf(
   const count = stepCount(view.progress, step);
   const isCounted = step.count > 1;
   let countText = "";
-  if (isCounted) countText = isYours ? `${count}/${step.count}` : `×${step.count}`;
+  if (isCounted)
+    countText = isYours ? `${number(count)}/${number(step.count)}` : `×${number(step.count)}`;
   return {
     step,
     title: stepTitle(view.book, step),

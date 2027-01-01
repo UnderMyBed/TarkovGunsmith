@@ -128,5 +128,12 @@ export function keepTiles(view: QuestView): readonly QuestTile[] {
       pileUp(piles, { key, kind: "item", label, items, count }, quest);
     }
   }
-  return [...piles.values()].map((pile) => tile(view, pile));
+  const tiles = [...piles.values()].map((pile) => tile(view, pile));
+  const isShared = (name: string) => tiles.filter((other) => other.name === name).length > 1;
+  // A choice, such as every dogtag of one side, can carry the name of one of its items.
+  return tiles.map((one) =>
+    isShared(one.name)
+      ? { ...one, name: `${one.name}, ${piles.get(one.key)?.label == null ? "one" : "any"} kind` }
+      : one,
+  );
 }

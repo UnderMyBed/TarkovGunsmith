@@ -76,8 +76,19 @@ describe("text", () => {
 
   it("says when Factory counts at one time of day only", () => {
     const night = step("Night Sweep", "hooded men");
-    expect(stepLine(real, night)).toMatch(/, at night only$/);
+    expect(stepLine(real, night)).toBe(`${night.text}, at night only on Factory`);
+    expect(stepLine(real, night, "factory")).toBe(`${night.text}, at night only`);
+    expect(stepLine(real, night, "customs")).toBe(night.text);
+    const factory = { ...night, maps: ["factory"] };
+    expect(stepLine(real, factory)).toBe(`${night.text}, at night only`);
     expect(stepNotes(real, { ...night, time: "day" })).toBe("Factory by day only");
+  });
+
+  it("leaves the time out when the text has it", () => {
+    const text = "Eliminate Scavs on daytime Factory";
+    const day = makeStep("s", { text, maps: ["factory"], time: "day" });
+    expect(stepLine(made, day)).toBe(text);
+    expect(stepNotes(made, day)).toBe("");
   });
 
   it("names the item a find leaves out", () => {
