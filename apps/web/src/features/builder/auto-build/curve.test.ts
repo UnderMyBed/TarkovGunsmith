@@ -1,20 +1,11 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { OptimizationResult } from "@tarkov/optimizer";
-import { capturedBench } from "../../../test/bench.js";
-import { M4A1, M4A1_24 } from "../../../test/m4a1-24.js";
-import { axisOf, positionOn } from "./axis.js";
-import { failureOf, headlineOf, scopeLine, timeoutsOf } from "./auto-text.js";
-import {
-  balancedOf,
-  betterAtBoth,
-  changesBetween,
-  curveOf,
-  dearestNewPart,
-  picksOf,
-  strippedKinds,
-} from "./curve.js";
+import { M4A1_24 } from "../../../test/m4a1-24.js";
+import type { AutoOptions } from "./auto-options.js";
+import { failureOf, headlineOf, summaryOf, timeoutsOf } from "./auto-text.js";
+import { axisOf, labelSpots, positionOn } from "./axis.js";
+import { balancedOf, curveOf, picksOf, strippedKinds } from "./curve.js";
 import { ERGONOMICS_END, RECOIL_END, type AutoAnswer, type AutoGoal } from "./goals.js";
-import { changeText, priceDifference } from "./pick-card.js";
 import { parseBudget } from "./use-auto-options.js";
 import type { AutoBuildRun } from "./use-auto-build.js";
 
@@ -107,15 +98,9 @@ describe("the picks", () => {
       "Highest ergonomics",
     ]);
   });
-  it("of several better at both, take the one that gives most of each", () => {
-    expect(betterAtBoth(CURVE, { ergonomics: 10, recoil: 90 })?.ergonomics).toBe(74);
-  });
-  it("don't call a build better for a difference too small to show", () => {
-    expect(betterAtBoth(CURVE, { ergonomics: 73.96, recoil: 70 })).toBeNull();
-  });
 });
 
-describe("what the panel says", () => {
+describe("what the page says", () => {
   const run = (answers: readonly AutoAnswer[], over: Partial<AutoBuildRun> = {}): AutoBuildRun => ({
     answers,
     done: true,
@@ -123,44 +108,46 @@ describe("what the panel says", () => {
     retry: () => {},
     ...over,
   });
-  const says = (ergonomics: number, recoil: number) =>
-    headlineOf(run(ANSWERS), CURVE, { ergonomics, recoil });
 
-  it("leads with what you could gain", () => {
-    expect(says(70, 69)).toBe("You can have 4 more ergonomics and 3 less recoil");
-    expect(says(74, 66)).toBe("Your build is already one of the best");
-    expect(says(70, 66)).toBe("You can have 4 more ergonomics at the same recoil");
-    expect(says(74, 68.5)).toBe("You can have 2.5 less recoil at the same ergonomics");
-    expect(says(80, 60)).toBe("None of these beats your build at both");
-    expect(headlineOf(run(ANSWERS), CURVE, { ergonomics: 74, recoil: 66 }, false)).toBe(
-      "Your build won't work yet. These do",
-    );
-  });
   it("says where the run is, or why it has nothing", () => {
-    const yours = { ergonomics: 1, recoil: 1 };
-    const half = run(ANSWERS, { done: false });
-    expect(headlineOf(half, CURVE, yours)).toBe("Working out the best builds");
+    expect(headlineOf(run(ANSWERS, { done: false }), CURVE)).toBe("Working out the best builds");
+    expect(headlineOf(run(ANSWERS), CURVE)).toBe(
+      "3 best builds, from least recoil to most ergonomics",
+    );
+    expect(headlineOf(run(ANSWERS), CURVE.slice(0, 1))).toBe("One build is best at both");
     const whole = run([late(mix(ERGONOMICS_END)), late(level(20))]);
-    expect(headlineOf(whole, [], yours)).toBe("The search ran out of time");
+    expect(headlineOf(whole, [])).toBe("The search ran out of time");
     expect(timeoutsOf(whole)).toBe(2);
-    expect(headlineOf(run([], { error: "boom" }), [], yours)).toBe("Auto build stopped");
+    expect(headlineOf(run([], { error: "boom" }), [])).toBe("Auto build stopped");
     const none = {
       goal: mix(ERGONOMICS_END),
       result: { ok: false, reason: "no-valid-combinations", message: "" },
     } as AutoAnswer;
-    expect(headlineOf(run([none]), [], yours)).toBe("No build fits these limits");
+    expect(headlineOf(run([none]), [])).toBe("No build fits these limits");
     expect(failureOf(run([late(mix(ERGONOMICS_END)), none]))).toBe(none.result);
   });
-  it("counts the parts it may change", () => {
-    expect(scopeLine(0, 9)).toBe(
-      "Nothing is locked, so it may change any part. To keep one, pick it and press Lock.",
+  it("sums up what is asked for in one line", () => {
+    const options: AutoOptions = {
+      suppressor: true,
+      light: true,
+      foregrip: true,
+      sight: "irons",
+      magazine: 30,
+      budgetText: "",
+      onlyBuyable: true,
+      keep: [],
+      leaveOut: [],
+    };
+    expect(summaryOf(options, null, 0)).toBe(
+      "Suppressor, light or laser, foregrip, irons, 30 rounds or more",
     );
-    expect(scopeLine(17, 24)).toBe(
-      "It keeps your 17 locked parts and works on the other 7. Unlock more to widen the range.",
+    const nothing = { suppressor: false, light: false, foregrip: false, sight: "none" } as const;
+    expect(summaryOf({ ...options, ...nothing, magazine: null }, null, 0)).toBe(
+      "Nothing in particular",
     );
-    expect(scopeLine(3, 3)).toBe(
-      "It keeps all 3 parts, and can only fill open slots. Unlock some to widen the range.",
-    );
+    expect(
+      summaryOf({ ...options, ...nothing, sight: "any", magazine: 0, leaveOut: ["a"] }, 400_000, 2),
+    ).toBe("Any sight, any magazine, up to ₽400,000, 2 parts kept, 1 part left out");
   });
   it("reads a budget as people type it", () => {
     expect(parseBudget("₽400 000")).toBe(400_000);
@@ -171,57 +158,42 @@ describe("what the panel says", () => {
     for (const text of ["", "0", "lots", "-5", "1.5", "400000.50"])
       expect(parseBudget(text)).toBeNull();
   });
-  it("words a change and a price difference", () => {
-    const name = (id: string) => id.toUpperCase();
-    expect(changesBetween({ a: "x", b: "y", c: "z" }, { a: "x", b: "w", d: "v" })).toEqual([
-      { path: "b", from: "y", to: "w" },
-      { path: "d", from: undefined, to: "v" },
-      { path: "c", from: "z", to: undefined },
-    ]);
-    expect(changeText({ path: "b", from: "y", to: "w" }, name)).toBe("Y to W");
-    expect(changeText({ path: "d", from: undefined, to: "v" }, name)).toBe("Adds V");
-    expect(changeText({ path: "c", from: "z", to: undefined }, name)).toBe("Takes off Z");
-    expect(priceDifference(1500, 1000)).toBe("+₽500");
-    expect(priceDifference(1000, 1500)).toBe("−₽500");
-    expect(priceDifference(1000, 1000)).toBe("Same price");
-    expect(priceDifference(1000, null)).toBe("₽1,000");
-    expect(priceDifference(null, 1000)).toBe("Price not known");
-  });
 });
 
 describe("axisOf", () => {
-  it("leaves room at both ends and labels round numbers", () => {
-    const axis = axisOf([20, 90]);
-    expect(axis.ticks).toEqual([20, 40, 60, 80]);
-    expect(positionOn(axis, 20)).toBeGreaterThan(5);
-    expect(positionOn(axis, 90)).toBeLessThan(95);
+  it("runs between round numbers, with room at both ends", () => {
+    const axis = axisOf([30, 81.3], 7);
+    expect(axis.ticks).toEqual([20, 30, 40, 50, 60, 70, 80, 90]);
+    expect([axis.min, axis.max]).toEqual([20, 90]);
+    expect(axisOf([64.7, 91.4], 5).ticks).toEqual([60, 70, 80, 90, 100]);
   });
   it("still has a length when every build is the same", () => {
-    const axis = axisOf([383, 383]);
+    const axis = axisOf([383, 383], 5);
     expect(positionOn(axis, 383)).toBe(50);
     expect(axis.ticks).toEqual([382, 383, 384]);
   });
+  it("never goes below 0", () => {
+    expect(axisOf([0, 40], 7).min).toBe(0);
+  });
 });
 
-describe("on the 24-part M4A1", () => {
-  let captured: Awaited<ReturnType<typeof capturedBench>>;
-  beforeAll(async () => {
-    captured = await capturedBench(M4A1);
+describe("labelSpots", () => {
+  it("puts the picked build's label under the line, and yours below its dot", () => {
+    expect(labelSpots({ x: 50, y: 50 }, { x: 80, y: 80 })).toEqual(["below-left", "below"]);
   });
-
-  it("names the dearest part that has to be bought, past ones the build had", () => {
-    const { bench, presets } = captured;
-    const price = { status: "priced", totalRUB: 1, presetId: null } as const;
-    const dearest = (from: Record<string, string>) =>
-      dearestNewPart(changesBetween(from, M4A1_24), from, price, null, presets, bench.parts);
-    const all = dearest({})!;
-    const itsPath = Object.keys(M4A1_24).find((p) => M4A1_24[p] === all.itemId)!;
-    // Had already, somewhere else on the gun: not new.
-    const next = dearest({ elsewhere: M4A1_24[itsPath]! })!;
-    expect(next.priceRUB).toBeLessThan(all.priceRUB);
-    expect(dearest({ ...M4A1_24 })).toBeNull();
+  it("moves a label that would run off the left, or off the bottom", () => {
+    expect(labelSpots({ x: 10, y: 20 }, { x: 80, y: 95 })).toEqual(["above-right", "above"]);
   });
+  it("goes right above its dot when your build is below it and the right edge is near", () => {
+    expect(labelSpots({ x: 68, y: 50 }, { x: 58, y: 58 })[0]).toBe("above");
+  });
+  it("keeps the labels off each other and off your dot", () => {
+    expect(labelSpots({ x: 60, y: 50 }, { x: 40, y: 60 })[0]).toBe("above-right");
+    expect(labelSpots({ x: 60, y: 50 }, { x: 50, y: 47 })).toEqual(["below-left", "above"]);
+  });
+});
 
+describe("strippedKinds", () => {
   it("says which kinds of part the builds leave off, and which of yours to lock", () => {
     const bare = curveOf([
       found(mix(ERGONOMICS_END), 90, 80, { mod_reciever: "x", mod_magazine: "y" }),

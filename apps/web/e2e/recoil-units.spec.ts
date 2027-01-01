@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./upstream.js";
 import {
-  autoPanel,
+  applyAutoBuild,
   autoPick,
   choosePreset,
   expectFitted,
@@ -41,7 +41,7 @@ test.describe("recoil is expressed as a percentage", () => {
     // Drive Auto build rather than hand-picking parts: its lowest recoil is a genuine reduction.
     await openAutoBuild(page);
     await autoPick(page, "Lowest recoil").click();
-    await autoPanel(page).getByRole("button", { name: "Use this build" }).click();
+    await applyAutoBuild(page);
 
     // The build's own recoil moved by whole points, not by the hundredths the 100x error left.
     for (const label of ["Vert. recoil", "Horiz. recoil"]) {

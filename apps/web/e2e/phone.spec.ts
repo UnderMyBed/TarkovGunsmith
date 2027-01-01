@@ -5,6 +5,7 @@ import {
   autoPanel,
   autoPick,
   cardButton,
+  expectAutoBuilds,
   expectFitted,
   HANDGUARD,
   MK10,
@@ -180,32 +181,60 @@ test.describe("phone width", () => {
     await openM4A1With24Parts(page);
     await cardButton(page, "mod_magazine").tap();
     const view = page.getByRole("group", { name: "View" });
-    await expect(view.getByRole("button", { name: "Swap, auto, buy" })).toHaveAttribute(
+    await expect(view.getByRole("button", { name: "Swap, buy, quest" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     await view.getByRole("button", { name: "All parts" }).tap();
     await expect(cardButton(page, "mod_magazine")).toBeFocused();
-    await view.getByRole("button", { name: "Swap, auto, buy" }).tap();
+    await view.getByRole("button", { name: "Swap, buy, quest" }).tap();
     await expect(page.getByRole("heading", { level: 2, name: "Magazine" })).toBeVisible();
   });
 
-  test("Auto build runs, opens a pick, and fits", async ({ page }) => {
+  test("Auto build runs, takes other options in place, and fits", async ({ page }) => {
+    const errors = captureConsoleErrors(page);
     await openM4A1With24Parts(page);
-    await page.getByRole("button", { name: "Swap, auto, buy" }).tap();
     await openAutoBuild(page);
     await expectFits(page, "Auto build");
+
+    const options = autoPanel(page, "options");
+    await expect(options).toBeHidden();
+    await page.getByRole("button", { name: "Change" }).tap();
+    await expect(options).toBeVisible();
+    await options.getByRole("searchbox").fill("pmag");
+    await expect(options.getByRole("button", { name: /^Keep PMAG/ }).first()).toBeVisible();
+    await expectFits(page, "Auto build's options");
+    // What a thumb presses is 44 px or taller, but for the chart's points: the plot takes those.
+    for (const control of await page.locator("main button:visible, main input:visible").all()) {
+      const point = await control.evaluate(
+        (el) => el.closest('[role=group][aria-label^="Every build found"]') !== null,
+      );
+      if (point) continue;
+      const which = await control.evaluate((el) => el.outerHTML.slice(0, 80));
+      expect(Math.round((await box(control)).height), which).toBeGreaterThanOrEqual(44);
+    }
+    await options.getByRole("switch", { name: "Foregrip" }).tap();
+    await page.getByRole("button", { name: "Done" }).tap();
+    await expect(options).toBeHidden();
+    await expectAutoBuilds(page);
+
+    // The chart, then the picked build, then its parts.
+    const tops = [];
+    for (const name of ["builds", "result", "parts"] as const) {
+      tops.push((await box(autoPanel(page, name))).y);
+    }
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
     await autoPick(page, "Lowest recoil").tap();
-    await expectFits(page, "Auto build with a pick open");
-    const use = autoPanel(page).getByRole("button", { name: "Use this build" });
-    expect((await box(use)).height).toBeGreaterThanOrEqual(44);
-    await use.tap();
-    await expect(autoPick(page, "Lowest recoil")).toContainText("This is your build.");
+    await expectFits(page, "Auto build with another pick");
+    await autoPanel(page, "result").getByRole("button", { name: "Use this build" }).tap();
+    await expect(page.getByText(/^Your build is now the one you picked/)).toBeVisible();
+    await expectFits(page, "the build it was used on");
+    expect(errors, `Console errors on Auto build:\n${errors.join("\n")}`).toEqual([]);
   });
 
   test("the Buy list ticks and the Quest check reads at phone width", async ({ page }) => {
     await openM4A1With24Parts(page);
-    await page.getByRole("button", { name: "Swap, auto, buy" }).tap();
+    await page.getByRole("button", { name: "Swap, buy, quest" }).tap();
     await page.getByRole("tab", { name: "Buy list" }).tap();
     await expectFits(page, "the Buy list");
     const row = page.getByRole("region", { name: "Flea market" }).locator("label").first();

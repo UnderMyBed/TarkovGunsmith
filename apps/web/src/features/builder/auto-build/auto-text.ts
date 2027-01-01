@@ -1,9 +1,9 @@
 import type { OptimizationResult } from "@tarkov/optimizer";
-import { oneDecimal } from "../figures.js";
-import { betterAtBoth, SHOWN, type AutoPoint } from "./curve.js";
+import { formatRub } from "../build-price.js";
+import type { AutoOptions, SightChoice } from "./auto-options.js";
+import type { AutoPoint } from "./curve.js";
 import type { AutoBuildRun } from "./use-auto-build.js";
 
-type Figures = Pick<AutoPoint, "ergonomics" | "recoil">;
 export type AutoFailure = Exclude<
   Extract<OptimizationResult, { ok: false }>,
   { reason: "timeout" }
@@ -22,54 +22,41 @@ export function timeoutsOf(run: AutoBuildRun): number {
   return run.answers.filter(({ result }) => !result.ok && result.reason === "timeout").length;
 }
 
-/** The headline: what Auto build has to offer over `yours`, and whether yours `works`. */
-export function headlineOf(
-  run: AutoBuildRun,
-  curve: readonly AutoPoint[],
-  yours: Figures,
-  works = true,
-): string {
+/** The headline: where the run is, and how many builds it came to. */
+export function headlineOf(run: AutoBuildRun, curve: readonly AutoPoint[]): string {
   if (run.error !== null) return "Auto build stopped";
   if (failureOf(run) !== null) return "No build fits these limits";
   if (!run.done) return "Working out the best builds";
   if (curve.length === 0) return "The search ran out of time";
-  if (!works) return "Your build won't work yet. These do";
-  const both = betterAtBoth(curve, yours);
-  if (both !== null) {
-    const ergonomics = oneDecimal(both.ergonomics - yours.ergonomics);
-    const recoil = oneDecimal(yours.recoil - both.recoil);
-    return `You can have ${ergonomics} more ergonomics and ${recoil} less recoil`;
-  }
-  const near = (a: number, b: number) => Math.abs(a - b) <= SHOWN;
-  if (curve.some((p) => near(p.ergonomics, yours.ergonomics) && near(p.recoil, yours.recoil))) {
-    return "Your build is already one of the best";
-  }
-  // At least as good at one and better at the other.
-  const gentler = curve.find(
-    (p) => near(p.recoil, yours.recoil) && p.ergonomics > yours.ergonomics,
-  );
-  if (gentler !== undefined) {
-    const more = oneDecimal(gentler.ergonomics - yours.ergonomics);
-    return `You can have ${more} more ergonomics at the same recoil`;
-  }
-  const steadier = curve.find(
-    (p) => near(p.ergonomics, yours.ergonomics) && p.recoil < yours.recoil,
-  );
-  if (steadier !== undefined) {
-    const less = oneDecimal(yours.recoil - steadier.recoil);
-    return `You can have ${less} less recoil at the same ergonomics`;
-  }
-  return "None of these beats your build at both";
+  if (curve.length === 1) return "One build is best at both";
+  return `${curve.length} best builds, from least recoil to most ergonomics`;
 }
 
-/** What it may change, from how many of the build's parts are locked. */
-export function scopeLine(locked: number, fitted: number): string {
-  const free = fitted - locked;
-  if (locked === 0)
-    return "Nothing is locked, so it may change any part. To keep one, pick it and press Lock.";
-  const keeps =
-    free === 0
-      ? `It keeps ${locked === 1 ? "your one part" : `all ${locked} parts`}, and can only fill open slots.`
-      : `It keeps your ${locked} locked ${locked === 1 ? "part" : "parts"} and works on the other ${free}.`;
-  return `${keeps} Unlock ${free === 0 ? "some" : "more"} to widen the range.`;
+const SIGHTS: Readonly<Record<Exclude<SightChoice, "none">, string>> = {
+  any: "any sight",
+  irons: "irons",
+  reddot: "red dot",
+  mid: "2–5× sight",
+  far: "6× or stronger sight",
+};
+
+/** Everything asked for in one line, for a phone, where the options are folded away. */
+export function summaryOf(
+  { suppressor, light, foregrip, sight, magazine, leaveOut }: AutoOptions,
+  budget: number | null,
+  kept: number,
+): string {
+  const parts = (count: number, how: string) =>
+    count === 0 ? [] : [`${count} ${count === 1 ? "part" : "parts"} ${how}`];
+  const text = [
+    ...(suppressor ? ["suppressor"] : []),
+    ...(light ? ["light or laser"] : []),
+    ...(foregrip ? ["foregrip"] : []),
+    ...(sight === "none" ? [] : [SIGHTS[sight]]),
+    ...(magazine === null ? [] : [magazine === 0 ? "any magazine" : `${magazine} rounds or more`]),
+    ...(budget === null ? [] : [`up to ${formatRub(budget)}`]),
+    ...parts(kept, "kept"),
+    ...parts(leaveOut.length, "left out"),
+  ].join(", ");
+  return text === "" ? "Nothing in particular" : text.charAt(0).toUpperCase() + text.slice(1);
 }

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { partsById, type AttachablePart } from "@tarkov/data";
 import type * as TarkovData from "@tarkov/data";
+import { LL2_PROFILE } from "../../../test/m4a1-24.js";
 import { tinyTree } from "../../../test/tiny-tree.js";
 import type { BenchParts } from "../bench/swap-options.js";
 import type { UseBuilderStateResult } from "../useBuilderState.js";
@@ -142,6 +143,39 @@ describe("useAutoOptions", () => {
     expect(limits().budgetRub).toBe(40_000);
     type("");
     expect(workers).toHaveLength(3);
+    expect(limits()).not.toHaveProperty("budgetRub");
+  });
+
+  it("searches past what the player can buy when told to", () => {
+    const gate = { ...LL2_PROFILE };
+    const { result } = setup({ builder: builderWith({ gate }), open: true });
+    expect(limits().profile).toBe(gate);
+    act(() => result.current.change((o) => ({ ...o, onlyBuyable: false })));
+    expect(workers).toHaveLength(2);
+    expect(limits().profile).toBeNull();
+  });
+
+  it("starts again when a part is locked or unlocked", () => {
+    const { result, rerender, reply } = setup({ builder: builderWith(), open: true });
+    reply(1);
+    rerender({ builder: builderWith({ locked: ["mod_muzzle"] }), open: true });
+    expect(result.current.run.answers).toEqual([]);
+    expect(workers).toHaveLength(2);
+    expect(limits().lockedSlots).toEqual(new Map([["mod_muzzle", "can"]]));
+    rerender({ builder: builderWith(), open: true });
+    expect(workers).toHaveLength(3);
+    expect(limits().lockedSlots?.size).toBe(0);
+  });
+
+  it("searches without prices when they fail to load, and limits nothing by them", () => {
+    const failed = builderWith({ prices: { state: "error", message: "down" } });
+    const { result } = setup({ builder: failed, open: true });
+    expect(result.current.options).toMatchObject({ suppressor: true, light: true });
+    expect(result.current.pricesReady).toBe(false);
+    expect(workers).toHaveLength(1);
+    act(() => result.current.change((o) => ({ ...o, budgetText: "40k" })));
+    expect(result.current.budget).toBeNull();
+    expect(workers).toHaveLength(1);
     expect(limits()).not.toHaveProperty("budgetRub");
   });
 });

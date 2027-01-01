@@ -65,7 +65,7 @@ Each folder's own comments explain how it works. This is where things are, and t
 | ---------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Your builds, `/builds`       | `builds/`                       | One `localStorage` entry per build. Opening a build writes nothing; every edit is saved as it is made.                  |
 | Build page, `/builds/:id`    | `builder/bench/`                | `bench.tsx` composes, the `.ts` files hold the rules. It is designed against the 24-part M4A1 in `src/test/m4a1-24.ts`. |
-| Auto build                   | `builder/auto-build/`           | The solver runs in a Web Worker. A build's price is the one the build page shows for it.                                |
+| Auto build, `?view=auto`     | `builder/auto-build/`           | The solver runs in a Web Worker. A build's price is the one the build page shows for it.                                |
 | Buy list                     | `builder/buy/`                  | What is ticked off stays in the browser: a share link never carries it.                                                 |
 | Quest check                  | `builder/quest/`                | It says no build can pass only when the solver proved it.                                                               |
 | Shared build, `/builder/:id` | `builder/shared-build-page.tsx` | Read-only. Checked against the reader's profile, or the author's when the reader has none.                              |

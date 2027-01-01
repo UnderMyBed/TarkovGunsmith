@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { presetAvailability, toBuildPayload, usePlayerProfile } from "@tarkov/data";
-import { Button, Skeleton } from "@tarkov/ui";
+import { Button, Skeleton, cn, focusRing } from "@tarkov/ui";
 import { ProfileNotice } from "../profile/profile-notice.js";
 import { createBuild, saveEdit, type BuildEdit } from "../builds/saved-builds.js";
+import { dataDate } from "../nav/data-date.js";
 import { PAGE } from "../nav/page.js";
+import { AutoPage, type AutoPageProps } from "./auto-build/auto-page.js";
+import { headlineOf } from "./auto-build/auto-text.js";
+import { useAutoOptions } from "./auto-build/use-auto-options.js";
 import { Bench } from "./bench/bench.js";
 import { BuildHeading } from "./bench/build-heading.js";
 import { ShareDialog } from "./bench/share-dialog.js";
 import { writeSides, type CompareSide } from "./compare/compare-sides.js";
+import { PricesLine } from "./prices-line.js";
 import { PresetSelect } from "./preset-select.js";
 import { QuestNameProvider } from "./quest-names.js";
 import { useBuilderState, type OpenedBuild } from "./useBuilderState.js";
@@ -16,14 +21,23 @@ import { useSaveMetadata } from "./useSaveMetadata.js";
 import { useShareBuild } from "./useShareBuild.js";
 
 /** The heading's buttons, tall enough to tap. */
-const ACTION = "h-11 px-3 sm:px-4";
+const ACTION = "h-11 px-1.5 sm:px-4";
 
 /**
- * The editor of one of the player's builds: its heading and its {@link Bench}. Composition only:
+ * The editor of one of the player's builds: its {@link Bench} or, with `auto`, its
+ * {@link AutoPage}, over one heading. Composition only:
  * the build lives in `useBuilderState`, its name and notes in `useSaveMetadata`, and sharing in
  * `useShareBuild`. Every edit is saved under `id` as it is made; opening the page writes nothing.
  */
-export function BuilderPage({ id, initial }: { id: string; initial: OpenedBuild }) {
+export function BuilderPage({
+  id,
+  initial,
+  auto,
+}: {
+  id: string;
+  initial: OpenedBuild;
+  auto: boolean;
+}) {
   const { gate } = usePlayerProfile();
   const saveMeta = useSaveMetadata(initial.build.name, initial.build.description);
   const builder = useBuilderState({
@@ -46,6 +60,9 @@ export function BuilderPage({ id, initial }: { id: string; initial: OpenedBuild 
   const shareBuild = useShareBuild({ build: builder.selectedWeapon ? builder.currentBuild : null });
   const [sharing, setSharing] = useState(false);
   const [undone, setUndone] = useState("");
+  /** The parts Auto build put on, until they are undone. */
+  const [applied, setApplied] = useState<Readonly<Record<string, string>> | null>(null);
+  const isApplied = applied !== null && sameParts(applied, builder.attachments);
   const weapon = builder.selectedWeapon;
   const navigate = useNavigate();
   const compareWith = (right: CompareSide | null) => {
@@ -53,6 +70,29 @@ export function BuilderPage({ id, initial }: { id: string; initial: OpenedBuild 
     writeSides({ left: kept ? { saved: id } : { build: builder.currentBuild }, right });
     void navigate({ to: "/builder/compare" });
   };
+
+  const router = useRouter();
+  const openedHere = useRef(false);
+  const openAuto = () => {
+    openedHere.current = true;
+    setApplied(null);
+    setUndone("");
+    void navigate({ to: "/builds/$id", params: { id }, search: { view: "auto" } });
+  };
+  const closeAuto = () => {
+    // A step back when that is where the build is, so the browser's own Back never repeats it.
+    if (openedHere.current) router.history.back();
+    else void navigate({ to: "/builds/$id", params: { id }, replace: true });
+    openedHere.current = false;
+  };
+  const autoHeading = useRef<HTMLHeadingElement>(null);
+  const autoButton = useRef<HTMLButtonElement>(null);
+  const shown = useRef(auto);
+  useEffect(() => {
+    if (shown.current === auto) return;
+    shown.current = auto;
+    (auto ? autoHeading : autoButton).current?.focus();
+  }, [auto]);
 
   const openNew = (attachments: Readonly<Record<string, string>>, name: string) => {
     const made = createBuild({ weaponId: builder.weaponId, attachments, name });
@@ -80,56 +120,95 @@ export function BuilderPage({ id, initial }: { id: string; initial: OpenedBuild 
         )}
         {weapon && (
           <>
-            <BuildHeading
-              name={saveMeta.buildName}
-              fallback={`${weapon.shortName} build`}
-              onRename={saveMeta.setBuildName}
-              beside={
-                builder.bench && (
-                  <PresetSelect
-                    presets={builder.weaponPresets}
-                    tree={builder.bench.tree}
-                    known={builder.bench.parts}
-                    attachments={builder.attachments}
-                    getAvailability={(id) => {
-                      const preset = builder.weaponPresets.find((p) => p.id === id);
-                      return preset ? presetAvailability(preset, gate) : null;
-                    }}
-                    onApply={builder.applyPreset}
-                  />
-                )
+            {auto ? (
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
+                <Button variant="secondary" className="h-11" onClick={closeAuto}>
+                  Back to the build
+                </Button>
+                <h1
+                  ref={autoHeading}
+                  tabIndex={-1}
+                  className={cn(
+                    "min-w-0 break-words rounded-[var(--radius)] text-22 font-bold leading-[1.15] max-sm:text-20",
+                    focusRing,
+                  )}
+                >
+                  Auto build{" "}
+                  <span className="max-sm:sr-only">
+                    for {saveMeta.buildName || `${weapon.shortName} build`}
+                  </span>
+                </h1>
+              </div>
+            ) : (
+              <BuildHeading
+                name={saveMeta.buildName}
+                fallback={`${weapon.shortName} build`}
+                onRename={saveMeta.setBuildName}
+                beside={
+                  builder.bench && (
+                    <PresetSelect
+                      presets={builder.weaponPresets}
+                      tree={builder.bench.tree}
+                      known={builder.bench.parts}
+                      attachments={builder.attachments}
+                      getAvailability={(id) => {
+                        const preset = builder.weaponPresets.find((p) => p.id === id);
+                        return preset ? presetAvailability(preset, gate) : null;
+                      }}
+                      onApply={builder.applyPreset}
+                    />
+                  )
+                }
+              >
+                <Button
+                  variant="secondary"
+                  className={ACTION}
+                  disabled={builder.undo === null}
+                  onClick={() => {
+                    builder.undo?.();
+                    setApplied(null);
+                    setUndone(`Change undone. ${builder.undoSteps - 1} left to undo.`);
+                  }}
+                >
+                  Undo
+                </Button>
+                <Button variant="secondary" className={ACTION} onClick={() => compareWith(null)}>
+                  Compare
+                </Button>
+                <Button
+                  variant="secondary"
+                  className={ACTION}
+                  onClick={() => {
+                    shareBuild.reset();
+                    setSharing(true);
+                  }}
+                >
+                  Share
+                </Button>
+                <Button ref={autoButton} className={ACTION} onClick={openAuto}>
+                  Auto build
+                </Button>
+              </BuildHeading>
+            )}
+            <p
+              role="status"
+              className={
+                isApplied && !auto ? "text-sm text-[var(--color-primary-text)]" : "sr-only"
               }
             >
-              <Button
-                variant="secondary"
-                className={ACTION}
-                disabled={builder.undo === null}
-                onClick={() => {
-                  builder.undo?.();
-                  setUndone(`Change undone. ${builder.undoSteps - 1} left to undo.`);
-                }}
-              >
-                Undo
-              </Button>
-              <Button variant="secondary" className={ACTION} onClick={() => compareWith(null)}>
-                Compare
-              </Button>
-              <Button
-                className={ACTION}
-                onClick={() => {
-                  shareBuild.reset();
-                  setSharing(true);
-                }}
-              >
-                Share
-              </Button>
-            </BuildHeading>
-            <p role="status" className="sr-only">
-              {undone}
+              {isApplied && !auto
+                ? "Your build is now the one you picked. Undo takes it back."
+                : undone}
             </p>
             <ProfileNotice />
             {builder.bench && builder.spec ? (
-              <Bench
+              <Views
+                auto={auto}
+                onUse={(attachments) => {
+                  builder.dispatch({ type: "replaceAll", attachments });
+                  setApplied(attachments);
+                  closeAuto();
+                }}
                 builder={builder}
                 bench={builder.bench}
                 spec={builder.spec}
@@ -163,6 +242,43 @@ export function BuilderPage({ id, initial }: { id: string; initial: OpenedBuild 
     </QuestNameProvider>
   );
 }
+
+/**
+ * The bench, or Auto build. What is asked of Auto build lives here, above both, so a trip to the
+ * build and back keeps it.
+ */
+function Views({ auto, ...props }: Omit<AutoPageProps, "auto"> & { auto: boolean }) {
+  const { builder, bench, spec, onNewBuild } = props;
+  const state = useAutoOptions(builder, bench, auto);
+  return (
+    <>
+      {/* Here before Auto build opens, so its first line is a change a screen reader says. */}
+      <p role="status" className="sr-only">
+        {auto && headlineOf(state.run, state.curve)}
+      </p>
+      {auto ? (
+        <AutoPage {...props} auto={state} />
+      ) : (
+        <Bench builder={builder} bench={bench} spec={spec} onNewBuild={onNewBuild} />
+      )}
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {builder.dataAsOf !== null && (
+          <p className="text-11 text-[var(--color-muted-foreground)]">
+            Data as of <time dateTime={builder.dataAsOf}>{dataDate(builder.dataAsOf)}</time>
+          </p>
+        )}
+        <PricesLine prices={builder.prices} />
+      </div>
+    </>
+  );
+}
+
+const sameParts = (
+  a: Readonly<Record<string, string>>,
+  b: Readonly<Record<string, string>>,
+): boolean =>
+  Object.keys(a).length === Object.keys(b).length &&
+  Object.entries(a).every(([path, id]) => b[path] === id);
 
 /**
  * Saves the build whenever it differs from what is stored. The build the page opened with counts

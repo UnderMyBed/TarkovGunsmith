@@ -34,7 +34,7 @@ export function signed(value: number, decimals: number): string | null {
 }
 
 /** What a part itself does, in words: "−2 ergo, −5.2% recoil". */
-function partEffect(part: AttachablePart): string {
+export function partEffect(part: AttachablePart): string {
   const mod = adaptMod(part);
   const ergo = signed(mod.ergonomicsDelta, 2);
   const recoil = signed(mod.recoilModifier * 100, 1);
@@ -48,7 +48,7 @@ export function cardId(boardId: string, path: string): string {
 }
 
 /** What a part itself does, short enough for its tile: ergonomics, then recoil. */
-function TileEffect({ part }: { part: AttachablePart }) {
+export function TileEffect({ part }: { part: AttachablePart }) {
   const mod = adaptMod(part);
   const ergo = signed(mod.ergonomicsDelta, 1);
   const recoil = signed(mod.recoilModifier * 100, 1);

@@ -1,7 +1,7 @@
 import type { Route } from "@playwright/test";
 import { test, expect } from "./upstream.js";
 import { upstreamFixtureBody } from "./upstream-fixtures.js";
-import { pickGun, startBuild, stat } from "./builder-helpers.js";
+import { expectAutoBuilds, pickGun, startBuild, stat } from "./builder-helpers.js";
 
 /**
  * Live prices (#212): a Web Worker fetches upstream's `items` document and posts back only the
@@ -40,16 +40,16 @@ test.describe("Builder prices", () => {
     // The worker asks once the snapshot is in; its answer is held until released below.
     await expect.poll(() => asked).toBe(true);
 
-    // Until prices arrive the build has no cost, and a budget cannot be checked.
+    // Until prices arrive the build has no cost, and a spend limit cannot be checked.
     await expect(page.getByText("Prices loading…", { exact: true })).toBeVisible();
     await expect(stat(page, "Price").locator("dd").nth(1)).toHaveText("Waiting for prices");
-    await page.getByRole("tab", { name: "Auto build" }).click();
-    const budget = page.getByRole("checkbox", { name: "Budget limit" });
-    await expect(budget).toBeDisabled();
+    await page.getByRole("button", { name: "Auto build", exact: true }).click();
+    const limit = page.getByRole("textbox", { name: "What you'll spend" });
+    await expect(limit).toBeDisabled();
 
     release();
-    await expect(budget).toBeEnabled({ timeout: 15_000 });
-    await expect(page.getByRole("list", { name: "Builds to pick from" })).toBeVisible();
+    await expect(limit).toBeEnabled({ timeout: 15_000 });
+    await expectAutoBuilds(page);
   });
 
   test("price the whole build, weapon included, and say how old they are", async ({ page }) => {

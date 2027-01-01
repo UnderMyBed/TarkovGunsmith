@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { usePartKinds } from "@tarkov/data";
+import { usePartKinds, type AttachablePart } from "@tarkov/data";
 import { adaptWeapon } from "../../data-adapters/adapters.js";
 import type { BenchParts } from "../bench/swap-options.js";
 import type { UseBuilderStateResult } from "../useBuilderState.js";
@@ -13,6 +13,7 @@ import {
   type AutoOptions,
   type Offered,
 } from "./auto-options.js";
+import { curveOf, type AutoPoint } from "./curve.js";
 import { RUN_TIMEOUT_MS, type AutoBuildInput } from "./goals.js";
 import { useAutoBuild, type AutoBuildRun } from "./use-auto-build.js";
 
@@ -22,12 +23,16 @@ const TYPING_MS = 400;
 export interface AutoOptionsState {
   /** What was found under the options as they are now, never under earlier ones. */
   readonly run: AutoBuildRun;
+  /** The builds {@link run} has found so far. */
+  readonly curve: readonly AutoPoint[];
   /** `null` until Auto build is first opened and prices have loaded or failed. */
   readonly options: AutoOptions | null;
   /** Does nothing while `options` is `null`. */
   readonly change: (to: (options: AutoOptions) => AutoOptions) => void;
   /** What this gun can be asked for, or `null` until the game data has loaded. */
   readonly offered: Offered | null;
+  /** Every part the gun can take. */
+  readonly reachable: readonly AttachablePart[];
   /** The must-haves, by the index a refusal names them with. */
   readonly asks: readonly Ask[];
   /** Whether live prices are in: a budget and every price wait for them. */
@@ -36,7 +41,7 @@ export interface AutoOptionsState {
   readonly budget: number | null;
   /** What is typed as a budget is no amount, so nothing is limited. */
   readonly budgetUnread: boolean;
-  /** The key of the build being previewed. */
+  /** The key of the build the player picked, or `null` until they pick one. */
   readonly selected: string | null;
   readonly setSelected: (key: string | null) => void;
 }
@@ -136,11 +141,16 @@ export function useAutoOptions(
     };
   }, [bench, presets, gate, locks, must, budget, typing]);
 
+  const run = useAutoBuild(input, open);
+  const curve = useMemo(() => curveOf(run.answers), [run.answers]);
+
   return {
-    run: useAutoBuild(input, open),
+    run,
+    curve,
     options,
     change: (to) => setOptions((now) => now && to(now)),
     offered,
+    reachable,
     asks: must?.asks ?? NO_ASKS,
     pricesReady,
     budget,

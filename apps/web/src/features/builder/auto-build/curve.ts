@@ -1,13 +1,5 @@
-import {
-  priceUnder,
-  type AttachablePart,
-  type BuildPrice,
-  type PriceGate,
-  type PricedPreset,
-} from "@tarkov/data";
 import type { WeaponSpec } from "@tarkov/ballistics";
 import { areaOf, slotKind } from "../bench/areas.js";
-import { coversOf } from "../build-price.js";
 import { shownErgonomics } from "../ergonomics.js";
 import { ERGONOMICS_END, RECOIL_END, type AutoAnswer } from "./goals.js";
 
@@ -24,7 +16,7 @@ export interface AutoPoint {
 }
 
 /** Two builds whose stats differ by less than a shown digit are as good as each other. */
-export const SHOWN = 0.05;
+const SHOWN = 0.05;
 
 function pointOf(result: AutoAnswer["result"]): AutoPoint | null {
   if (!result.ok) return null;
@@ -61,32 +53,6 @@ export function curveOf(answers: readonly AutoAnswer[]): AutoPoint[] {
     if (last === undefined || point.recoil < last.recoil - SHOWN) curve.push(point);
   }
   return curve;
-}
-
-/**
- * The point that is better than `yours` at both ergonomics and recoil, by the figures as shown;
- * of several, the one whose smaller gain is largest, each gain measured against the curve's own
- * range. `null` when there is none.
- */
-export function betterAtBoth(
-  curve: readonly AutoPoint[],
-  yours: Pick<AutoPoint, "ergonomics" | "recoil">,
-): AutoPoint | null {
-  const better = curve.filter(
-    (p) => p.ergonomics - yours.ergonomics > SHOWN && yours.recoil - p.recoil > SHOWN,
-  );
-  const spread = (of: (p: AutoPoint) => number) => {
-    const all = curve.map(of);
-    return Math.max(...all) - Math.min(...all) || 1;
-  };
-  const ergo = spread((p) => p.ergonomics);
-  const recoil = spread((p) => p.recoil);
-  const gain = (p: AutoPoint) =>
-    Math.min((p.ergonomics - yours.ergonomics) / ergo, (yours.recoil - p.recoil) / recoil);
-  return better.reduce<AutoPoint | null>(
-    (best, p) => (best === null || gain(p) > gain(best) ? p : best),
-    null,
-  );
 }
 
 /**
@@ -137,46 +103,6 @@ export function picksOf(curve: readonly AutoPoint[], answers: readonly AutoAnswe
   return picks;
 }
 
-export interface PartChange {
-  readonly path: string;
-  readonly from: string | undefined;
-  readonly to: string | undefined;
-}
-
-/** Every slot whose part differs, in the order of the new build and then what came off. */
-export function changesBetween(
-  from: Readonly<Record<string, string>>,
-  to: Readonly<Record<string, string>>,
-): PartChange[] {
-  return [...new Set([...Object.keys(to), ...Object.keys(from)])]
-    .filter((path) => from[path] !== to[path])
-    .map((path) => ({ path, from: from[path], to: to[path] }));
-}
-
-/**
- * The dearest part a build adds that has to be bought by itself, or `null` when every new part
- * comes with the gun or has no known price.
- */
-export function dearestNewPart(
-  changes: readonly PartChange[],
-  from: Readonly<Record<string, string>>,
-  price: BuildPrice,
-  gate: PriceGate,
-  presets: readonly PricedPreset[],
-  parts: ReadonlyMap<string, AttachablePart>,
-): { readonly itemId: string; readonly priceRUB: number } | null {
-  const had = new Set(Object.values(from));
-  const withGun = coversOf(price, presets);
-  let dearest: { itemId: string; priceRUB: number } | null = null;
-  for (const { to } of changes) {
-    if (to === undefined || had.has(to) || withGun.has(to)) continue;
-    const priceRUB = priceUnder(gate, parts.get(to)!);
-    if (priceRUB === null || (dearest !== null && priceRUB <= dearest.priceRUB)) continue;
-    dearest = { itemId: to, priceRUB };
-  }
-  return dearest;
-}
-
 /** Kinds of part whose worth the stats don't show. */
 const KEPT_KINDS = [
   { name: "magazine", is: (path: string) => slotKind(path).startsWith("mod_magazine") },
@@ -192,7 +118,7 @@ const KEPT_KINDS = [
  */
 export function strippedKinds(
   yours: Readonly<Record<string, string>>,
-  points: readonly AutoPoint[],
+  points: readonly Pick<AutoPoint, "attachments">[],
 ): { readonly names: readonly string[]; readonly paths: readonly string[] } {
   const stripped = KEPT_KINDS.map(({ name, is }) => ({
     name,
