@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AutoBuildReply, AutoBuildRequest } from "./auto-build-protocol.js";
 import { startAutoBuildWorker } from "./auto-build-worker.js";
 
-vi.mock("@tarkov/optimizer", () => ({ optimize: () => ({ ok: false, reason: "timeout" }) }));
+const none = { ok: false, reason: "no-valid-combinations", message: "" };
+vi.mock("@tarkov/optimizer", () => ({ optimize: () => none, leastRecoilAt: () => none }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -36,10 +37,10 @@ describe("the Auto build worker", () => {
     vi.stubGlobal("self", scope);
     await import("./auto-build.worker.js");
     scope.onmessage?.({
-      data: { input: {}, goals: ["min-weight"] } as unknown as AutoBuildRequest,
+      data: { input: { constraints: {} }, answered: [] } as unknown as AutoBuildRequest,
     });
     expect(posted).toEqual([
-      { type: "answer", goal: "min-weight", result: { ok: false, reason: "timeout" } },
+      { type: "answer", goal: { type: "blend", recoilWeight: 0.9995 }, result: none },
       { type: "done" },
     ]);
     scope.onmessageerror?.();

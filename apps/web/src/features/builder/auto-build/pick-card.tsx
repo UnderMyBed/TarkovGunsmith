@@ -31,8 +31,6 @@ export interface PickCardProps {
   overBudget: string | null;
   tree: WeaponTree;
   nameOf: (itemId: string) => string;
-  /** Say the accuracy too, for the pick that is about it. */
-  accuracy?: boolean;
   open: boolean;
   onToggle: () => void;
   onUse: () => void;
@@ -50,7 +48,6 @@ export function PickCard({
   overBudget,
   tree,
   nameOf,
-  accuracy = false,
   open,
   onToggle,
   onUse,
@@ -93,8 +90,7 @@ export function PickCard({
           </span>{" "}
           <span className="mt-0.5 block text-13 font-normal text-[var(--color-foreground-2)]">
             {oneDecimal(shownErgonomics(spec.ergonomics))} ergo, {oneDecimal(spec.verticalRecoil)}{" "}
-            recoil, {spec.weight.toFixed(2)} kg
-            {accuracy && `, ${spec.accuracy.toFixed(2)} MOA`}.{" "}
+            recoil, {spec.weight.toFixed(2)} kg.{" "}
             {same
               ? "This is your build."
               : `Changes ${changes.length} ${changes.length === 1 ? "part" : "parts"}.`}

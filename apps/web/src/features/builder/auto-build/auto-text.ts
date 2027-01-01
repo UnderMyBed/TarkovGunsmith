@@ -1,6 +1,5 @@
 import type { OptimizationResult } from "@tarkov/optimizer";
 import { oneDecimal } from "../figures.js";
-import { CURVE_WEIGHTS } from "./goals.js";
 import { betterAtBoth, SHOWN, type AutoPoint } from "./curve.js";
 import type { AutoBuildRun } from "./use-auto-build.js";
 
@@ -20,19 +19,10 @@ export function failureOf(run: AutoBuildRun): AutoFailure | null {
 
 /** How many of the curve's runs ran out of time. */
 export function timeoutsOf(run: AutoBuildRun): number {
-  return run.answers.filter(
-    ({ goal, result }) => typeof goal !== "string" && !result.ok && result.reason === "timeout",
-  ).length;
+  return run.answers.filter(({ result }) => !result.ok && result.reason === "timeout").length;
 }
 
-/** Whether every point the curve will have is in. */
-export function curveDone(run: AutoBuildRun): boolean {
-  return (
-    run.done || run.answers.filter((a) => typeof a.goal !== "string").length >= CURVE_WEIGHTS.length
-  );
-}
-
-/** The panel's first line: what Auto build has to offer over `yours`, and whether yours `works`. */
+/** The headline: what Auto build has to offer over `yours`, and whether yours `works`. */
 export function headlineOf(
   run: AutoBuildRun,
   curve: readonly AutoPoint[],
@@ -41,7 +31,7 @@ export function headlineOf(
 ): string {
   if (run.error !== null) return "Auto build stopped";
   if (failureOf(run) !== null) return "No build fits these limits";
-  if (!curveDone(run)) return "Working out the best builds";
+  if (!run.done) return "Working out the best builds";
   if (curve.length === 0) return "The search ran out of time";
   if (!works) return "Your build won't work yet. These do";
   const both = betterAtBoth(curve, yours);

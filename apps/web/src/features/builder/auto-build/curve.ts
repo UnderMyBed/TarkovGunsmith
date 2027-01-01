@@ -9,8 +9,7 @@ import type { WeaponSpec } from "@tarkov/ballistics";
 import { areaOf, slotKind } from "../bench/areas.js";
 import { coversOf } from "../build-price.js";
 import { shownErgonomics } from "../ergonomics.js";
-import { ERGONOMICS_END, RECOIL_END, type AutoGoal } from "./goals.js";
-import type { AutoAnswer } from "./use-auto-build.js";
+import { ERGONOMICS_END, RECOIL_END, type AutoAnswer } from "./goals.js";
 
 /** One build Auto build found. */
 export interface AutoPoint {
@@ -44,13 +43,13 @@ function pointOf(result: AutoAnswer["result"]): AutoPoint | null {
 }
 
 /**
- * The curve: the builds the mixes of ergonomics and recoil found, highest ergonomics first. Each
- * stands once, and one that another beats by the figures as shown is left out.
+ * The curve: every build found, highest ergonomics first. Each stands once, and one that another
+ * beats by the figures as shown is left out.
  */
 export function curveOf(answers: readonly AutoAnswer[]): AutoPoint[] {
   const found = new Map<string, AutoPoint>();
-  for (const { goal, result } of answers) {
-    const point = typeof goal === "string" ? null : pointOf(result);
+  for (const { result } of answers) {
+    const point = pointOf(result);
     if (point !== null) found.set(point.key, point);
   }
   const sorted = [...found.values()].sort(
@@ -62,12 +61,6 @@ export function curveOf(answers: readonly AutoAnswer[]): AutoPoint[] {
     if (last === undefined || point.recoil < last.recoil - SHOWN) curve.push(point);
   }
   return curve;
-}
-
-/** The build one of the other goals found, or `null` before it has, or when it found none. */
-export function pointFor(goal: AutoGoal, answers: readonly AutoAnswer[]): AutoPoint | null {
-  const answer = answers.find((a) => a.goal === goal);
-  return answer === undefined ? null : pointOf(answer.result);
 }
 
 /**
@@ -96,8 +89,26 @@ export function betterAtBoth(
   );
 }
 
+/**
+ * The build that gives up least of both figures: the one farthest, on the better side, from the
+ * straight line between the curve's ends, each figure measured against the curve's own range.
+ * `null` when there is nothing between the ends.
+ */
+export function balancedOf(curve: readonly AutoPoint[]): AutoPoint | null {
+  const most = curve[0];
+  const least = curve.at(-1);
+  if (most === undefined || least === undefined) return null;
+  // The ends are 0 and 1 on both figures, so this rises with the distance from their line.
+  const off = (p: AutoPoint) =>
+    (p.ergonomics - least.ergonomics) / (most.ergonomics - least.ergonomics) -
+    (p.recoil - least.recoil) / (most.recoil - least.recoil);
+  return curve
+    .slice(1, -1)
+    .reduce<AutoPoint | null>((best, p) => (best === null || off(p) > off(best) ? p : best), null);
+}
+
 export interface AutoPick {
-  /** "Better at both", or two names when one build is both. */
+  /** "Balanced", or two names when one build is both. */
   readonly label: string;
   readonly point: AutoPoint;
 }
@@ -106,19 +117,15 @@ export interface AutoPick {
  * Up to three builds worth offering by name. A build that earns two names is offered once. An end
  * whose search ran out of time has no name to give: something past the curve could still beat it.
  */
-export function picksOf(
-  curve: readonly AutoPoint[],
-  yours: Pick<AutoPoint, "ergonomics" | "recoil">,
-  answers: readonly AutoAnswer[],
-): AutoPick[] {
+export function picksOf(curve: readonly AutoPoint[], answers: readonly AutoAnswer[]): AutoPick[] {
   const settled = (end: number) =>
     answers.some(
-      ({ goal, result }) => typeof goal !== "string" && goal.recoilWeight === end && result.ok,
+      ({ goal, result }) => goal.type === "blend" && goal.recoilWeight === end && result.ok,
     );
   const named: [string, AutoPoint | null | undefined][] = [
-    ["Better at both", betterAtBoth(curve, yours)],
-    ["Highest ergonomics", settled(ERGONOMICS_END) ? curve[0] : null],
     ["Lowest recoil", settled(RECOIL_END) ? curve.at(-1) : null],
+    ["Balanced", balancedOf(curve)],
+    ["Highest ergonomics", settled(ERGONOMICS_END) ? curve[0] : null],
   ];
   const picks: AutoPick[] = [];
   for (const [label, point] of named) {

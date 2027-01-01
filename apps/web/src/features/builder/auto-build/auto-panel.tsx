@@ -1,4 +1,4 @@
-import { useId, useMemo, type Ref } from "react";
+import { useId, useMemo, useState, type Ref } from "react";
 import { resolveBuild, type WorkbenchAction } from "@tarkov/data";
 import type { WeaponSpec } from "@tarkov/ballistics";
 import { Button, Input, cn, focusRing } from "@tarkov/ui";
@@ -8,35 +8,26 @@ import type { BenchParts } from "../bench/swap-options.js";
 import { formatRub, totalOf } from "../build-price.js";
 import { shownErgonomics } from "../ergonomics.js";
 import type { UseBuilderStateResult } from "../useBuilderState.js";
-import {
-  curveDone as isCurveDone,
-  failureOf,
-  headlineOf,
-  scopeLine,
-  timeoutsOf,
-  type AutoFailure,
-} from "./auto-text.js";
+import { failureOf, headlineOf, scopeLine, timeoutsOf, type AutoFailure } from "./auto-text.js";
 import {
   changesBetween,
   curveOf,
   dearestNewPart,
   picksOf,
-  pointFor,
   strippedKinds,
   type AutoPick,
   type AutoPoint,
 } from "./curve.js";
 import { CurveChart } from "./curve-chart.js";
-import type { AutoGoal } from "./goals.js";
 import { PickCard, type Yours } from "./pick-card.js";
-import type { AutoPanelState } from "./use-auto-panel.js";
+import type { AutoOptionsState } from "./use-auto-options.js";
 
 export interface AutoPanelProps {
   ref?: Ref<HTMLElement>;
   builder: UseBuilderStateResult;
   bench: BenchParts;
   spec: WeaponSpec;
-  auto: AutoPanelState;
+  auto: AutoOptionsState;
   nameOf: (itemId: string) => string;
   onUse: (point: AutoPoint) => void;
   /** `name` is what Compare calls the build. */
@@ -47,11 +38,6 @@ export interface AutoPanelProps {
   /** Whether your build works: nothing required missing, nothing clashing. */
   works: boolean;
 }
-
-const OTHER_GOALS: readonly { readonly goal: AutoGoal; readonly label: string }[] = [
-  { goal: "min-weight", label: "Lightest" },
-  { goal: "max-accuracy", label: "Most accurate" },
-];
 
 /** The card of a point picked on the chart, which has no name of its own. */
 const PICKED = "The one you picked";
@@ -75,6 +61,12 @@ export function AutoPanel({
 }: AutoPanelProps) {
   const { attachments, gate, resolved, locked } = builder;
   const { run, pricesReady, selected, setSelected } = auto;
+  const onlyBuyable = auto.options?.onlyBuyable ?? true;
+  const [budgetOn, setBudgetOn] = useState((auto.options?.budgetText ?? "") !== "");
+  const setBudget = (on: boolean) => {
+    setBudgetOn(on);
+    auto.change((o) => ({ ...o, budgetText: "" }));
+  };
   const lockedIds = locked.flatMap((path) => attachments[path] ?? []);
   const dispatch = (action: WorkbenchAction) => {
     builder.dispatch(action);
@@ -93,10 +85,10 @@ export function AutoPanel({
     recoil: spec.verticalRecoil,
   };
 
-  const done = isCurveDone(run);
+  const { done } = run;
   const failure = failureOf(run);
   const missed = timeoutsOf(run);
-  const picks = done ? picksOf(curve, figures, run.answers) : [];
+  const picks = done ? picksOf(curve, run.answers) : [];
   const chosen = curve.find((p) => p.key === selected);
   const shown: AutoPick[] =
     chosen === undefined || picks.some((p) => p.point.key === selected)
@@ -105,13 +97,12 @@ export function AutoPanel({
   const stripped = strippedKinds(yours.attachments, done ? curve : []);
   const one = stripped.names.length === 1 && stripped.names[0] === "magazine";
 
-  const card = ({ label, point }: AutoPick, accuracy = false) => {
+  const card = ({ label, point }: AutoPick) => {
     const { placed } = resolveBuild(bench.tree, point.attachments, bench.parts);
     const parts = placed.map((p) => p.part);
     const price = pricesReady ? priceBench(gate, bench.weapon, parts, presets) : null;
     const total = totalOf(price?.price ?? null);
     const changes = changesBetween(yours.attachments, point.attachments);
-    const key = accuracy ? `${label}:${point.key}` : point.key;
     return (
       <PickCard
         key={label}
@@ -128,13 +119,12 @@ export function AutoPanel({
         overBudget={
           auto.budget === null || total === null || total <= auto.budget
             ? null
-            : overBudgetText(auto.budget, auto.onlyBuyable || gate === null)
+            : overBudgetText(auto.budget, onlyBuyable || gate === null)
         }
         tree={bench.tree}
         nameOf={nameOf}
-        accuracy={accuracy}
-        open={selected === key}
-        onToggle={() => setSelected(selected === key ? null : key)}
+        open={selected === point.key}
+        onToggle={() => setSelected(selected === point.key ? null : point.key)}
         onUse={() => onUse(point)}
         onCompare={() => onCompare(point, compareName(label))}
       />
@@ -164,7 +154,12 @@ export function AutoPanel({
           {scopeLine(locked.length, builder.attachedCount)}
         </p>
       </div>
-      <Limits auto={auto} hasProfile={builder.gate !== null} />
+      <Limits
+        auto={auto}
+        hasProfile={builder.gate !== null}
+        budgetOn={budgetOn}
+        onBudget={setBudget}
+      />
       {run.error !== null ? (
         <div role="alert" className="text-sm">
           <p className="text-[var(--color-destructive)]">{run.error}</p>
@@ -176,9 +171,10 @@ export function AutoPanel({
         <Failure
           failure={failure}
           auto={auto}
-          canWiden={builder.gate !== null && auto.onlyBuyable}
+          canWiden={builder.gate !== null && onlyBuyable}
           nameOf={(path) => nameOf(attachments[path] ?? "")}
           dispatch={dispatch}
+          onNoBudget={() => setBudget(false)}
           onActed={onActed}
         />
       ) : (
@@ -214,31 +210,6 @@ export function AutoPanel({
               {shown.map((pick) => card(pick))}
             </ul>
           )}
-          <details>
-            <summary
-              className={cn(
-                "w-fit cursor-pointer rounded-[var(--radius)] py-2 text-13 text-[var(--color-primary-text)]",
-                focusRing,
-              )}
-            >
-              Other goals
-            </summary>
-            <ul aria-label="Other goals" className="grid gap-2 pt-1.5">
-              {OTHER_GOALS.map(({ goal, label }) => {
-                const point = pointFor(goal, run.answers);
-                if (point !== null) return card({ label, point }, true);
-                return (
-                  <li
-                    key={label}
-                    className="rounded-[var(--radius)] border border-[var(--color-border)] px-3 py-2.5 text-13 text-[var(--color-muted-foreground)]"
-                  >
-                    <span className="font-semibold">{label}</span>{" "}
-                    {run.done ? "The search ran out of time." : "Working it out"}
-                  </li>
-                );
-              })}
-            </ul>
-          </details>
         </>
       )}
     </section>
@@ -246,19 +217,35 @@ export function AutoPanel({
 }
 
 /** What the search has to keep to. */
-function Limits({ auto, hasProfile }: { auto: AutoPanelState; hasProfile: boolean }) {
+function Limits({
+  auto,
+  hasProfile,
+  budgetOn,
+  onBudget,
+}: {
+  auto: AutoOptionsState;
+  hasProfile: boolean;
+  budgetOn: boolean;
+  onBudget: (on: boolean) => void;
+}) {
   const amount = useId();
+  const text = auto.options?.budgetText ?? "";
+  const unread = budgetOn && (text.trim() === "" || auto.budgetUnread);
+  const setText = (budgetText: string) => auto.change((o) => ({ ...o, budgetText }));
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-13">
       {hasProfile && (
-        <Check on={auto.onlyBuyable} onChange={auto.setOnlyBuyable}>
+        <Check
+          on={auto.options?.onlyBuyable ?? true}
+          onChange={(onlyBuyable) => auto.change((o) => ({ ...o, onlyBuyable }))}
+        >
           Only parts I can buy
         </Check>
       )}
-      <Check on={auto.budgetOn} onChange={auto.setBudgetOn} disabled={!auto.pricesReady}>
+      <Check on={budgetOn} onChange={onBudget} disabled={!auto.pricesReady}>
         Budget limit
       </Check>
-      {auto.budgetOn && (
+      {budgetOn && (
         <>
           <label htmlFor={amount} className="sr-only">
             Most to spend, in roubles
@@ -267,13 +254,13 @@ function Limits({ auto, hasProfile }: { auto: AutoPanelState; hasProfile: boolea
             id={amount}
             inputMode="numeric"
             placeholder="₽400,000"
-            value={auto.budgetText}
-            onChange={(e) => auto.setBudgetText(e.target.value)}
-            aria-invalid={auto.budgetUnread && auto.budgetText.trim() !== ""}
-            aria-describedby={auto.budgetUnread ? `${amount}-unread` : undefined}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            aria-invalid={auto.budgetUnread}
+            aria-describedby={unread ? `${amount}-unread` : undefined}
             className="h-11 w-36 font-mono"
           />
-          {auto.budgetUnread && (
+          {unread && (
             <p id={`${amount}-unread`} className="basis-full text-[var(--color-worse)]">
               Type an amount in roubles. Nothing is limited yet.
             </p>
@@ -316,14 +303,16 @@ function Failure({
   canWiden,
   nameOf,
   dispatch,
+  onNoBudget,
   onActed,
 }: {
   failure: AutoFailure;
-  auto: AutoPanelState;
+  auto: AutoOptionsState;
   canWiden: boolean;
   /** The name of the part at a path. */
   nameOf: (path: string) => string;
   dispatch: (action: WorkbenchAction) => void;
+  onNoBudget: () => void;
   onActed: () => void;
 }) {
   const unlock = (paths: readonly string[]) => (
@@ -342,12 +331,26 @@ function Failure({
       <div className="mt-2.5 flex flex-wrap gap-2">
         {failure.reason === "lock-conflict" &&
           (failure.alone ? failure.paths.map((path) => unlock([path])) : unlock(failure.paths))}
+        {failure.reason === "needs-conflict" &&
+          failure.needs.map((i) => (
+            <Button
+              key={i}
+              variant="secondary"
+              className="h-11"
+              onClick={() => {
+                auto.change(auto.asks[i]!.clear);
+                onActed();
+              }}
+            >
+              Don&apos;t ask for {auto.asks[i]!.label}
+            </Button>
+          ))}
         {auto.budget !== null && (
           <Button
             variant="secondary"
             className="h-11"
             onClick={() => {
-              auto.setBudgetOn(false);
+              onNoBudget();
               onActed();
             }}
           >
@@ -359,7 +362,7 @@ function Failure({
             variant="secondary"
             className="h-11"
             onClick={() => {
-              auto.setOnlyBuyable(false);
+              auto.change((o) => ({ ...o, onlyBuyable: false }));
               onActed();
             }}
           >

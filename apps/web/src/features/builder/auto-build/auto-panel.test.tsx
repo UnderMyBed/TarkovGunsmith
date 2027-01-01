@@ -18,7 +18,7 @@ import type { AutoBuildReply, AutoBuildRequest } from "./auto-build-protocol.js"
 interface Asked {
   requests: AutoBuildRequest[];
   breaks: boolean;
-  /** What every goal is answered with, in place of solving. */
+  /** What the first goal is answered with, in place of solving. */
   failure: OptimizationResult | null;
 }
 const asked = vi.hoisted((): Asked => ({ requests: [], breaks: false, failure: null }));
@@ -37,9 +37,8 @@ vi.mock("./auto-build-worker.js", async () => {
             const post = (data: AutoBuildReply) => worker.onmessage?.({ data });
             if (asked.breaks) post({ type: "error", message: "It broke." });
             else if (asked.failure !== null) {
-              for (const goal of request.goals) {
-                post({ type: "answer", goal, result: asked.failure });
-              }
+              const goal = { type: "blend", recoilWeight: 0.5 } as const;
+              post({ type: "answer", goal, result: asked.failure });
               post({ type: "done" });
             } else answerAutoBuild(request, post);
           });
@@ -71,12 +70,25 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
+const PM = "5448bd6b4bdc2dfc2f8b4569";
+/** A pistol whose magazine holds too few rounds to be asked for. */
+const PM_PARTS = {
+  mod_magazine: "5448c12b4bdc2d02308b456f",
+  mod_reciever: "6374a822e629013b9c0645c8",
+  "mod_reciever/mod_sight_rear": "63c6adcfb4ba094317063742",
+  mod_pistolgrip: "6374a7e7417239a7bf00f042",
+};
+
 async function open(...locks: string[]) {
+  return openWith(24, locks);
+}
+
+async function openWith(count: number, locks: readonly string[] = []) {
   const source = pricesFail
     ? { ...builderData, prices: () => Promise.reject(new Error("no prices")) }
     : builderData;
   const view = await renderRoute("/builds/mine", { builderData: source });
-  await waitFor(() => expect(fittedParts()).toHaveLength(24));
+  await waitFor(() => expect(fittedParts()).toHaveLength(count));
   const user = userEvent.setup();
   for (const name of locks) {
     await user.click(cardWith(name));
@@ -132,18 +144,35 @@ describe("Auto build", () => {
   });
 
   it("offers to lock what the builds leave off, in one step", async () => {
-    const { user } = await open();
-    await picks();
-    expect(
-      panel().getByText(/^Some of these leave your magazine and lights off/),
-    ).toBeInTheDocument();
-    await user.click(panel().getByRole("button", { name: "Lock them" }));
+    saveTestBuild({ weaponId: PM, attachments: PM_PARTS });
+    const { user } = await openWith(4);
+    expect(await panel().findByText(/^Some of these leave your magazine off/)).toBeInTheDocument();
+    await user.click(panel().getByRole("button", { name: "Lock it" }));
     await waitFor(() => expect(asked.requests).toHaveLength(2));
-    expect(isLocked(cardWith("X400U"))).toBe(true);
+    expect(screen.getByRole("region", { name: "Auto build" })).toHaveFocus();
+    expect(asked.requests[1]!.input.constraints.lockedSlots).toEqual(
+      new Map([["mod_magazine", PM_PARTS.mod_magazine]]),
+    );
     await picks();
     expect(panel().queryByText(/^Some of these leave/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Undo" }));
-    expect(isLocked(cardWith("X400U"))).toBe(false);
+  });
+
+  it("asks for what the build has, and drops what no build can have", async () => {
+    asked.failure = {
+      ok: false,
+      reason: "needs-conflict",
+      needs: [0],
+      alone: true,
+      locksToo: false,
+      message: "No complete build has everything you asked for.",
+    };
+    const { user } = await open();
+    const alert = within(await panel().findByRole("alert"));
+    expect(asked.requests[0]!.input.constraints.needs).toHaveLength(5);
+    asked.failure = null;
+    await user.click(alert.getByRole("button", { name: "Don't ask for a suppressor" }));
+    await picks();
+    expect(asked.requests[1]!.input.constraints.needs).toHaveLength(4);
   });
 
   it("says which limit to loosen when nothing fits, and loosens it", async () => {
@@ -156,6 +185,7 @@ describe("Auto build", () => {
     expect(alert).toHaveTextContent(/costs ₽[\d,]+, over the ₽1,000 budget\./);
     await user.click(within(alert).getByRole("button", { name: "Turn off the budget limit" }));
     await picks();
+    expect(panel().getByRole("checkbox", { name: "Budget limit" })).not.toBeChecked();
     expect(panel().queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -228,21 +258,10 @@ describe("Auto build", () => {
     expect(amount).not.toHaveAccessibleDescription();
   });
 
-  it("keeps its headline a heading, and the focus when a button goes", async () => {
-    const { user } = await open();
+  it("keeps its headline a heading", async () => {
+    await open();
     await picks();
     expect(panel().getByRole("heading", { level: 2 })).toHaveTextContent(/./);
-    await user.click(panel().getByRole("button", { name: "Lock them" }));
-    expect(screen.getByRole("region", { name: "Auto build" })).toHaveFocus();
-  });
-
-  it("has the lightest and most accurate builds under other goals", async () => {
-    const { user } = await open("PMAG D60");
-    await picks();
-    await user.click(panel().getByText("Other goals"));
-    const others = within(await panel().findByRole("list", { name: "Other goals" }));
-    expect(await others.findByRole("button", { name: /^Lightest/ })).toBeInTheDocument();
-    expect(await others.findByRole("button", { name: /^Most accurate.* MOA/ })).toBeInTheDocument();
   });
 
   it("hands the build and yours to Compare", async () => {

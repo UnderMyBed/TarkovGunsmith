@@ -70,8 +70,7 @@ test.describe("Auto build", () => {
   test("every pick is a complete build with nothing that clashes", async ({ page }) => {
     await startBuild(page);
     await openAutoBuild(page);
-    await autoPanel(page).getByText("Other goals").click();
-    for (const name of ["Highest ergonomics", "Lowest recoil", "Lightest", "Most accurate"]) {
+    for (const name of ["Lowest recoil", "Balanced", "Highest ergonomics"]) {
       await autoPick(page, name).click();
       await autoPanel(page).getByRole("button", { name: "Use this build" }).click();
       // The page flags an empty required slot, or two parts that clash.

@@ -5,18 +5,18 @@ import { M4A1, M4A1_24 } from "../../../test/m4a1-24.js";
 import { axisOf, positionOn } from "./axis.js";
 import { failureOf, headlineOf, scopeLine, timeoutsOf } from "./auto-text.js";
 import {
+  balancedOf,
   betterAtBoth,
   changesBetween,
   curveOf,
   dearestNewPart,
   picksOf,
-  pointFor,
   strippedKinds,
 } from "./curve.js";
-import { CURVE_WEIGHTS, ERGONOMICS_END, RECOIL_END, type AutoGoal } from "./goals.js";
+import { ERGONOMICS_END, RECOIL_END, type AutoAnswer, type AutoGoal } from "./goals.js";
 import { changeText, priceDifference } from "./pick-card.js";
-import { parseBudget } from "./use-auto-panel.js";
-import type { AutoAnswer, AutoBuildRun } from "./use-auto-build.js";
+import { parseBudget } from "./use-auto-options.js";
+import type { AutoBuildRun } from "./use-auto-build.js";
 
 const found = (
   goal: AutoGoal,
@@ -32,6 +32,7 @@ const found = (
   } as unknown as OptimizationResult,
 });
 const mix = (recoilWeight: number): AutoGoal => ({ type: "blend", recoilWeight });
+const level = (minErgonomics: number): AutoGoal => ({ type: "level", minErgonomics });
 const late = (goal: AutoGoal): AutoAnswer => ({ goal, result: { ok: false, reason: "timeout" } });
 const figures = (list: readonly { ergonomics: number; recoil: number }[]) =>
   list.map((p) => [p.ergonomics, p.recoil]);
@@ -42,15 +43,14 @@ const ANSWERS = [
   found(mix(RECOIL_END), 15, 54),
   found(mix(0.1), 90, 75),
   found(mix(0.2), 90, 75),
-  found(mix(0.5), 74, 66),
+  found(level(70), 74, 66),
   found(mix(0.9), 20, 54),
-  late(mix(0.6)),
-  found("min-weight", 99, 1),
+  late(level(50)),
 ];
 const CURVE = curveOf(ANSWERS);
 
 describe("the curve", () => {
-  it("holds each mix's build once, highest ergonomics first, without the ones another beats", () => {
+  it("holds each build once, highest ergonomics first, without the ones another beats", () => {
     expect(figures(CURVE)).toEqual([
       [90, 75],
       [74, 66],
@@ -60,28 +60,52 @@ describe("the curve", () => {
   it("shows no ergonomics below the game's floor", () => {
     expect(figures(curveOf([found(mix(RECOIL_END), -4, 50)]))).toEqual([[0, 50]]);
   });
-  it("finds the other goals' builds by name, once they are in", () => {
-    expect(pointFor("min-weight", ANSWERS)?.ergonomics).toBe(99);
-    expect(pointFor("max-accuracy", ANSWERS)).toBeNull();
-    expect(pointFor("max-accuracy", [late("max-accuracy")])).toBeNull();
+});
+
+describe("balancedOf", () => {
+  const curve = (...points: [number, number][]) =>
+    curveOf(points.map(([e, r]) => found(level(e), e, r)));
+  const balanced = (...points: [number, number][]) => balancedOf(curve(...points))?.ergonomics;
+  it("is the build farthest from the line between the ends", () => {
+    expect(balanced([90, 75], [74, 66], [20, 54])).toBe(74);
+    expect(balanced([100, 100], [90, 60], [50, 45], [0, 40])).toBe(90);
+  });
+  it("weighs each figure against the curve's own range", () => {
+    // 50 is farther from the line in plain points, 90 once recoil's short range counts as much.
+    expect(balanced([100, 50], [90, 42], [50, 41], [0, 40])).toBe(90);
+  });
+  it("never takes a build on the worse side of the line over one on it", () => {
+    expect(balanced([100, 100], [60, 95], [50, 50], [0, 0])).toBe(50);
+  });
+  it("needs a build between the ends", () => {
+    expect(balancedOf([])).toBeNull();
+    expect(balanced([90, 75], [20, 54])).toBeUndefined();
   });
 });
 
 describe("the picks", () => {
-  it("lead with the build better at both, and give one build with two names one card", () => {
-    const labels = (ergonomics: number, recoil: number) =>
-      picksOf(CURVE, { ergonomics, recoil }, ANSWERS).map((p) => p.label);
-    expect(labels(70, 69)).toEqual(["Better at both", "Highest ergonomics", "Lowest recoil"]);
-    expect(labels(80, 60)).toEqual(["Highest ergonomics", "Lowest recoil"]);
-    expect(labels(80, 78)).toEqual(["Better at both, highest ergonomics", "Lowest recoil"]);
-    expect(picksOf([], { ergonomics: 1, recoil: 1 }, ANSWERS)).toEqual([]);
+  it("run from the lowest recoil to the highest ergonomics", () => {
+    const picks = picksOf(CURVE, ANSWERS);
+    expect(picks.map((p) => [p.label, p.point.ergonomics])).toEqual([
+      ["Lowest recoil", 20],
+      ["Balanced", 74],
+      ["Highest ergonomics", 90],
+    ]);
+    expect(picksOf([], ANSWERS)).toEqual([]);
+  });
+  it("give one build with two names one card", () => {
+    expect(picksOf(CURVE.slice(0, 1), ANSWERS).map((p) => p.label)).toEqual([
+      "Lowest recoil, highest ergonomics",
+    ]);
   });
   it("name no end whose search ran out of time", () => {
     const short = ANSWERS.map((a) =>
-      typeof a.goal !== "string" && a.goal.recoilWeight === RECOIL_END ? late(a.goal) : a,
+      a.goal.type === "blend" && a.goal.recoilWeight === RECOIL_END ? late(a.goal) : a,
     );
-    const labels = picksOf(curveOf(short), { ergonomics: 80, recoil: 60 }, short);
-    expect(labels.map((p) => p.label)).toEqual(["Highest ergonomics"]);
+    expect(picksOf(curveOf(short), short).map((p) => p.label)).toEqual([
+      "Balanced",
+      "Highest ergonomics",
+    ]);
   });
   it("of several better at both, take the one that gives most of each", () => {
     expect(betterAtBoth(CURVE, { ergonomics: 10, recoil: 90 })?.ergonomics).toBe(74);
@@ -116,13 +140,9 @@ describe("what the panel says", () => {
     const yours = { ergonomics: 1, recoil: 1 };
     const half = run(ANSWERS, { done: false });
     expect(headlineOf(half, CURVE, yours)).toBe("Working out the best builds");
-    // The chart is whole before the other goals are answered.
-    const whole = run(
-      CURVE_WEIGHTS.map((w) => late(mix(w))),
-      { done: false },
-    );
+    const whole = run([late(mix(ERGONOMICS_END)), late(level(20))]);
     expect(headlineOf(whole, [], yours)).toBe("The search ran out of time");
-    expect(timeoutsOf(whole)).toBe(11);
+    expect(timeoutsOf(whole)).toBe(2);
     expect(headlineOf(run([], { error: "boom" }), [], yours)).toBe("Auto build stopped");
     const none = {
       goal: mix(ERGONOMICS_END),

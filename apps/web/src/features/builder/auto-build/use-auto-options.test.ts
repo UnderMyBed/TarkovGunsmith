@@ -1,0 +1,147 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { partsById, type AttachablePart } from "@tarkov/data";
+import type * as TarkovData from "@tarkov/data";
+import { tinyTree } from "../../../test/tiny-tree.js";
+import type { BenchParts } from "../bench/swap-options.js";
+import type { UseBuilderStateResult } from "../useBuilderState.js";
+import type { AutoBuildReply, AutoBuildRequest } from "./auto-build-protocol.js";
+import { useAutoOptions } from "./use-auto-options.js";
+
+const KINDS = {
+  suppressor: new Set(["can"]),
+  foregrip: new Set<string>(),
+  light: new Set(["laser"]),
+  ironSight: new Set<string>(),
+};
+vi.mock("@tarkov/data", async () => ({
+  ...(await vi.importActual<typeof TarkovData>("@tarkov/data")),
+  usePartKinds: () => KINDS,
+}));
+
+interface FakeWorker {
+  onmessage: ((event: { data: AutoBuildReply }) => void) | null;
+  request: AutoBuildRequest | null;
+  terminate: () => void;
+  postMessage: (request: AutoBuildRequest) => void;
+}
+const workers = vi.hoisted((): FakeWorker[] => []);
+vi.mock("./auto-build-worker.js", () => ({
+  startAutoBuildWorker: () => {
+    const worker: FakeWorker = {
+      onmessage: null,
+      request: null,
+      terminate: () => {},
+      postMessage: (request) => (worker.request = request),
+    };
+    workers.push(worker);
+    return worker;
+  },
+}));
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  workers.length = 0;
+  vi.useRealTimers();
+});
+
+const part = (id: string) =>
+  ({
+    id,
+    shortName: id,
+    types: [],
+    buyFor: [{ vendor: { __typename: "FleaMarket" }, priceRUB: 1 }],
+    properties: { propertiesType: "ItemPropertiesWeaponMod" },
+  }) as unknown as AttachablePart;
+const bench = {
+  weapon: { id: "gun", buyFor: [], types: [], properties: {}, defaultAmmo: null },
+  parts: partsById([part("can"), part("laser")]),
+  tree: tinyTree("gun", [
+    { nameId: "mod_muzzle", items: ["can"] },
+    { nameId: "mod_tactical", items: ["laser"] },
+  ]),
+} as unknown as BenchParts;
+const NO_PRESETS: never[] = [];
+const builderWith = (over: object = {}) =>
+  ({
+    attachments: { mod_muzzle: "can", mod_tactical: "laser" },
+    resolved: null,
+    locked: [],
+    gate: null,
+    weaponPresets: NO_PRESETS,
+    prices: { state: "ready", asOf: "" },
+    ...over,
+  }) as unknown as UseBuilderStateResult;
+
+function setup(initial: { builder: UseBuilderStateResult; open: boolean }) {
+  const hook = renderHook(({ builder, open }) => useAutoOptions(builder, bench, open), {
+    initialProps: initial,
+  });
+  const reply = (minErgonomics: number) =>
+    act(() =>
+      workers.at(-1)!.onmessage?.({
+        data: {
+          type: "answer",
+          goal: { type: "level", minErgonomics },
+          result: { ok: false, reason: "timeout" },
+        },
+      }),
+    );
+  return { ...hook, reply };
+}
+const limits = () => workers.at(-1)!.request!.input.constraints;
+
+describe("useAutoOptions", () => {
+  it("starts from the build as it is when first opened, once prices are in", () => {
+    const loading = builderWith({ prices: { state: "loading" } });
+    const { result, rerender } = setup({ builder: builderWith(), open: false });
+    expect(result.current.options).toBeNull();
+    rerender({ builder: loading, open: true });
+    expect(result.current.options).toBeNull();
+    expect(workers).toHaveLength(0);
+    rerender({ builder: builderWith({ attachments: { mod_muzzle: "can" } }), open: true });
+    expect(result.current.options).toMatchObject({ suppressor: true, light: false });
+    expect(result.current.asks.map((a) => a.label)).toEqual(["a suppressor"]);
+    expect(limits().needs).toEqual([new Set(["can"])]);
+    // The build changing later asks nothing again.
+    rerender({ builder: builderWith({ attachments: {} }), open: true });
+    expect(workers).toHaveLength(1);
+  });
+
+  it("never shows old answers against an option changed while they stream in", () => {
+    const { result, reply } = setup({ builder: builderWith(), open: true });
+    reply(1);
+    expect(result.current.run.answers).toHaveLength(1);
+    const old = workers[0]!;
+    act(() => result.current.change(result.current.asks[0]!.clear));
+    expect(result.current.run).toMatchObject({ answers: [], done: false });
+    expect(result.current.asks.map((a) => a.label)).toEqual(["a light or laser"]);
+    act(() => old.onmessage?.({ data: { type: "done" } }));
+    expect(result.current.run).toMatchObject({ answers: [], done: false });
+    expect(limits().needs).toEqual([new Set(["laser"])]);
+  });
+
+  it("drops the answers as soon as another budget is typed, and searches when typing stops", () => {
+    const { result, reply } = setup({ builder: builderWith(), open: true });
+    const type = (budgetText: string) =>
+      act(() => result.current.change((o) => ({ ...o, budgetText })));
+    reply(1);
+    type("lots");
+    expect(result.current).toMatchObject({ budget: null, budgetUnread: true });
+    expect(result.current.run.answers).toHaveLength(1);
+    type("40k");
+    expect(result.current).toMatchObject({ budget: 40_000, budgetUnread: false });
+    expect(result.current.run.answers).toEqual([]);
+    expect(workers).toHaveLength(1);
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(workers).toHaveLength(2);
+    expect(limits().budgetRub).toBe(40_000);
+    type("");
+    expect(workers).toHaveLength(3);
+    expect(limits()).not.toHaveProperty("budgetRub");
+  });
+});

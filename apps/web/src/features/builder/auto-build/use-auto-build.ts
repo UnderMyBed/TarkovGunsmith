@@ -1,17 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import type { OptimizationResult } from "@tarkov/optimizer";
 import { autoBuildRunAttrs, track } from "../../../observability/track.js";
 import type { AutoBuildReply, AutoBuildRequest } from "./auto-build-protocol.js";
 import { startAutoBuildWorker, type AutoBuildWorker } from "./auto-build-worker.js";
-import { AUTO_GOALS, type AutoBuildInput, type AutoGoal } from "./goals.js";
-
-export interface AutoAnswer {
-  readonly goal: AutoGoal;
-  readonly result: OptimizationResult;
-}
+import type { AutoAnswer, AutoBuildInput } from "./goals.js";
 
 export interface AutoBuildRun {
-  /** What has been answered so far, in the order it was asked. */
+  /** What has been answered so far, in the order it was found. */
   readonly answers: readonly AutoAnswer[];
   /** Whether every answer is in, or none is coming. */
   readonly done: boolean;
@@ -25,9 +19,9 @@ type Progress = Omit<AutoBuildRun, "retry">;
 const NOTHING_YET: Progress = { answers: [], done: false, error: null };
 
 /**
- * Solves an Auto build in a Web Worker while the panel is open, showing each answer as it is
+ * Solves an Auto build in a Web Worker while `open`, showing each answer as it is
  * found. A new input stops the run going and starts another; the answers to an input stay for as
- * long as it does, so closing the panel and opening it again asks only what is still unanswered.
+ * long as it does, so closing it and opening it again asks only what is still unanswered.
  *
  * A worker that fails to start, crashes, or whose reply cannot be read ends the run with the
  * reason: there is no fallback to the main thread, where it would freeze the page.
@@ -55,8 +49,6 @@ export function useAutoBuild(
   useEffect(() => {
     if (!wanted) return;
     const before = kept.current.input === input ? kept.current.answers : [];
-    const answered = new Set(before.map((a) => JSON.stringify(a.goal)));
-    const goals = AUTO_GOALS.filter((goal) => !answered.has(JSON.stringify(goal)));
     const answers: AutoAnswer[] = [];
     const soFar = () => {
       kept.current = { input, answers: [...before, ...answers] };
@@ -100,7 +92,7 @@ export function useAutoBuild(
           live(() => end(event.message || "The solver did not start."))();
         };
         worker.onmessageerror = live(() => end("The solver's reply could not be read."));
-        worker.postMessage({ input, goals } satisfies AutoBuildRequest);
+        worker.postMessage({ input, answered: before } satisfies AutoBuildRequest);
       } catch (e) {
         // A DataCloneError is a DOMException, which not every engine makes an Error.
         end(e instanceof Error || e instanceof DOMException ? e.message : String(e));

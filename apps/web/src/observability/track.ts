@@ -84,7 +84,7 @@ export function resetTrackingForTests(): void {
  * is `ok` when any goal found a build, and `timeout` when every one ran out of time.
  */
 export function autoBuildRunAttrs(
-  results: readonly OptimizationResult[],
+  results: readonly ({ readonly ok: true } | Extract<OptimizationResult, { readonly ok: false }>)[],
   ending: "done" | "abandoned" | "error",
   ms: number,
 ): AutoBuildRunAttrs {

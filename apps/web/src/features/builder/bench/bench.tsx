@@ -5,7 +5,7 @@ import { Button, cn, focusRing } from "@tarkov/ui";
 import { dataDate } from "../../nav/data-date.js";
 import { AutoPanel } from "../auto-build/auto-panel.js";
 import type { AutoPoint } from "../auto-build/curve.js";
-import { useAutoPanel } from "../auto-build/use-auto-panel.js";
+import { useAutoOptions } from "../auto-build/use-auto-options.js";
 import { PricesLine } from "../prices-line.js";
 import { useQuestName } from "../quest-names.js";
 import type { UseBuilderStateResult } from "../useBuilderState.js";
@@ -79,7 +79,7 @@ export function Bench({ builder, bench, spec, onCompare, onNewBuild }: BenchProp
   const [view, setView] = useState<"parts" | "panel">("parts");
   const [tab, setTab] = useState<PanelTab>("swap");
   const [quest, setQuest] = useState<string | null>(null);
-  const auto = useAutoPanel(builder, bench, tab === "auto" && (!narrow || view === "panel"));
+  const auto = useAutoOptions(builder, bench, tab === "auto" && (!narrow || view === "panel"));
   const [filter, setFilter] = useState<SwapFilter>({ search: "", sort: "recoil", buyable: false });
   const [said, setSaid] = useState("");
   const [focus, setFocus] = useState<FocusTarget | null>(null);
