@@ -9,7 +9,8 @@ import {
 } from "./rate-limit.js";
 import { formatValidationError } from "./validation.js";
 
-const MAX_BODY_BYTES = 32 * 1024;
+/** Twice a build's: a pair holds two, and a profile for each with every quest it has finished. */
+const MAX_BODY_BYTES = 64 * 1024;
 const PAIR_PREFIX = "p:";
 
 async function readBody(request: Request): Promise<{ size: number; text: string }> {

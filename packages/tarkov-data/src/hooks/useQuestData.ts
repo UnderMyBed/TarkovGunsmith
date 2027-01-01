@@ -5,13 +5,17 @@ import { useBuilderData } from "../provider.js";
 
 /**
  * Every quest, its steps and what it needs and gives. Never stale within a page: new data ships
- * with a new deploy. Cached under `["questData"]`.
+ * with a new deploy. Cached under `["questData"]`. With `enabled: false`, nothing is fetched yet.
  */
-export function useQuestData(): UseQueryResult<QuestData, Error> {
+export function useQuestData({ enabled = true }: { enabled?: boolean } = {}): UseQueryResult<
+  QuestData,
+  Error
+> {
   const source = useBuilderData();
   return useQuery({
     queryKey: ["questData"],
     queryFn: () => source.quests(),
     staleTime: Infinity,
+    enabled,
   });
 }

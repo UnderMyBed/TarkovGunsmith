@@ -1,81 +1,199 @@
 import { describe, expect, it } from "vitest";
-import { mapRawToProfile } from "./mapping.js";
+import type { QuestProgress } from "../hooks/useQuestProgress.js";
+import { mapProgression, mergeImport, type ImportQuest } from "./mapping.js";
 import type { RawProgression } from "./types.js";
-import type { TaskListItem } from "../queries/tasks.js";
-import rawFixture from "./__fixtures__/raw-progression.json" with { type: "json" };
+import envelope from "./__fixtures__/raw-progression.json" with { type: "json" };
 
-function task(id: string | null, normalizedName: string): TaskListItem {
-  return {
-    id,
-    name: normalizedName,
-    normalizedName,
-    kappaRequired: null,
-    trader: { normalizedName: "prapor" },
-  };
-}
-
-const TASKS: readonly TaskListItem[] = [
-  task("5ac23c6186f7741247042bad", "gunsmith-part-1"),
-  task("5936d90786f7742b1420ba5b", "debut"),
-  task("59674eb386f774539f14813a", "delivery-from-the-past"),
+// Real quests, with their steps as the quest data has them: a find and its hand-over are one.
+const DEBUT = "5936d90786f7742b1420ba5b";
+const SHORTAGE = "5967733e86f774602332fc84";
+const CRISIS = "60e71c48c1bfa3050473b8e5";
+const CHEMICAL = "597a0f5686f774273b74f676";
+const TEXTILE_BEAR = "5e381b0286f77420e3417a74";
+const QUESTS: readonly ImportQuest[] = [
+  {
+    id: DEBUT,
+    slug: "debut",
+    faction: null,
+    steps: [{ ids: ["5967379186f77463860dadd6"], count: 5 }],
+  },
+  {
+    id: SHORTAGE,
+    slug: "shortage",
+    faction: null,
+    steps: [{ ids: ["5968edc086f77420d2328014", "59689eb886f7740d137ebfc3"], count: 3 }],
+  },
+  {
+    id: CRISIS,
+    slug: "crisis",
+    faction: null,
+    steps: [
+      { ids: ["60e8658571035f300c301ac6", "60e866c50cef122b414a156c"], count: 3 },
+      { ids: ["60f028ca86abc00cdc03ab89", "60f028f85caf08029e0d6277"], count: 20 },
+    ],
+  },
+  {
+    id: CHEMICAL,
+    slug: "chemical-part-4",
+    faction: null,
+    steps: [
+      { ids: ["5a3fbc9586f77459d52a16c4"], count: 1 },
+      { ids: ["59b242ea86f7741e6e0e7a86"], count: 1 },
+    ],
+  },
+  {
+    id: TEXTILE_BEAR,
+    slug: "textile-part-1-bear",
+    faction: "BEAR",
+    steps: [{ ids: ["5e38261886f77429853af26c", "5e382fef86f7741e53790d40"], count: 5 }],
+  },
 ];
+type Part = Partial<RawProgression>;
+const map = (part: Part) =>
+  mapProgression({ ...(envelope.data as RawProgression), tasksProgress: [], ...part }, QUESTS);
 
-describe("mapRawToProfile", () => {
-  it("maps three complete tasks to normalizedName slugs and sets flea=true at level 25", () => {
-    const raw = rawFixture as RawProgression;
-    const result = mapRawToProfile(raw, TASKS);
-    expect(result.profile.completedQuests).toEqual(
-      expect.arrayContaining(["gunsmith-part-1", "debut", "delivery-from-the-past"]),
-    );
-    expect(result.profile.completedQuests).toHaveLength(3);
-    expect(result.profile.flea).toBe(true);
-    expect(result.meta.questCount).toBe(3);
-    expect(result.meta.playerLevel).toBe(25);
-    expect(result.meta.questTotal).toBe(3);
+describe("mapProgression", () => {
+  it("reads finished and failed quests, whichever way a failed one is marked", () => {
+    expect(
+      map({
+        tasksProgress: [
+          { id: DEBUT, complete: true },
+          { id: SHORTAGE, complete: true, failed: true },
+          { id: CHEMICAL, complete: false, failed: true },
+          { id: CRISIS, complete: false },
+        ],
+      }),
+    ).toMatchObject({ done: ["debut"], failed: ["shortage", "chemical-part-4"], started: [] });
   });
 
-  it("sets flea=false when playerLevel < 20", () => {
-    const raw = { ...(rawFixture as RawProgression), playerLevel: 19 };
-    const result = mapRawToProfile(raw, TASKS);
-    expect(result.profile.flea).toBe(false);
+  it("reads the faction, the level and what the level opens", () => {
+    expect(map({ playerLevel: 19, pmcFaction: "BEAR" })).toMatchObject({
+      level: 19,
+      flea: false,
+      faction: "BEAR",
+    });
+    expect(map({ playerLevel: 20 })).toMatchObject({ level: 20, flea: true });
+    // TarkovTracker allows 0; a profile with it would not be read back.
+    expect(map({ playerLevel: 0 }).level).toBe(1);
+    expect(map({ playerLevel: 120 }).level).toBe(99);
   });
 
-  it("filters out tasks marked invalid", () => {
-    const raw: RawProgression = {
-      ...(rawFixture as RawProgression),
+  it("skips what TarkovTracker marks invalid, and quests it has and the data doesn't", () => {
+    expect(
+      map({
+        tasksProgress: [
+          { id: TEXTILE_BEAR, complete: true, invalid: true },
+          { id: SHORTAGE, complete: false, invalid: true },
+          { id: "not-in-the-data", complete: true },
+        ],
+        taskObjectivesProgress: [
+          { id: "5e382fef86f7741e53790d40", complete: true },
+          { id: "59689eb886f7740d137ebfc3", complete: false, count: 2 },
+          { id: "5967379186f77463860dadd6", complete: true, invalid: true },
+          { id: "not-in-the-data", complete: true },
+        ],
+      }),
+    ).toMatchObject({ done: [], failed: [], started: [], progress: {} });
+  });
+
+  it("reads step counts, as far as the step goes, and starts quests that have some", () => {
+    expect(
+      map({
+        taskObjectivesProgress: [
+          { id: "5967379186f77463860dadd6", complete: false, count: 2 },
+          // Done, with the count missing.
+          { id: "60e866c50cef122b414a156c", complete: true },
+          { id: "60f028f85caf08029e0d6277", complete: false, count: 400 },
+          { id: "59689eb886f7740d137ebfc3", complete: false, count: 0 },
+          { id: "5a3fbc9586f77459d52a16c4", complete: false },
+        ],
+      }),
+    ).toMatchObject({
+      started: ["debut", "crisis"],
+      progress: {
+        "5967379186f77463860dadd6": 2,
+        "60e866c50cef122b414a156c": 3,
+        "60f028f85caf08029e0d6277": 20,
+      },
+    });
+  });
+
+  it("counts a find and hand-over step by whichever is further", () => {
+    const further = (find: number, handed: number) =>
+      map({
+        taskObjectivesProgress: [
+          { id: "60f028ca86abc00cdc03ab89", complete: find === 20, count: find },
+          { id: "60f028f85caf08029e0d6277", complete: false, count: handed },
+        ],
+      }).progress;
+    expect(further(7, 2)).toEqual({ "60f028f85caf08029e0d6277": 7 });
+    expect(further(20, 2)).toEqual({ "60f028f85caf08029e0d6277": 20 });
+  });
+
+  it("doesn't start a finished or failed quest for its steps", () => {
+    const { started, progress } = map({
       tasksProgress: [
-        { id: "5ac23c6186f7741247042bad", complete: true, invalid: true },
-        { id: "5936d90786f7742b1420ba5b", complete: true },
+        { id: DEBUT, complete: true },
+        { id: CHEMICAL, complete: false, failed: true },
       ],
-    };
-    const result = mapRawToProfile(raw, TASKS);
-    expect(result.profile.completedQuests).toEqual(["debut"]);
+      taskObjectivesProgress: [
+        { id: "5967379186f77463860dadd6", complete: true },
+        { id: "59b242ea86f7741e6e0e7a86", complete: true },
+      ],
+    });
+    expect(started).toEqual([]);
+    expect(progress).toEqual({ "5967379186f77463860dadd6": 5, "59b242ea86f7741e6e0e7a86": 1 });
+  });
+});
+
+describe("mergeImport", () => {
+  const mine: QuestProgress = {
+    faction: null,
+    active: ["shortage", "crisis", "a-quest-no-data-has"],
+    failed: ["debut"],
+    progress: { "60f028f85caf08029e0d6277": 9, "a-step-no-data-has": 1 },
+    done: ["chemical-part-4", "an-old-quest"],
+  };
+  const none = map({});
+
+  it("changes nothing for an import with nothing in it, but the faction", () => {
+    expect(mergeImport(mine, none)).toEqual({ ...mine, faction: "USEC" });
   });
 
-  it("filters out tasks marked failed", () => {
-    const raw: RawProgression = {
-      ...(rawFixture as RawProgression),
-      tasksProgress: [
-        { id: "5ac23c6186f7741247042bad", complete: true, failed: true },
-        { id: "5936d90786f7742b1420ba5b", complete: true },
-      ],
-    };
-    const result = mapRawToProfile(raw, TASKS);
-    expect(result.profile.completedQuests).toEqual(["debut"]);
+  it("closes the player's quests it says are finished or failed, and adds the started", () => {
+    const merged = mergeImport(mine, {
+      ...none,
+      done: ["shortage", "debut"],
+      failed: ["chemical-part-4"],
+      started: ["crisis", "x"],
+    });
+    expect(merged).toMatchObject({
+      active: ["crisis", "a-quest-no-data-has", "x"],
+      failed: ["chemical-part-4"],
+      done: ["an-old-quest", "shortage", "debut"],
+    });
   });
 
-  it("keeps only the given quests, so a veteran's other completions never reach the profile", () => {
-    // 300 completions TarkovTracker knows and the snapshot does not, plus one it does.
-    const others = Array.from({ length: 300 }, (_, i) => ({
-      id: `other-${String(i)}`,
-      complete: true,
-    }));
-    const raw: RawProgression = {
-      ...(rawFixture as RawProgression),
-      tasksProgress: [{ id: "5ac23c6186f7741247042bad", complete: true }, ...others],
-    };
-    const result = mapRawToProfile(raw, TASKS);
-    expect(result.profile.completedQuests).toEqual(["gunsmith-part-1"]);
-    expect(result.meta).toMatchObject({ questCount: 1, questTotal: 3 });
+  it("leaves a quest finished or failed here alone when TarkovTracker only has it started", () => {
+    const merged = mergeImport(mine, { ...none, started: ["debut", "chemical-part-4"] });
+    expect(merged).toMatchObject({
+      active: mine.active,
+      failed: ["debut"],
+      done: mine.done,
+    });
+  });
+
+  it("keeps the further of two step counts", () => {
+    const progress = { "60f028f85caf08029e0d6277": 4, "5967379186f77463860dadd6": 2 };
+    expect(mergeImport(mine, { ...none, progress }).progress).toEqual({
+      "60f028f85caf08029e0d6277": 9,
+      "a-step-no-data-has": 1,
+      "5967379186f77463860dadd6": 2,
+    });
+  });
+
+  it("fills in the faction, and keeps one the player has set", () => {
+    expect(mergeImport(mine, none).faction).toBe("USEC");
+    expect(mergeImport({ ...mine, faction: "BEAR" }, none).faction).toBe("BEAR");
   });
 });

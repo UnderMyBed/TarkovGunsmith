@@ -1,0 +1,106 @@
+import type { Quest, QuestProgress, QuestStep } from "@tarkov/data";
+import { itemName, mapName, type QuestBook } from "./book.js";
+import { listed } from "./words.js";
+
+type Counts = Pick<QuestProgress, "progress">;
+
+/** What the quest log keeps a step's count under. */
+const stepKey = (step: QuestStep): string => step.ids.at(-1) ?? "";
+
+/** How many of a step are done, never more than it asks for. */
+export const stepCount = ({ progress }: Counts, step: QuestStep): number =>
+  Math.min(step.count, progress[stepKey(step)] ?? 0);
+
+/** The steps still to do. Optional ones are never among them. */
+export const stepsLeft = (progress: Counts, quest: Quest): readonly QuestStep[] =>
+  quest.steps.filter((step) => !step.optional && stepCount(progress, step) < step.count);
+
+/** The progress with `count` of a step done. */
+export function setStepCount(
+  progress: QuestProgress,
+  step: QuestStep,
+  count: number,
+): QuestProgress {
+  const { [stepKey(step)]: _, ...others } = progress.progress;
+  const kept = Math.max(0, Math.min(step.count, count));
+  return { ...progress, progress: kept === 0 ? others : { ...others, [stepKey(step)]: kept } };
+}
+
+/** The item a step is about, when only one will do. */
+const onlyItem = (step: QuestStep): string | null =>
+  step.items.length === 1 ? step.items[0]! : null;
+
+/** Whether the step is to find something and hand it in, so that the item's name says it all. */
+const isFindAndGive = (step: QuestStep): boolean =>
+  step.kind === "handIn" && (step.ids.length > 1 || step.foundInRaid);
+
+/** The name of what a step has the player find, when its text leaves it out. */
+function unnamedItem(book: QuestBook, step: QuestStep): string | null {
+  const item = onlyItem(step);
+  if (step.kind !== "findItem" || item === null) return null;
+  const name = itemName(book, item);
+  return step.text.includes(name) ? null : name;
+}
+
+/** A step's text without " on Customs", for where the page already says so. */
+function withoutMap(book: QuestBook, text: string, map: string | null): string {
+  if (map === null) return text;
+  const name = mapName(book, map).replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+  return text.replace(new RegExp(` (?:on|at|in) (?:the )?${name}(?=$|[,.]| \\()`), "").trim();
+}
+
+/** A step in one line: "Find 5 Graphics card". `map` is the one the page already names. */
+export function stepLine(book: QuestBook, step: QuestStep, map: string | null = null): string {
+  const item = onlyItem(step);
+  if (isFindAndGive(step) && item !== null) {
+    const count = step.count > 1 ? `${step.count} ` : "";
+    return `${step.foundInRaid ? "Find" : "Hand in"} ${count}${itemName(book, item)}`;
+  }
+  const unnamed = unnamedItem(book, step);
+  const time = { night: ", at night only", day: ", by day only" };
+  return (
+    withoutMap(book, step.text, map) +
+    (unnamed === null ? "" : ` (${unnamed})`) +
+    (step.time === null ? "" : time[step.time])
+  );
+}
+
+/** Any one of these: "A", "A or B", "A or 2 others". `others` may be "other keys". */
+export const anyOf = (names: readonly string[], others = "others"): string =>
+  names.length <= 2 ? names.join(" or ") : `${names[0]} or ${names.length - 1} ${others}`;
+
+/** What a step says in the quest's details: the item alone when that is enough. */
+export function stepTitle(book: QuestBook, step: QuestStep): string {
+  const item = onlyItem(step);
+  return isFindAndGive(step) && item !== null ? itemName(book, item) : step.text;
+}
+
+/** The small print under a step. */
+export function stepNotes(book: QuestBook, step: QuestStep): string {
+  const notes: string[] = [];
+  if (isFindAndGive(step)) {
+    notes.push(
+      step.foundInRaid
+        ? "Find in raid, then hand in"
+        : "Hand in. It doesn’t have to be found in raid",
+    );
+  }
+  if (step.time !== null) {
+    notes.push(step.time === "night" ? "Factory at night only" : "Factory by day only");
+  }
+  const others = step.items.length - 1;
+  if (step.ids.length > 1 && others > 0) {
+    notes.push(others === 1 ? "Or 1 other that counts" : `Or ${others} others that count`);
+  }
+  const unnamed = unnamedItem(book, step);
+  if (unnamed !== null) notes.push(unnamed);
+  if (step.optional) notes.push("Optional");
+  const keys = step.keys.map((set) =>
+    anyOf(
+      set.map((id) => itemName(book, id)),
+      "other keys",
+    ),
+  );
+  if (keys.length > 0) notes.push(`Needs ${listed([...new Set(keys)], 3)}`);
+  return notes.join(". ");
+}

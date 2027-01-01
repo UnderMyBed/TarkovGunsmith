@@ -9,6 +9,8 @@ export const taskListItemSchema = z.object({
   name: z.string(),
   normalizedName: z.string(),
   kappaRequired: z.boolean().nullable(),
+  /** The side that is given the quest. */
+  factionName: z.enum(["Any", "USEC", "BEAR"]),
   trader: z.object({
     normalizedName: z.string(),
   }),

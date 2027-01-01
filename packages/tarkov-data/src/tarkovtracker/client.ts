@@ -1,5 +1,5 @@
 import { NetworkError, RateLimitedError, ShapeMismatchError, TokenInvalidError } from "./errors.js";
-import { RawProgressionSchema, type RawProgression } from "./types.js";
+import { ProgressionResponseSchema, type RawProgression } from "./types.js";
 
 const ENDPOINT = "https://tarkovtracker.io/api/v2/progress";
 
@@ -33,7 +33,7 @@ export async function fetchProgression(token: string): Promise<RawProgression> {
   if (!res.ok) throw new NetworkError(`upstream ${res.status}`);
 
   const body: unknown = await res.json();
-  const parsed = RawProgressionSchema.safeParse(body);
+  const parsed = ProgressionResponseSchema.safeParse(body);
   if (!parsed.success) {
     throw new ShapeMismatchError(
       parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),

@@ -71,7 +71,7 @@ Each folder's own comments explain how it works. This is where things are, and t
 | Shared build, `/builder/:id` | `builder/shared-build-page.tsx` | Read-only. Checked against the reader's profile, or the author's when the reader has none.                              |
 | Compare, `/builder/compare`  | `builder/compare/`              | Read-only.                                                                                                              |
 | Ammo, `/ammo`                | `ammo/`                         | The `.ts` files hold the rules. `use-ammo-board.ts` simulates only when the armor or profile changes.                   |
-| Profile, `/profile`          | `profile/`                      | With none set, everything counts as unlocked and pages say so.                                                          |
+| Profile, `/profile`          | `profile/`                      | With none set, everything counts as unlocked and pages say so. Nothing loaded replaces the player's quests unasked.     |
 
 ## E2E tests (Playwright)
 

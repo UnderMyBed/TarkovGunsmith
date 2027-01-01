@@ -1,15 +1,29 @@
 {
-  "tasksProgress": [
-    { "id": "5a03296886f774569778596a", "complete": true },
-    { "id": "5936d90786f7742b1420ba5b", "complete": true },
-    { "id": "59674eb386f774539f14813a", "complete": true }
-  ],
-  "taskObjectivesProgress": [],
-  "hideoutModulesProgress": [],
-  "hideoutPartsProgress": [],
-  "displayName": "SmokeUser",
-  "userId": "smoke",
-  "playerLevel": 25,
-  "gameEdition": 1,
-  "pmcFaction": "USEC"
+  "data": {
+    "tasksProgress": [
+      {
+        "id": "5a03296886f774569778596a",
+        "complete": true
+      },
+      {
+        "id": "5936d90786f7742b1420ba5b",
+        "complete": true
+      },
+      {
+        "id": "59674eb386f774539f14813a",
+        "complete": true
+      }
+    ],
+    "taskObjectivesProgress": [],
+    "hideoutModulesProgress": [],
+    "hideoutPartsProgress": [],
+    "displayName": "SmokeUser",
+    "userId": "smoke",
+    "playerLevel": 25,
+    "gameEdition": 1,
+    "pmcFaction": "USEC"
+  },
+  "meta": {
+    "self": "smoke"
+  }
 }

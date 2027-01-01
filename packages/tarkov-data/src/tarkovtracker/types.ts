@@ -7,41 +7,26 @@ const taskProgress = z.object({
   failed: z.boolean().optional(),
 });
 
-const hideoutProgress = z.object({
-  id: z.string().min(1),
-  complete: z.boolean(),
+const objectiveProgress = taskProgress.extend({
+  /** How many of them are done. One it can't read counts as missing, not as a failed import. */
+  count: z.number().optional().catch(undefined),
 });
 
 /**
- * Response from `GET https://tarkovtracker.io/api/v2/progress`. See spec §3 or
- * the `formatProgress()` source in TarkovTracker/functions/api/v2/index.js.
+ * What an import reads of a progression: the `data` of `GET https://tarkovtracker.io/api/v2/progress`.
+ * The rest of it, such as the hideout, is not asked for, so a change to it can't stop an import.
  */
 export const RawProgressionSchema = z.object({
   tasksProgress: z.array(taskProgress),
-  taskObjectivesProgress: z.array(taskProgress),
-  hideoutModulesProgress: z.array(hideoutProgress),
-  hideoutPartsProgress: z.array(hideoutProgress),
-  displayName: z.string(),
-  userId: z.string(),
+  taskObjectivesProgress: z.array(objectiveProgress),
   playerLevel: z.number().int().nonnegative(),
-  gameEdition: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
-  pmcFaction: z.union([z.literal("USEC"), z.literal("BEAR")]),
+  pmcFaction: z.enum(["USEC", "BEAR"]),
 });
 
-export type RawProgression = z.infer<typeof RawProgressionSchema>;
+/** The API answers `{ data, meta }`. A progression on its own is read too. */
+export const ProgressionResponseSchema = z.preprocess(
+  (body) => (typeof body === "object" && body !== null && "data" in body ? body.data : body),
+  RawProgressionSchema,
+);
 
-export interface MapResult {
-  profile: {
-    completedQuests: string[];
-    flea: boolean;
-    /** Clamped into `PlayerProfile.level`'s 1–99 range — see `mapRawToProfile`. */
-    level: number;
-  };
-  meta: {
-    /** Completed quests among the ones given: the quests that gate an offer. */
-    questCount: number;
-    /** How many quests were given, so a count reads as "x of y". */
-    questTotal: number;
-    playerLevel: number;
-  };
-}
+export type RawProgression = z.infer<typeof RawProgressionSchema>;
