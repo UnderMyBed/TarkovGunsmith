@@ -88,7 +88,7 @@ describe("with a profile", () => {
   });
 
   it("leaves the profile alone when no quest was finished", () => {
-    setPlayerProfile(LL2);
+    setPlayerProfile({ ...LL2, completedQuests: ["shortage"] });
     const before = localStorage.getItem(PROFILE_KEY);
     change({ active: ["debut"], progress: { a: 1 } });
     expect(localStorage.getItem(PROFILE_KEY)).toBe(before);
@@ -239,6 +239,13 @@ describe("two tabs", () => {
       localStorage.clear();
       window.dispatchEvent(new StorageEvent("storage", { key: null }));
     });
+    expect(result.current.progress).toEqual(NONE);
+  });
+
+  it("stops following once unmounted", () => {
+    const { result, unmount } = renderHook(() => useQuestProgress());
+    unmount();
+    fromAnotherTab(LOG_KEY, { version: 1, active: ["debut"] });
     expect(result.current.progress).toEqual(NONE);
   });
 
