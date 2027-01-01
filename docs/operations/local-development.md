@@ -22,9 +22,9 @@ pnpm seed:build # POSTs a fixture build to local builds-api; prints the share UR
 
 Open the printed share URL (`http://localhost:5173/builder/<id>`) to confirm the full save/load round-trip works.
 
-`pnpm dev` first generates the Builder snapshot from live `json.tarkov.dev` (about 160 weapons).
+`pnpm dev` first generates the Builder snapshot and ammo data from live `json.tarkov.dev` (about 160 weapons).
 With upstream unreachable that step fails and says so; there is no automatic fallback. Set
-`TARKOV_SNAPSHOT_SOURCE=fixtures` to run on the committed captures instead, which hold two
+`TARKOV_SNAPSHOT_SOURCE=fixtures` to run on the committed captures instead, which hold three
 weapons. See [`builder-snapshot.md`](./builder-snapshot.md).
 
 ## What runs where
@@ -136,9 +136,8 @@ Playwright starts two servers of its own, on ports separate from `pnpm dev`:
 | `8787` | `wrangler dev` (builds-api) | Save/load + the seeded OG fixture build and pair. |
 
 **The suite does not call live `json.tarkov.dev`.** Game data comes from the captures in
-`packages/tarkov-data/src/__fixtures__/`: the build generates the Builder snapshot from them
-(see [`builder-snapshot.md`](./builder-snapshot.md)), which the SPA and the OG Pages Functions
-both read, and the browser's remaining requests are intercepted in `apps/web/e2e/upstream.ts`.
+`packages/tarkov-data/src/__fixtures__/`: the build generates the Builder snapshot and ammo data
+from them (see [`builder-snapshot.md`](./builder-snapshot.md)), and the browser's remaining requests are intercepted in `apps/web/e2e/upstream.ts`.
 Any other live host the page reaches is blocked and fails the test by name. Google Fonts is
 the one deliberate exception, because three smoke tests assert that the real font `<link>`
 resolves.

@@ -1,9 +1,10 @@
 # Upstream fixtures
 
 Trimmed captures of `json.tarkov.dev/regular/{items,tasks,traders,barters,crafts,hideout}` and
-their `_en` siblings, taken 2026-08-18 unless noted below. `barters-sample.json`, and the presets, signal items and barter
-ingredients added to `items-sample.json` alongside it, were captured 2026-10-16. Each `*-sample.json` is `{ document, lang }` — `document` is the raw upstream
-envelope (`{ data, translations }`), `lang` is the subset of the `_en` map those records need.
+their `_en` siblings, taken 2026-08-18 unless noted below. `barters-sample.json`, and the presets,
+signal items and barter ingredients added to `items-sample.json` alongside it, were captured
+2026-10-16. Each `*-sample.json` is `{ document, lang }` — `document` is the raw upstream envelope
+(`{ data, translations }`), `lang` is the subset of the `_en` map those records need.
 
 They exist so the suite does not depend on upstream being reachable. The GraphQL API this project
 used to call went down for over a month; tests that need a live API stop being tests the moment

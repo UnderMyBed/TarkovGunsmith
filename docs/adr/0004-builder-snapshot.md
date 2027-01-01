@@ -2,7 +2,7 @@
 
 **Date:** 2026-10-16
 **Status:** Accepted
-**Supersedes:** Refines [ADR-0002](./0002-json-api-migration.md) — client-side slicing, for the Builder only. Every other route still fetches and slices the JSON API in the browser.
+**Supersedes:** Refines [ADR-0002](./0002-json-api-migration.md) — client-side slicing, for the Builder and Ammo. Every other route still fetches and slices the JSON API in the browser.
 **Superseded by:** N/A
 
 ## Context
@@ -23,9 +23,10 @@ the OG card Functions repeated the whole fetch and join server-side, per isolate
   `/data/builder-snapshot.json` on every build: buildable weapons, every part reachable through
   their slots, the slot graph, each weapon's presets placed into that graph, every offer with
   its price left out, traders, the tasks that gate one of those offers or a round a trader sells,
-  the Gunsmith quests with their build rules and the quests before them, and `dataAsOf` (the newest `updated` timestamp upstream — in effect the time the snapshot was
-  taken, since upstream refreshes some item every few minutes). The Builder, Compare, and the OG cards
-  read it instead of the upstream documents.
+  the Gunsmith quests with their build rules and the quests before them, and `dataAsOf` (the
+  newest `updated` timestamp upstream — in effect the time the snapshot was taken, since upstream
+  refreshes some item every few minutes). The Builder, Compare, and the OG cards read it instead
+  of the upstream documents.
 - **Generated, not committed.** The release deploy and local dev generate it from live
   `json.tarkov.dev`; CI and the e2e suite generate it from the committed captures.
   Each file records which (`source`), and the deploy refuses to ship a fixture snapshot.
