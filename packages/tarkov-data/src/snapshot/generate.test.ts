@@ -2,14 +2,8 @@ import { describe, expect, it } from "vitest";
 import { fixtureClient } from "../__fixtures__/client.js";
 import itemsCapture from "../__fixtures__/items-sample.json" with { type: "json" };
 import legacyBuyFor from "../__fixtures__/legacy-buy-for.json" with { type: "json" };
-import {
-  buildBuilderSnapshot,
-  fetchSnapshotDocuments,
-  floorProblems,
-  keptQuestProblems,
-  SnapshotDriftError,
-  type SnapshotDocuments,
-} from "./generate.js";
+import { buildBuilderSnapshot, fetchSnapshotDocuments, keptQuestProblems } from "./generate.js";
+import { floorProblems, SnapshotDriftError, type SnapshotDocuments } from "./records.js";
 import { snapshotPartCatalog, snapshotWeaponList } from "./views.js";
 import { SELF_CONFLICTING_PRESETS, UPSTREAM_FLOORS } from "./limits.js";
 import { COMPLETED_QUESTS_CAP } from "../build-schema.js";
@@ -923,12 +917,12 @@ describe("floorProblems", () => {
     ironSights: 133,
   };
   it("passes live-sized counts, and counts exactly at a floor", () => {
-    expect(floorProblems(live)).toEqual([]);
-    expect(floorProblems(UPSTREAM_FLOORS)).toEqual([]);
+    expect(floorProblems(live, UPSTREAM_FLOORS)).toEqual([]);
+    expect(floorProblems(UPSTREAM_FLOORS, UPSTREAM_FLOORS)).toEqual([]);
   });
 
   it("names each count below its floor", () => {
-    expect(floorProblems({ ...live, parts: 0 })).toEqual([
+    expect(floorProblems({ ...live, parts: 0 }, UPSTREAM_FLOORS)).toEqual([
       `floors: parts 0, below the floor of ${UPSTREAM_FLOORS.parts}; rows went unrecognised`,
     ]);
   });

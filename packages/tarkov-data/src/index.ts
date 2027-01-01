@@ -124,12 +124,9 @@ export type {
   SnapshotSource,
   SnapshotWeapon,
 } from "./snapshot/types.js";
-export {
-  buildBuilderSnapshot,
-  fetchSnapshotDocuments,
-  SnapshotDriftError,
-} from "./snapshot/generate.js";
-export type { SnapshotDocuments } from "./snapshot/generate.js";
+export { buildBuilderSnapshot, fetchSnapshotDocuments } from "./snapshot/generate.js";
+export { SnapshotDriftError } from "./snapshot/records.js";
+export type { SnapshotDocuments } from "./snapshot/records.js";
 export { SNAPSHOT_BUDGET, UPSTREAM_FLOORS } from "./snapshot/limits.js";
 export { packSnapshot, type PackedSnapshot } from "./snapshot/packed.js";
 export {

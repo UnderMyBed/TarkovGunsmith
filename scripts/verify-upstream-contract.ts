@@ -46,8 +46,8 @@ import { fetchArmorList } from "../packages/tarkov-data/src/queries/armorList.js
 import {
   buildBuilderSnapshot,
   fetchSnapshotDocuments,
-  SnapshotDriftError,
 } from "../packages/tarkov-data/src/snapshot/generate.js";
+import { SnapshotDriftError } from "../packages/tarkov-data/src/snapshot/records.js";
 import { SNAPSHOT_BUDGET, UPSTREAM_FLOORS } from "../packages/tarkov-data/src/snapshot/limits.js";
 import { parseBuilderSnapshot } from "../packages/tarkov-data/src/snapshot/load.js";
 import { packSnapshot } from "../packages/tarkov-data/src/snapshot/packed.js";
