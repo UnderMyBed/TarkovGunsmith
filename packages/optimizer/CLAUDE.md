@@ -15,10 +15,11 @@ can. Its answer is within 1% of the cheapest when `proven`, and "none" is always
 `not-found` means it ran out of time or could not tell.
 
 `leastRecoil` (`least-recoil.ts`) returns a function that gives the least recoil at a least
-ergonomics, exactly, with the gun taken as bought bare. Ask the same one for every ergonomics of a
-run: what does not depend on it is worked out once. It runs the search with ergonomics in the place
-of price, held to a cap on whole builds only, since a later part can win ergonomics back. Its
-`over-budget` says nothing of cheaper builds.
+ergonomics, exactly, over every way to buy the gun; then the cheapest such build, then the one with
+the fewest parts. Ask the same one for every ergonomics of a run: what
+does not depend on it is worked out once. It runs the search with ergonomics in the place of price,
+held to a cap on whole builds only, since a later part can win ergonomics back, and packs recoil,
+price and part count into one whole number. Its `over-budget` says nothing of cheaper builds.
 
 ## How it works
 
@@ -38,8 +39,10 @@ of price, held to a cap on whole builds only, since a later part can win ergonom
   flags builds by. A build that breaks nothing is the answer; otherwise the node is split so
   every valid build stays in some child and the broken one in none (see the function's comment
   for the rules). Two clashing parts are split on as two whole sets of parts that all clash, since
-  most parts that clash do so as kinds: every buttstock with every buttpad. Weapon paths share one search tree, and memoised values carry from a node to
-  its children except where a new constraint reaches them.
+  most parts that clash do so as kinds: every buttstock with every buttpad. Weapon paths share one
+  search tree, and memoised values carry from a node to its children except where a new constraint
+  reaches them. `leastRecoil` first tries each node on one path no worse than any, and leaves out
+  the ways to buy that can't be the best for any build.
 - `solve.ts` — max-accuracy rates MOA itself, `multiplier(key) × (1 − Σ accuracyModifier)`, and
   first looks for a build whose multiplier is 0, which beats every other.
 - `diagnose.ts` — why no build exists, in the order the user can act on: the budget (naming the

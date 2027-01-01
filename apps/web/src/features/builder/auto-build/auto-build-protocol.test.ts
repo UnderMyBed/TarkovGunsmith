@@ -115,14 +115,16 @@ describe("answerAutoBuild", () => {
     expect(answers).toHaveLength(16);
   });
 
-  describe("when no level has a build, as for a gun only sold as a preset", () => {
-    const level = () => ({ ok: false, reason: "none" }) as const;
+  describe("when every level runs out of time", () => {
+    const level = () => timeout;
 
-    it("tries every mix instead", () => {
-      const { goals, replies, leastRecoilAt } = answer({ level });
-      expect(leastRecoilAt).toHaveBeenCalledTimes(14);
+    it("tries every mix too, and not when one level has a build", () => {
+      const { goals, replies } = answer({ level });
+      expect(levels(goals)).toHaveLength(14);
       allMixes(goals);
       expect(replies.at(-1)).toEqual({ type: "done" });
+      const one = answer({ level: (at) => (at === 20 ? ok(at) : timeout) });
+      expect(weights(one.goals)).toEqual([0.9995, 0.0005]);
     });
 
     it("goes on from any point, repeating and losing nothing", () => {
@@ -130,16 +132,8 @@ describe("answerAutoBuild", () => {
       for (let had = 2; had <= whole.length; had++) {
         const { answers, leastRecoilAt } = answer({ level, answered: whole.slice(0, had) });
         expect(answers.map(({ goal, result }) => ({ goal, result }))).toEqual(whole.slice(had));
-        // That the levels have no build is known once a mix has been tried in their place.
-        expect(leastRecoilAt).toHaveBeenCalledTimes(had === 2 ? 14 : 0);
+        expect(leastRecoilAt).toHaveBeenCalledTimes(Math.max(0, 16 - had));
       }
-    });
-
-    it("tries the mixes too when the levels only ran out of time, and none when one has a build", () => {
-      const late = answer({ level: (at) => (at === 20 ? timeout : level()) });
-      expect(weights(late.goals)).toHaveLength(CURVE_WEIGHTS.length);
-      expect(levels(late.goals)).toEqual([20]);
-      expect(answer({ level: (at) => (at === 20 ? ok(at) : level()) }).goals).toHaveLength(3);
     });
   });
 

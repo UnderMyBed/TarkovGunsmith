@@ -287,40 +287,102 @@ describe("leastRecoil", () => {
     });
   });
 
-  describe("takes the gun as bought bare", () => {
+  describe("looks at every way the player can buy the gun", () => {
     const kit = withParts(
       [part("kit", { recoil: -0.3, price: "unsold" }), part("shop", { recoil: -0.1 })],
       [{ nameId: "a", items: ["kit", "shop"] }],
     );
-    const preset = (id: string): PresetContents => ({
-      id: "preset",
-      attachments: { a: id },
-      buyFor: [{ ...SMALL_WEAPON_ITEM.buyFor![0]!, priceRUB: SMALL_WEAPON_PRICE }],
+    const BARE = SMALL_WEAPON_ITEM.buyFor![0]!;
+    const preset = (
+      attachments: Record<string, string>,
+      priceRUB: number | null = SMALL_WEAPON_PRICE,
+      id = "preset",
+    ): PresetContents => ({ id, attachments, buyFor: [{ ...BARE, priceRUB }] });
+
+    it("so a part only a preset brings is used", () => {
+      const presets = [preset({ a: "kit" }, 90_000)];
+      expect(partsOf(least(50, { ...kit, presets }))).toEqual({ a: "kit" });
+      const weaponItem = { ...SMALL_WEAPON_ITEM, buyFor: [] };
+      expect(partsOf(least(50, { ...kit, presets, weaponItem }))).toEqual({ a: "kit" });
     });
 
-    it("so a part only a preset supplies is used only where it is locked", () => {
-      const presets = [preset("kit")];
-      expect(partsOf(least(50, { ...kit, presets }))).toEqual({ a: "shop" });
+    it("and not one they can't buy", () => {
+      const shut = { ...preset({ a: "kit" }), buyFor: [] };
+      expect(partsOf(least(50, { ...kit, presets: [shut] }))).toEqual({ a: "shop" });
       const lockedSlots = new Map([["a", "kit"]]);
-      expect(partsOf(least(50, { ...kit, presets, constraints: { lockedSlots } }))).toEqual({
-        a: "kit",
+      const constraints = { lockedSlots };
+      expect(partsOf(least(50, { ...kit, presets: [shut], constraints }))).toEqual({ a: "kit" });
+    });
+
+    it("and weighs a part no shop sells against any price", () => {
+      const free = { ...SMALL_WEAPON_ITEM, buyFor: [{ ...BARE, priceRUB: 0 }] };
+      const presets = [preset({ a: "kit" }, null)];
+      expect(partsOf(least(50, { ...kit, presets, weaponItem: free }))).toEqual({ a: "kit" });
+    });
+
+    it("and has no build when they can't buy the gun at all", () => {
+      const weaponItem = { ...SMALL_WEAPON_ITEM, buyFor: [] };
+      expect(least(50, { weaponItem })).toEqual({ ok: false, reason: "none" });
+    });
+
+    it("uses no more copies of an unsold part than one preset brings", () => {
+      const pair = withParts(
+        [
+          part("kit", { recoil: -0.3, price: "unsold" }),
+          part("other", { recoil: -0.2, price: "unsold" }),
+          part("shop", { recoil: -0.1 }),
+        ],
+        [
+          { nameId: "a", items: ["kit", "other", "shop"] },
+          { nameId: "b", items: ["kit", "other", "shop"] },
+        ],
+      );
+      const one = preset({ a: "kit" }, 1, "one");
+      const two = preset({ a: "other", b: "other" }, 1, "two");
+      const build = (...presets: PresetContents[]) => {
+        const found = partsOf(least(50, { ...pair, presets }));
+        return Object.values(found).sort();
+      };
+      expect(build(one)).toEqual(["kit", "shop"]);
+      // 0.3 + 0.1 ties with 0.2 + 0.2, and the shop part costs money.
+      expect(build(one, two)).toEqual(["other", "other"]);
+      expect(build(preset({ a: "kit", b: "kit" }))).toEqual(["kit", "kit"]);
+    });
+
+    describe("and breaks ties by what the whole build costs", () => {
+      const tied = (...ids: string[]) =>
+        withParts(
+          [part("dear", { recoil: -0.1, price: 5000 }), part("cheap", { recoil: -0.1 })],
+          ids.map((nameId) => ({ nameId, items: ["dear", "cheap"], required: true })),
+        );
+      const build = (ids: string[], ...presets: PresetContents[]) =>
+        partsOf(least(50, { ...tied(...ids), presets }));
+
+      it("a part the preset brings costs nothing more", () => {
+        expect(build(["a"])).toEqual({ a: "cheap" });
+        expect(build(["a"], preset({ a: "dear" }, SMALL_WEAPON_PRICE + 999))).toEqual({
+          a: "dear",
+        });
+        expect(build(["a"], preset({ a: "dear" }, SMALL_WEAPON_PRICE + 1001))).toEqual({
+          a: "cheap",
+        });
+      });
+
+      it("but each copy past what it brings does", () => {
+        const found = build(["a", "b"], preset({ a: "dear" }, SMALL_WEAPON_PRICE));
+        expect(Object.values(found).sort()).toEqual(["cheap", "dear"]);
+      });
+
+      it("and a preset of no known price comes last", () => {
+        expect(build(["a"], preset({ a: "dear" }, null))).toEqual({ a: "cheap" });
       });
     });
 
-    it("but checks the budget against the cheapest way to buy the build", () => {
+    it("and checks the budget against the cheapest of them", () => {
       const constraints = { budgetRub: SMALL_WEAPON_PRICE };
       expect(partsOf(least(50, { ...kit, constraints }))).toBe("over-budget");
-      expect(partsOf(least(50, { ...kit, constraints, presets: [preset("shop")] }))).toEqual({
-        a: "shop",
-      });
-    });
-
-    it("and only a budget asks whether the gun is for sale", () => {
-      const weaponItem = { ...SMALL_WEAPON_ITEM, buyFor: [] };
-      expect(partsOf(least(50, { weaponItem }))).toEqual(BRAKE);
-      expect(partsOf(least(50, { weaponItem, constraints: { budgetRub: 1e9 } }))).toBe(
-        "over-budget",
-      );
+      const presets = [preset({ a: "shop" })];
+      expect(partsOf(least(50, { ...kit, constraints, presets }))).toEqual({ a: "shop" });
     });
   });
 

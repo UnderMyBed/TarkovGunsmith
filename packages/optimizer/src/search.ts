@@ -1,6 +1,6 @@
 import { resolveBuild, type AttachablePart, type WeaponTree } from "@tarkov/data";
 import type { Point } from "./frontier.js";
-import type { Problem } from "./problem.js";
+import type { Problem, SolverPath } from "./problem.js";
 import {
   attachmentsOf,
   deriveMemo,
@@ -26,8 +26,19 @@ type Root = Pick<Found, "point" | "pathIndex">;
 interface Node {
   readonly cons: Constraints;
   readonly memo: Memo;
-  /** Its builds that meet the needs, on every weapon path. */
+  /** The weapon paths it looks at, by index. */
+  readonly ways: readonly number[];
+  /** Its builds that meet the needs, on those paths. */
   readonly roots: readonly Root[];
+}
+
+/** A path as cheap as the cheapest, with every part any of them supplies: none beats it. */
+function bestOfAll(paths: readonly SolverPath[]): SolverPath {
+  return {
+    presetId: null,
+    price: Math.min(...paths.map((path) => path.price)),
+    covers: new Map(paths.flatMap((path) => [...path.covers])),
+  };
 }
 
 /**
@@ -70,15 +81,22 @@ export function compareRoots(problem: Problem, a: Point, b: Point): number {
  *
  * Conflicts are read with `@tarkov/data`'s `resolveBuild`, the rule the Builder flags builds by.
  *
+ * With `wholeStats`, where a path seldom changes more than which of two equal builds is cheaper,
+ * nodes are first tried on one path no worse than any ({@link bestOfAll}), and on the real ones
+ * only when nothing else on their best build is left to split.
+ *
  * No node depends on the cap, so a searcher asked again with another cap starts from the same
  * first node, the one that takes longest. The nodes below it are not kept between askings: on the
  * largest weapons they would take hundreds of megabytes of a player's memory.
  */
 export function searcher(
-  problem: Problem,
+  asked: Problem,
   tree: WeaponTree,
   catalog: ReadonlyMap<string, AttachablePart>,
 ): (deadline: number, cap?: number) => Found | null {
+  const real = [...asked.paths.keys()];
+  const pooled = asked.wholeStats === true && real.length > 1;
+  const problem = pooled ? { ...asked, paths: [...asked.paths, bestOfAll(asked.paths)] } : asked;
   const index = indexGraph(problem);
   const clashes = new Map<string, Set<string>>();
   for (const id of problem.parts.keys()) clashes.set(id, new Set());
@@ -124,10 +142,16 @@ export function searcher(
     for (const slot of part.slots) slotAllowed.set(slot.id, slot.allowedItemIds);
   }
 
-  const nodeAt = (cons: Constraints, memo: Memo, deadline: number): Node => ({
+  const nodeAt = (
+    cons: Constraints,
+    memo: Memo,
+    ways: readonly number[],
+    deadline: number,
+  ): Node => ({
     cons,
     memo,
-    roots: problem.paths.flatMap((_, pathIndex) =>
+    ways,
+    roots: ways.flatMap((pathIndex) =>
       relaxedBest(problem, index, cons, pathIndex, memo, deadline)
         .filter((point) => (point.needs & problem.needs) === problem.needs)
         .map((point) => ({ point, pathIndex })),
@@ -142,6 +166,7 @@ export function searcher(
   ): readonly Added[] | null => {
     const clash = resolveBuild(tree, attachments, catalog).conflicts[0];
     if (clash === undefined) {
+      if (pathIndex === real.length) return null;
       const copies = new Map<string, number>();
       for (const id of Object.values(attachments)) copies.set(id, (copies.get(id) ?? 0) + 1);
       const over = [...problem.paths[pathIndex]!.covers]
@@ -168,7 +193,7 @@ export function searcher(
     return [{ forbidden: blockers }, { slotForbidden: others.map((id) => `${slot}#${id}`) }];
   };
 
-  const childOf = ({ cons, memo }: Node, add: Added, deadline: number): Node => {
+  const childOf = ({ cons, memo, ways }: Node, add: Added, deadline: number): Node => {
     const { forbidden = [], slotForbidden = [], tracked = [], limited = [] } = add;
     const slots = slotForbidden.map((entry) => entry.split("#")[0]!);
     return nodeAt(
@@ -179,17 +204,20 @@ export function searcher(
         limited: new Set([...cons.limited, ...limited]),
       },
       deriveMemo(memo, index, [...forbidden, ...tracked, ...limited], slots),
+      ways,
       deadline,
     );
   };
 
   let first: Node | null = null;
   return (deadline, cap = Number.POSITIVE_INFINITY) => {
-    first ??= nodeAt(
-      { forbidden: new Set(), slotForbidden: new Set(), tracked: new Set(), limited: new Set() },
-      freshMemo(problem),
-      deadline,
-    );
+    if (first === null) {
+      const none = new Set<string>();
+      const cons = { forbidden: none, slotForbidden: none, tracked: none, limited: none };
+      const onReal = nodeAt(cons, freshMemo(problem), real, deadline);
+      // What the real paths came to is in the memo, for the nodes that go back to them.
+      first = pooled ? nodeAt(cons, onReal.memo, [real.length], deadline) : onReal;
+    }
     const open: { readonly node: Node; readonly best: Root }[] = [];
     const push = (node: Node) => {
       let best: Root | null = null;
@@ -209,8 +237,9 @@ export function searcher(
       problem.tick?.();
       const attachments = attachmentsOf(problem, best.point);
       const split = splitOn(attachments, best.pathIndex, node.cons);
-      if (split === null) return { ...best, attachments };
-      for (const add of split) push(childOf(node, add, deadline));
+      if (split !== null) for (const add of split) push(childOf(node, add, deadline));
+      else if (best.pathIndex < real.length) return { ...best, attachments };
+      else push(nodeAt(node.cons, node.memo, real, deadline));
     }
     return null;
   };

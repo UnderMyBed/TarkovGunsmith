@@ -5,6 +5,7 @@ import {
   buildBuilderSnapshot,
   snapshotPartCatalog,
   snapshotWeaponList,
+  snapshotWeaponPresets,
   snapshotWeaponTree,
   type AttachablePart,
   type SnapshotDocuments,
@@ -45,6 +46,7 @@ it("finds 14 levels of an M4A1 with four must-haves in few pairings", () => {
   const at = leastRecoil({
     weapon: adaptWeapon(m4a1),
     weaponItem: m4a1,
+    presets: snapshotWeaponPresets(snapshot, prices.prices)[m4a1.id]!,
     slotTree: snapshotWeaponTree(snapshot, m4a1.id),
     parts,
     constraints: { profile: null, pinnedSlots: new Map(), needs },
@@ -57,9 +59,10 @@ it("finds 14 levels of an M4A1 with four must-haves in few pairings", () => {
   };
   const levels = Array.from({ length: 14 }, (_, i) => 7 * (i + 1));
   const pairs = levels.map(pairsAt);
-  // 39.6 million. Keeping points that can no longer meet a must-have takes 2.5 times as many, and
-  // forbidding clashing parts one at a time does not finish.
-  expect(pairs.reduce((sum, n) => sum + n)).toBeLessThan(45e6);
+  // 46.9 million. Keeping points that can no longer meet a must-have takes 2.5 times as many,
+  // trying every way to buy the gun at each step 4 times, and forbidding clashing parts one at a
+  // time does not finish.
+  expect(pairs.reduce((sum, n) => sum + n)).toBeLessThan(53e6);
   // What does not depend on the level is worked out once.
   expect(pairsAt(levels[0]!)).toBeLessThan(pairs[0]!);
 }, 120_000);
