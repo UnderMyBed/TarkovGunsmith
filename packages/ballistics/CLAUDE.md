@@ -33,11 +33,14 @@ armor math.
 
 Three test files pin our output to it, exactly: `armor/groundTruth.test.ts` (shots to break),
 `armor/penetrationChance.test.ts` and `shot/simulateKill.test.ts` (whole kill curves). Treat them
-as a contract: if a change moves those numbers, the change is wrong until proven otherwise.
+as a contract: if a change moves those numbers, the change is wrong until proven otherwise. The
+curves with a plate's blunt damage are pinned to a separate reference port instead, because the
+original has no such figures.
 
 `simulateKill` adds two things the original's `MultiLayerSimulation_EngineV2` does not model: the
 blunt damage a plate lets through when it stops a round, and shells with several projectiles. With
-a plate's `bluntThroughput` at 0 and one projectile the two are the same.
+a plate's `bluntThroughput` at 0 and one projectile the two are the same. The 0.8 share of a plate's
+blunt damage that passes a soft vest is an estimate, with no source in the original.
 
 `simulateShot` and everything built on it still treat armor as a single layer
 ([ADR-0003](../../docs/adr/0003-model-armor-plates.md)).

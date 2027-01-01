@@ -60,7 +60,10 @@ export interface KillSimulation {
   readonly curve: readonly number[];
   /** The first shot after which the target is more likely dead than not; `null` within 40. */
   readonly hitsToKill: number | null;
-  /** The shot that wears the plate out; `null` if it holds, is already broken, or is absent. */
+  /**
+   * The shot that wears the plate out; `null` if the plate is absent or already broken, or still
+   * holds when the curve ends.
+   */
   readonly plateBrokenAfter: number | null;
 }
 

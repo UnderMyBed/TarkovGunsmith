@@ -127,3 +127,12 @@ export const LEAD_SLUG: BallisticAmmo = {
   armorDamagePercent: 55,
   projectileCount: 1,
 };
+
+export const R37X_57: BallisticAmmo = {
+  id: "5cc86840d7f00c002412c56c",
+  name: "5.7x28mm R37.X",
+  penetrationPower: 14,
+  damage: 78,
+  armorDamagePercent: 12,
+  projectileCount: 1,
+};

@@ -7,7 +7,10 @@ const MAX_SHOTS = 40;
 const CERTAIN = 0.9999;
 /** Health is counted in whole hundredths, truncating each hit's damage as the original does. */
 const HEALTH_SCALE = 100;
-/** The share of a plate's blunt damage that reaches the body through a soft vest behind it. */
+/**
+ * The share of a plate's blunt damage that reaches the body through a soft vest behind it.
+ * An estimate: the original has no such figure, and no other source is known.
+ */
 const BLUNT_THROUGH_SOFT = 0.8;
 /** The original ignores a hit that wears the soft vest less than this on average. */
 const MIN_SOFT_WEAR = 0.01;

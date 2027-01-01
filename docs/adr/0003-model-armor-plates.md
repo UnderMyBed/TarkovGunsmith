@@ -131,8 +131,9 @@ that we are feeding the formula the wrong _item_. That is settled by the documen
 
 `simulateKill` in `@tarkov/ballistics` implements the decision for the Ammo page. It takes a plate
 and a soft vest as separate `ArmorLayer`s, resolves each hit against them in order, and returns the
-chance that the target is dead after each hit. It departs from point 2 in one way: a round the
-plate stops still deals blunt damage, scaled by the plate's `bluntThroughput`.
+chance that the target is dead after each hit. It adds two things to the engine in point 2: a
+round the plate stops still deals blunt damage, scaled by the plate's `bluntThroughput`, and a
+shell's pellets land one after another.
 
 The parked calculator, simulator, armor, matrix and chart pages still use the single-layer
 `BallisticArmor`. Moving one of them to layers needs an answer to how it shows more than one layer,

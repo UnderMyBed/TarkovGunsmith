@@ -7,6 +7,7 @@ import {
   ESAPI_PLATE,
   PACA_SOFT,
   SAPI_PLATE,
+  SIX_B12_PLATE,
   worn,
 } from "../__fixtures__/layers.js";
 import type { ArmorLayer } from "../types.js";
@@ -127,6 +128,47 @@ const ORIGINAL = [
     curve: [...none(7), 0.01132214, 0.978060837, 1],
   },
   {
+    // Shot 8 lands just past even odds, so this pins what counts as a kill.
+    label: "5.45 PS, class 4 plate over a class 3 vest",
+    ammo: AMMO.PS_545,
+    plate: ELAPHROS_PLATE,
+    soft: AVS_SOFT,
+    hitsToKill: 8,
+    curve: [...none(5), 0.000000037, 0.001455041, 0.539582, 0.936700986, 0.998728619, 0.999990029],
+  },
+  {
+    // The plate lets through under 1% at first, so this pins the original's minimum vest wear.
+    label: "5.7x28 R37.X, class 3 plate and class 3 vest at 75% durability",
+    ammo: AMMO.R37X_57,
+    plate: worn(SIX_B12_PLATE, 0.75),
+    soft: worn(AVS_SOFT, 0.75),
+    hitsToKill: 39,
+    curve: [
+      ...none(28),
+      0.000000002,
+      0.000000027,
+      0.000000273,
+      0.000002601,
+      0.0000231,
+      0.000171486,
+      0.004659602,
+      0.02016307,
+      0.067069863,
+      0.371745742,
+      0.906367225,
+      0.998621994,
+    ],
+  },
+  {
+    // The same minimum, for a round that could still get through the vest.
+    label: "M855, class 6 plate over a class 2 vest",
+    ammo: AMMO.M855,
+    plate: ESAPI_PLATE,
+    soft: PACA_SOFT,
+    hitsToKill: 9,
+    curve: [...none(8), 0.953176442, 0.999441577, 0.999999581],
+  },
+  {
     label: "5.56 HP, no armor",
     ammo: AMMO.HP_556,
     plate: null,
@@ -231,6 +273,23 @@ describe("simulateKill", () => {
     expect(simulateKill({ ...bare, plate: worn(ESAPI_PLATE, 0), soft: worn(AVS_SOFT, 0) })).toEqual(
       simulateKill(bare),
     );
+  });
+
+  it("lets the same blunt damage past a worn-out vest as past none", () => {
+    const hit = { ammo: AMMO.M855, plate: ELAPHROS_PLATE, health: CHEST };
+    expect(simulateKill({ ...hit, soft: worn(AVS_SOFT, 0) })).toEqual(
+      simulateKill({ ...hit, soft: null }),
+    );
+  });
+
+  it("treats durability above the maximum as full", () => {
+    // A Pst through a fresh class 2 vest does 33.6 damage, and any extra resistance brings it
+    // under the 33 health here.
+    const hit = { ammo: AMMO.PST_9X19, plate: null, health: 33 };
+    const fresh = simulateKill({ ...hit, soft: PACA_SOFT });
+    const over = simulateKill({ ...hit, soft: worn(PACA_SOFT, 2) });
+    expect(fresh.curve[0]).toBeCloseTo(0.885851962, 8);
+    expect(over.curve[0]).toBe(fresh.curve[0]);
   });
 
   it("scales with the health behind the armor", () => {

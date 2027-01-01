@@ -6,6 +6,7 @@ import type { ArmorLayer } from "../types.js";
  */
 
 const ARAMID = 0.1875;
+const ARMORED_STEEL = 0.525;
 const CERAMIC = 0.6;
 
 function fresh(layer: Omit<ArmorLayer, "currentDurability">): ArmorLayer {
@@ -34,6 +35,14 @@ export const AVS_SOFT = fresh({
   maxDurability: 42,
   materialDestructibility: ARAMID,
   bluntThroughput: 0.34,
+});
+
+/** 6B12 ballistic plates (Front), 654a4dea7c17dec2f50cc86a. */
+export const SIX_B12_PLATE = fresh({
+  armorClass: 3,
+  maxDurability: 50,
+  materialDestructibility: ARMORED_STEEL,
+  bluntThroughput: 0.18,
 });
 
 /** SPRTN Elaphros plate, 656fb0bd7c2d57afe200c0dc. */
