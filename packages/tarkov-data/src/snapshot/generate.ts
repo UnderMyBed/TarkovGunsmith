@@ -2,7 +2,13 @@ import type { z } from "zod";
 import type { TarkovJsonClient } from "../client.js";
 import type { BartersDocument, ItemsDocument, TasksDocument } from "../queries/documents.js";
 import { barterSchema, type Barter } from "../queries/barters.js";
-import { PART_TYPES, partRecord, snapshotPartSchema } from "../queries/parts.js";
+import {
+  PART_KIND_CATEGORIES,
+  PART_TYPES,
+  partRecord,
+  snapshotPartSchema,
+  type PartKind,
+} from "../queries/parts.js";
 import { buildSlotGraph, type SlotOwner } from "../queries/slot-graph.js";
 import {
   questBuilds,
@@ -109,6 +115,18 @@ function sortedRecord<T>(entries: Iterable<readonly [string, T]>): Record<string
   return Object.fromEntries([...entries].sort(([a], [b]) => compareStrings(a, b)));
 }
 
+/** The ids of the parts in any of these upstream categories, in the order of `parts`. */
+function partIdsIn(
+  categories: readonly string[],
+  parts: readonly SnapshotPart[],
+  items: Readonly<Record<string, unknown>>,
+): string[] {
+  return parts.flatMap(({ id }) => {
+    const own = (items[id] as { categories?: unknown }).categories;
+    return Array.isArray(own) && categories.some((category) => own.includes(category)) ? [id] : [];
+  });
+}
+
 interface QuestInputs {
   readonly tasks: Readonly<Record<string, unknown>>;
   /** Every task that parsed, by the key upstream files it under. */
@@ -166,12 +184,9 @@ function gunsmithQuests(
         continue;
       }
       if (name === translationKey(id, "Name")) fail(untranslated(`itemCategories/${id}`, "name"));
-      const ofType = parts.filter((p) => {
-        const own = (items[p.id] as { categories?: unknown }).categories;
-        return Array.isArray(own) && own.includes(id);
-      });
+      const ofType = partIdsIn([id], parts, items);
       if (ofType.length === 0) fail(`${at}: asks for part type ${id}, which no part is`);
-      partTypes.set(id, { name, partIds: ofType.map((p) => p.id) });
+      partTypes.set(id, { name, partIds: ofType });
     }
   };
 
@@ -351,7 +366,8 @@ function slotShapeProblems(ownerId: string, raw: unknown): string[] {
  * loyalty level, price fields); every barter rewarding one of them, or a preset of one, and
  * each of its ingredients; and two copies of one seller's trader offer that disagree on
  * price. Names that are still translation keys are drift too: the translation document did
- * not apply. Built from `upstream`, the snapshot must also meet {@link UPSTREAM_FLOORS}: a
+ * not apply. Built from `upstream`, the categories behind every kind of part must
+ * exist, and the snapshot must also meet {@link UPSTREAM_FLOORS}: a
  * renamed type or link makes rows vanish rather than fail to parse. Every problem is collected
  * and thrown together as a {@link SnapshotDriftError}, so a deploy fails rather than ship a
  * Builder with options missing or mislabelled.
@@ -546,13 +562,28 @@ export function buildBuilderSnapshot(
       }
     }
   }
+  const categories = docs.items.itemCategories ?? {};
+  // Captures may hold no parts of a kind, nor its category. From upstream, either is drift.
+  const kindOf = (kind: PartKind): string[] => {
+    for (const id of PART_KIND_CATEGORIES[kind]) {
+      if (source === "upstream" && categories[id] === undefined) {
+        fail(`itemCategories/${id}: not in the items document, and makes a part a ${kind}`);
+      }
+    }
+    return partIdsIn(PART_KIND_CATEGORIES[kind], parts, items);
+  };
+  const kinds: BuilderSnapshot["kinds"] = {
+    suppressor: kindOf("suppressor"),
+    foregrip: kindOf("foregrip"),
+    light: kindOf("light"),
+  };
   const gunsmith = gunsmithQuests(
     {
       tasks: docs.tasks.tasks,
       parsed: taskByKey,
       traderNameById,
       items,
-      categories: docs.items.itemCategories ?? {},
+      categories,
       weaponIds,
       parts,
       source,
@@ -642,6 +673,9 @@ export function buildBuilderSnapshot(
       presetWeapons: Object.keys(presets).length,
       questOffers: all.filter((o) => o.kind !== "flea" && o.vendor.taskUnlock !== null).length,
       gunsmithQuests: gunsmith.quests.length,
+      suppressors: kinds.suppressor.length,
+      foregrips: kinds.foregrip.length,
+      lights: kinds.light.length,
     };
     for (const problem of floorProblems(counts)) fail(problem);
   }
@@ -665,6 +699,7 @@ export function buildBuilderSnapshot(
       .filter((t) => keptQuests.has(t.normalizedName))
       .sort((a, b) => compareStrings(a.normalizedName, b.normalizedName)),
     gunsmith: { quests: gunsmith.quests, partTypes: gunsmith.partTypes },
+    kinds,
   };
   const prices: BuilderPrices = {
     schema: BUILDER_SNAPSHOT_SCHEMA,

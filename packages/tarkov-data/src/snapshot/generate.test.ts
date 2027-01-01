@@ -24,6 +24,8 @@ const TT_GOLD = "5b3b713c5acfc4330140bd8d";
 const BARREL_10_3 = "55d35ee94bdc2d61338b4568";
 const GRENADE = "5448be9a4bdc2dfd2f8b456a";
 const SILENCER = "550aa4cd4bdc2dd8348b456c"; // the category
+const FOREGRIP = "55818af64bdc2d5b648b4570"; // the category
+const TACTICAL_DEVICE = "55818b164bdc2ddc698b456c"; // the category
 const SCREW_NUTS = "57347c77245977448d35f6e2"; // the PM preset barter's input
 
 const PM_DEFAULT = "58414967245977598f1ad391"; // the PM's default preset
@@ -71,8 +73,8 @@ describe("buildBuilderSnapshot over the captured documents", () => {
       .map((i) => i.updated ?? "")
       .sort()
       .at(-1);
-    expect(snapshot).toMatchObject({ schema: 7, source: "fixtures", dataAsOf: newest });
-    expect(prices).toMatchObject({ schema: 7, source: "fixtures", dataAsOf: newest });
+    expect(snapshot).toMatchObject({ schema: 8, source: "fixtures", dataAsOf: newest });
+    expect(prices).toMatchObject({ schema: 8, source: "fixtures", dataAsOf: newest });
   });
 
   it("keeps buildable weapons only, sorted by id", async () => {
@@ -230,6 +232,19 @@ describe("buildBuilderSnapshot over the captured documents", () => {
     expect(silencers.partIds).not.toContain(BARREL_10_3);
   });
 
+  it("names its suppressors, foregrips and lights, by upstream category", async () => {
+    const input = await docs();
+    const { snapshot } = buildBuilderSnapshot(input, "fixtures");
+    const shortNames = (ids: readonly string[]) =>
+      ids.map((id) => snapshot.parts.find((p) => p.id === id)!.shortName).sort();
+    expect(shortNames(snapshot.kinds.suppressor)).toEqual(["Hybrid 46", "M4SD-K", "NT4", "NT4"]);
+    expect(shortNames(snapshot.kinds.foregrip)).toEqual(["MK46K", "Shift"]);
+    expect(shortNames(snapshot.kinds.light)).toEqual(["AN/PEQ-15", "X400U", "XC1"]);
+    // No quest has to ask for a kind, and the same parts are silencers to a quest and to a kind.
+    expect(Object.keys(snapshot.gunsmith.partTypes)).toEqual([SILENCER]);
+    expect(snapshot.kinds.suppressor).toEqual(snapshot.gunsmith.partTypes[SILENCER]!.partIds);
+  });
+
   it("resolves each weapon's default ammo and keeps every stat the Builder shows", async () => {
     const { snapshot } = buildBuilderSnapshot(await docs(), "fixtures");
     const m4 = snapshot.weapons.find((w) => w.id === M4A1)!;
@@ -314,6 +329,18 @@ describe("buildBuilderSnapshot on drift", () => {
       // Presets listing the broken part fail too, rather than seeding a build without it.
       `presets/${M4A1_2K17}: schema: ${BARREL_10_3}: conflictingSlotIds: Invalid input: expected array, received undefined`,
       `presets/${M4A1_SOPMOD}: schema: ${BARREL_10_3}: conflictingSlotIds: Invalid input: expected array, received undefined`,
+    ]);
+  });
+
+  it("fails on a kind of part whose category is gone, from upstream only", async () => {
+    const input = await docs();
+    delete input.items.itemCategories![FOREGRIP];
+    delete input.items.itemCategories![TACTICAL_DEVICE];
+    expect(() => buildBuilderSnapshot(structuredClone(input), "fixtures")).not.toThrow();
+    const problems = driftOf(() => buildBuilderSnapshot(input, "upstream"));
+    expect(problems.filter((p) => p.startsWith("itemCategories/"))).toEqual([
+      `itemCategories/${FOREGRIP}: not in the items document, and makes a part a foregrip`,
+      `itemCategories/${TACTICAL_DEVICE}: not in the items document, and makes a part a light`,
     ]);
   });
 
@@ -849,12 +876,15 @@ describe("buildBuilderSnapshot from upstream", () => {
     const problems = driftOf(() => buildBuilderSnapshot(input, "upstream"));
     expect(problems.filter((p) => !p.startsWith("tasks/"))).toEqual([
       `floors: barterOffers ${barterOffers}, below the floor of ${UPSTREAM_FLOORS.barterOffers}; ${note}`,
+      `floors: foregrips ${snapshot.kinds.foregrip.length}, below the floor of ${UPSTREAM_FLOORS.foregrips}; ${note}`,
       `floors: gunsmithQuests 2, below the floor of ${UPSTREAM_FLOORS.gunsmithQuests}; ${note}`,
+      `floors: lights ${snapshot.kinds.light.length}, below the floor of ${UPSTREAM_FLOORS.lights}; ${note}`,
       `floors: parts ${snapshot.parts.length}, below the floor of ${UPSTREAM_FLOORS.parts}; ${note}`,
       `floors: presetOffers ${presetOffers}, below the floor of ${UPSTREAM_FLOORS.presetOffers}; ${note}`,
       `floors: presetWeapons ${Object.keys(snapshot.presets).length}, below the floor of ${UPSTREAM_FLOORS.presetWeapons}; ${note}`,
       `floors: presets ${Object.values(snapshot.presets).flat().length}, below the floor of ${UPSTREAM_FLOORS.presets}; ${note}`,
       `floors: questOffers ${questOffers}, below the floor of ${UPSTREAM_FLOORS.questOffers}; ${note}`,
+      `floors: suppressors ${snapshot.kinds.suppressor.length}, below the floor of ${UPSTREAM_FLOORS.suppressors}; ${note}`,
       `floors: weapons ${snapshot.weapons.length}, below the floor of ${UPSTREAM_FLOORS.weapons}; ${note}`,
     ]);
     expect(presetOffers).toBeGreaterThan(0);
@@ -873,6 +903,9 @@ describe("floorProblems", () => {
     presetWeapons: 164,
     questOffers: 90,
     gunsmithQuests: 27,
+    suppressors: 92,
+    foregrips: 65,
+    lights: 29,
   };
   it("passes live-sized counts, and counts exactly at a floor", () => {
     expect(floorProblems(live)).toEqual([]);

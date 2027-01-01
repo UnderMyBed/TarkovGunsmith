@@ -40,6 +40,7 @@ describe("parseBuilderSnapshot", () => {
     expect(() => parseBuilderSnapshot({ ...served, offers: null })).toThrow(/no offers list/);
     expect(() => parseBuilderSnapshot({ ...served, slots: {} })).toThrow(/no slots list/);
     expect(() => parseBuilderSnapshot({ ...served, presets: undefined })).toThrow(/no presets map/);
+    expect(() => parseBuilderSnapshot({ ...served, kinds: undefined })).toThrow(/no kinds map/);
   });
 });
 

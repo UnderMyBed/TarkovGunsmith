@@ -26,6 +26,7 @@ import { useArmorList } from "./useArmorList.js";
 import { fetchArmorList } from "../queries/armorList.js";
 import { usePartCatalog } from "./usePartCatalog.js";
 import { useGunsmith } from "./useGunsmith.js";
+import { usePartKinds } from "./usePartKinds.js";
 import { useTasks } from "./useTasks.js";
 import { useTraders } from "./useTraders.js";
 import { useWeaponList } from "./useWeaponList.js";
@@ -248,6 +249,21 @@ describe("Builder hooks", () => {
     const { snapshot } = await fixtureSnapshot();
     expect(await resolveBuilderHook(() => useGunsmith())).toEqual(snapshot.gunsmith);
     expect(await rejectBuilderHook(() => useGunsmith())).toBe("game data down");
+  });
+
+  it("usePartKinds returns each kind's parts as a set, and nothing until they load", async () => {
+    const { kinds } = (await fixtureSnapshot()).snapshot;
+    const { result } = renderHook(() => usePartKinds(), {
+      wrapper: withTarkovProvider(fixtureClient(), await fixtureBuilderData()),
+    });
+    expect(result.current).toBeUndefined();
+    await waitFor(() => expect(result.current).toBeDefined());
+    expect(result.current).toEqual({
+      suppressor: new Set(kinds.suppressor),
+      foregrip: new Set(kinds.foregrip),
+      light: new Set(kinds.light),
+    });
+    expect(result.current!.suppressor.size).toBeGreaterThan(0);
   });
 
   it("useTraders returns the profile traders only", async () => {

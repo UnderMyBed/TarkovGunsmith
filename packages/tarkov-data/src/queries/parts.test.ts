@@ -14,6 +14,7 @@ import type { ItemsDocument } from "./documents.js";
 
 const BARREL_10_3 = "55d35ee94bdc2d61338b4568";
 const HAMR_SCOPE = "544a3a774bdc2d3a388b4567";
+const ELCAN = "57aca93d2459771f2c7e26db";
 const STANAG_MAG = "55d4887d4bdc2d962f8b4570";
 const M855A1 = "54527ac44bdc2d36668b4567";
 
@@ -97,6 +98,9 @@ describe("the Builder part catalog", () => {
       weight: 0.411,
       sightingRange: 800,
     });
+    expect(byId.get(HAMR_SCOPE)!.properties).toMatchObject({ zoom: 4 });
+    // ELCAN SpecterDR: [[4, 1], [1]], its two zooms and the backup sight on top.
+    expect(byId.get(ELCAN)!.properties).toMatchObject({ zoom: 4 });
     expect(adaptMod(byId.get(STANAG_MAG)!)).toMatchObject({ ergonomicsDelta: -1.5, velocity: 0 });
     expect(byId.get(STANAG_MAG)!.properties).toMatchObject({
       capacity: 30,
@@ -142,7 +146,7 @@ describe("the Builder part catalog", () => {
 
   it("resolves barters through the offer resolver, for a barter-only scope too", async () => {
     // ELCAN SpecterDR (FDE): no cash offer anywhere, bartered by Mechanic and Peacekeeper.
-    const elcan = partsById(await fixturePartCatalog()).get("57aca93d2459771f2c7e26db")!;
+    const elcan = partsById(await fixturePartCatalog()).get(ELCAN)!;
     expect(elcan.properties.propertiesType).toBe("ItemPropertiesScope");
     expect(elcan.buyFor?.some((b) => b.vendor.__typename === "TraderBarter")).toBe(true);
     expect(elcan.buyFor?.some((b) => b.vendor.__typename === "TraderOffer")).toBe(false);
@@ -167,6 +171,35 @@ describe("partRecord", () => {
       velocity: -11,
       properties: { propertiesType: "ItemPropertiesBarrel", velocity: -11 },
     });
+  });
+
+  const scopeWith = async (zoomLevels: unknown) => {
+    const raw = structuredClone((await itemsDoc()).items[HAMR_SCOPE]) as {
+      properties: Record<string, unknown>;
+    };
+    raw.properties.zoomLevels = zoomLevels;
+    return snapshotPartSchema.safeParse(partRecord(raw));
+  };
+
+  it("keeps a scope's greatest zoom over every mode, and 1 when upstream lists none", async () => {
+    for (const [zoomLevels, zoom] of [
+      [[[1.5], [1, 8], [3]], 8],
+      [[[6, 1]], 6],
+      [[[1]], 1],
+      [[], 1],
+      [[[]], 1],
+    ] as const) {
+      const parsed = await scopeWith(zoomLevels);
+      expect(parsed.data?.properties).toMatchObject({ zoom });
+      expect(parsed.data?.properties).not.toHaveProperty("zoomLevels");
+    }
+  });
+
+  it("gives a scope with malformed zoomLevels no zoom, so the schema refuses it", async () => {
+    for (const malformed of [undefined, null, 4, [4], [["4"]], [[0]]]) {
+      const { error } = await scopeWith(malformed);
+      expect(error?.issues.map((issue) => issue.path.join("."))).toEqual(["properties.zoom"]);
+    }
   });
 
   it("leaves a cartridge, a part without velocity, and a malformed record as they are", () => {

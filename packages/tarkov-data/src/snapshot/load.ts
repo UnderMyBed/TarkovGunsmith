@@ -37,7 +37,7 @@ export function parseBuilderSnapshot(json: unknown): BuilderSnapshot {
   for (const key of ["weapons", "parts", "slots", "offers", "traders", "tasks"]) {
     if (!Array.isArray(record[key])) throw new Error(`builder-snapshot.json has no ${key} list`);
   }
-  for (const key of ["presets", "ingredientNames", "gunsmith"]) {
+  for (const key of ["presets", "ingredientNames", "gunsmith", "kinds"]) {
     const value = record[key];
     if (value === null || typeof value !== "object" || Array.isArray(value)) {
       throw new Error(`builder-snapshot.json has no ${key} map`);

@@ -30,6 +30,10 @@ export const UPSTREAM_FLOORS = {
   questOffers: 45,
   /** 27 on 2026-12-30. A renamed `buildWeapon` objective would leave none. */
   gunsmithQuests: 13,
+  /** 92, 65 and 29 on 2026-12-31. Parts that stopped naming their category would leave none. */
+  suppressors: 45,
+  foregrips: 30,
+  lights: 14,
 } as const;
 
 /**
@@ -53,9 +57,9 @@ export const SELF_CONFLICTING_PRESETS: ReadonlySet<string> = new Set([
  * most 2% larger on the others. No Node brotli setting reproduces the edge's brotli: quality 4
  * gave 267 KB for a file the edge sent at 425 KB.
  *
- * - 300 KB gzip. Live data measured 275 KB on 2026-12-31: 25 KB of
+ * - 300 KB gzip. Live data measured 276 KB on 2026-12-31: 24 KB of
  *   headroom for upstream growth before a deliberate decision is needed.
- * - 6 MB raw. What the browser parses on load: 2893 KB on 2026-12-31 (parsed and unpacked in
+ * - 6 MB raw. What the browser parses on load: 2900 KB on 2026-12-31 (parsed and unpacked in
  *   about 17 ms on a desktop). The raw cap guards a payload that compresses well but costs
  *   parse time and memory.
  */
