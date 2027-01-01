@@ -19,7 +19,7 @@ const written = (text: string) => text.normalize("NFC").toLowerCase().replace(/Ã
  */
 function finder(part: string): RegExp {
   const start = /^\d/.test(part) ? "(?<!\\d\\.?)" : part.startsWith(".") ? "(?<!\\d)" : "";
-  const letters = [...part].map((ch) => ch.replace(/[\\^$.*+?()[\]{}|/]/, "\\$&"));
+  const letters = [...part].map((ch) => ch.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"));
   const body = letters.reduce((left, ch, i) => {
     const isInNumber = /\d/.test(ch) && /\d/.test(part[i - 1] ?? "");
     return left + (isInNumber ? "\\.?" : "[\\s.-]*") + ch;
