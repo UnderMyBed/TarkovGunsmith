@@ -95,6 +95,10 @@ function Companion({ takesFocus }: { takesFocus: boolean }) {
     ...(hasBuilds ? [] : (["builds"] as const)),
   ];
   const isWaiting = (asksQuests && quests.isLoading) || (hasLog && hideout.isLoading);
+  const missing = [
+    ...(asksQuests && quests.data === undefined ? ["quests"] : []),
+    ...(hasLog && hideout.data === undefined ? ["hideout"] : []),
+  ];
   const showsKeep = keep.length > 0 || isWaiting;
   return (
     <div className={PAGE}>
@@ -114,7 +118,7 @@ function Companion({ takesFocus }: { takesFocus: boolean }) {
               extras={[quests, hideout]}
               className={hasLog ? undefined : "col-span-full"}
             >
-              {() => <HomeKeep rows={keep} className="h-full" />}
+              {() => <HomeKeep rows={keep} missing={missing} className="h-full" />}
             </Block>
           )}
           {hasLog && (
@@ -180,6 +184,8 @@ function Raid({
       rows={8}
       queries={[quests]}
       extras={isOnMap ? [maps] : []}
+      // What to do and take is worth more than a page that keeps still.
+      patience={1500}
       above={<h1 className={`${HOME_TITLE} mb-3.5 max-[73.75rem]:mb-[4.5rem]`}>Next raid</h1>}
       panelClassName={raidHeight(asked)}
     >
@@ -188,8 +194,12 @@ function Raid({
           <HomeRaid
             maps={maps.data ?? null}
             trouble={
-              maps.error !== null && (
-                <Trouble what="The map" error={maps.error} onRetry={askAgain} />
+              maps.isLoading ? (
+                <p role="status">Loading the map</p>
+              ) : (
+                maps.error !== null && (
+                  <Trouble what="The map" error={maps.error} onRetry={askAgain} />
+                )
               )
             }
             view={view}

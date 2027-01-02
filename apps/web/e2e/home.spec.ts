@@ -106,9 +106,12 @@ test("one file that doesn't load leaves the other blocks", async ({ page }) => {
   const hideout = homeBlock(page, "Hideout");
   await expect(hideout).toContainText("This didn’t load", { timeout: 15_000 });
   await expect(homeBlock(page, KEEP)).toContainText("Graphics card");
+  const partial = page.getByText("Your hideout didn’t load, so this is not the whole list.");
+  await expect(partial).toBeVisible();
   fails = false;
   await hideout.getByRole("button", { name: "Try again" }).click();
   await expect(hideout).toContainText("Ready to build");
+  await expect(partial).toHaveCount(0);
   // The button is gone, and the focus is still at what it brought.
   await expect(page.locator(":focus")).toContainText("Ready to build");
 });
@@ -126,6 +129,22 @@ test("quests and what to take show without the maps", async ({ page }) => {
   await main.getByRole("button", { name: "Try again" }).click();
   await expect(main.getByRole("link", { name: /^Customs map, with/ })).toBeVisible();
   await expect(page.locator(":focus")).toContainText("Next raid: Customs");
+});
+
+test("quests and what to take don't wait for a slow map", async ({ page }) => {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/data/maps*.json", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await openHome(page, FULL, "load");
+  const raid = page.getByRole("region", { name: "Next raid" });
+  await expect(raid.getByText("MS2000 Marker", { exact: true })).toBeVisible();
+  await expect(raid.getByText("Loading the map")).toBeVisible();
+  answer();
+  await expect(raid.getByRole("link", { name: /^Customs map, with/ })).toBeVisible();
+  await expect(raid.getByText("Loading the map")).toHaveCount(0);
 });
 
 test("with only quests that need no raid, says so, maps or not", async ({ page }) => {

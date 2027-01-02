@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Skeleton, cn } from "@tarkov/ui";
 import { useKeptFocus } from "../profile/use-kept-focus.js";
 import { Panel } from "./panel.js";
@@ -21,6 +21,7 @@ export function Block({
   rows,
   queries,
   extras = [],
+  patience,
   above,
   className,
   panelClassName,
@@ -33,6 +34,8 @@ export function Block({
   queries: readonly BlockQuery[];
   /** These it waits for the first time, and can do without. */
   extras?: readonly BlockQuery[];
+  /** How long it waits for them, in milliseconds. Without it, until they are in or have failed. */
+  patience?: number;
   /** Over the panel until the block has its own. */
   above?: ReactNode;
   className?: string;
@@ -42,8 +45,17 @@ export function Block({
 }) {
   const [hasRetried, setHasRetried] = useState(false);
   const broken = queries.find(({ error, isLoading }) => error !== null && !isLoading)?.error;
-  const isWaiting = [...queries, ...(hasRetried ? [] : extras)].some((query) => query.isLoading);
-  const state = broken ? "failed" : isWaiting ? "loading" : "ready";
+  const isLoading = broken !== undefined || queries.some((query) => query.isLoading);
+  // Once it has shown, an extra asked for again doesn't take it away.
+  const [hasShown, setHasShown] = useState(false);
+  const canShow = !isLoading && (hasShown || !extras.some((query) => query.isLoading));
+  if (canShow && !hasShown) setHasShown(true);
+  useEffect(() => {
+    if (isLoading || patience === undefined) return;
+    const timer = setTimeout(() => setHasShown(true), patience);
+    return () => clearTimeout(timer);
+  }, [isLoading, patience]);
+  const state = broken ? "failed" : canShow ? "ready" : "loading";
   // "Try again" goes away when pressed, and the placeholder after it. This stays.
   const states = [state, ...extras.map(({ isLoading, error }) => `${isLoading} ${error !== null}`)];
   const block = useKeptFocus<HTMLDivElement>(hasRetried ? states.join() : "");

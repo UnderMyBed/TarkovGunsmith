@@ -35,7 +35,16 @@ function KeepLink({ row }: { row: KeepRow }) {
 }
 
 /** The items to keep when they are found in raid. A long list starts cut. */
-export function HomeKeep({ rows, className }: { rows: readonly KeepRow[]; className?: string }) {
+export function HomeKeep({
+  rows,
+  missing = [],
+  className,
+}: {
+  rows: readonly KeepRow[];
+  /** What didn't load, so that the list is without its items. */
+  missing?: readonly string[];
+  className?: string;
+}) {
   const [showsAll, setShowsAll] = useState(false);
   const title = "Keep these if you find them";
   if (rows.length === 0) {
@@ -49,6 +58,11 @@ export function HomeKeep({ rows, className }: { rows: readonly KeepRow[]; classN
   }
   return (
     <Panel title={title} note={keepNote(rows)} className={className}>
+      {missing.length > 0 && (
+        <p className="mb-1 text-sm">
+          Your {missing.join(" and ")} didn’t load, so this is not the whole list.
+        </p>
+      )}
       <ul className="grid grid-cols-2 gap-x-6 max-[73.75rem]:grid-cols-1 max-[53.75rem]:grid-cols-2 max-sm:grid-cols-1">
         {rows.map((row, i) => (
           <li

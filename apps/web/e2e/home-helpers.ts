@@ -35,7 +35,12 @@ const storedBuild = (
 });
 
 /** Open Home as this player. */
-export async function openHome(page: Page, player: Player): Promise<void> {
+export async function openHome(
+  page: Page,
+  player: Player,
+  /** "load" for a test that holds a file back. */
+  waitUntil: "networkidle" | "load" = "networkidle",
+): Promise<void> {
   const { profile, quests, hideout, builds = [] } = player;
   await page.addInitScript(
     (entries) => {
@@ -51,5 +56,5 @@ export async function openHome(page: Page, player: Player): Promise<void> {
       ...builds.map((build, i) => [`tg:build:home-${i}`, storedBuild(build, i)] as const),
     ].map(([key, value]) => [key, JSON.stringify(value)] as [string, string]),
   );
-  await page.goto("/", { waitUntil: "networkidle" });
+  await page.goto("/", { waitUntil });
 }
