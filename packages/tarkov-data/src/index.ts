@@ -147,6 +147,16 @@ export { packQuestData } from "./quest-data/packed.js";
 export { parseQuestData } from "./quest-data/load.js";
 export { useQuestData } from "./hooks/useQuestData.js";
 
+// Hideout data (build-time game data)
+export type {
+  HideoutCraft,
+  HideoutData,
+  HideoutItem,
+  HideoutLevel,
+  HideoutNeed,
+  HideoutStation,
+} from "./hideout-data/types.js";
+
 // Builder snapshot (build-time game data)
 export { BUILDER_SNAPSHOT_SCHEMA } from "./snapshot/types.js";
 export type {
@@ -272,6 +282,10 @@ export { unreadableQuestLog } from "./quest-log/store.js";
 export type { Faction, QuestLog } from "./quest-log/log.js";
 export { readQuestProgress, setQuestProgress, useQuestProgress } from "./hooks/useQuestProgress.js";
 export type { QuestProgress, QuestProgressState } from "./hooks/useQuestProgress.js";
+
+// Hideout log
+export { EMPTY_HIDEOUT_LOG, itemKey } from "./hideout-log/log.js";
+export type { HideoutLog } from "./hideout-log/log.js";
 
 // Presets
 export { presetRecordSchema, selectWeaponPreset, selectWeaponPresets } from "./queries/presets.js";
