@@ -44,8 +44,11 @@ interface Choices {
 /** Kept for the visit, which the data source lasts for, so that other pages can be looked at. */
 const kept = new WeakMap<BuilderDataSource, Choices>();
 
-/** What the page is asked, and everything it answers with. */
-export function useAmmoBoard(data: AmmoData) {
+/**
+ * What the page is asked, and everything it answers with. `linked` is the caliber its address
+ * names: it is shown over whatever was kept, unless the data has no such caliber.
+ */
+export function useAmmoBoard(data: AmmoData, linked?: string) {
   const { gate, hasProfile } = usePlayerProfile();
   const { builds } = useSavedBuilds();
   const inline = useMediaQuery(INLINE_DETAILS_QUERY);
@@ -128,6 +131,17 @@ export function useAmmoBoard(data: AmmoData) {
     setLimit(FIRST_ROWS);
   };
 
+  const pickCaliber = (next: string, gunId: string | null = null) => {
+    choose({ picked: { caliber: next, gunId } });
+    setSearch("");
+    startOver();
+  };
+  const [followed, setFollowed] = useState<string | undefined>(undefined);
+  if (linked !== followed) {
+    setFollowed(linked);
+    if (linked !== undefined && calibers.some((c) => c.id === linked)) pickCaliber(linked);
+  }
+
   return {
     gate,
     hasProfile,
@@ -158,11 +172,7 @@ export function useAmmoBoard(data: AmmoData) {
     setArmorClass: (cls: ArmorClass) => choose({ armor: armorPreset(cls, data) }),
     setCondition: (next: number) => choose({ condition: next }),
     setSort: (next: RoundSort) => choose({ sort: next }),
-    pickCaliber: (next: string, gunId: string | null = null) => {
-      choose({ picked: { caliber: next, gunId } });
-      setSearch("");
-      startOver();
-    },
+    pickCaliber,
     setSearch: (text: string) => {
       setSearch(text);
       startOver();

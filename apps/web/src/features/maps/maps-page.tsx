@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearch } from "@tanstack/react-router";
 import { SnapshotVersionError, useMapData, useQuestData } from "@tarkov/data";
 import { Skeleton } from "@tarkov/ui";
 import { GameDataErrorCard } from "../builder/game-data-error.js";
@@ -11,6 +12,7 @@ import { MapBoardView } from "./map-board.js";
 export function MapsPage() {
   const maps = useMapData();
   const quests = useQuestData();
+  const { map: link } = useSearch({ from: "/maps" });
   const error = maps.error ?? quests.error;
   const isReady = maps.data !== undefined && quests.data !== undefined;
   // "Try again" goes away when pressed, and the heading it leaves focus to with the loading.
@@ -21,7 +23,11 @@ export function MapsPage() {
     setHasRetried(true);
     for (const query of [maps, quests]) if (query.isError) void query.refetch();
   };
-  if (isReady) return <MapBoardView data={maps.data} quests={quests.data} title={title} />;
+  if (isReady) {
+    return (
+      <MapBoardView key={link} data={maps.data} quests={quests.data} link={link} title={title} />
+    );
+  }
   return (
     <div className={PAGE}>
       <PageTitle ref={title}>Maps</PageTitle>

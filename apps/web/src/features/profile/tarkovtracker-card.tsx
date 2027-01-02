@@ -104,7 +104,7 @@ export function TarkovTrackerCard() {
   const { detail } = sync;
   const rest = useKeptFocus<HTMLDivElement>(detail.state);
   return (
-    <Panel title="Import from TarkovTracker">
+    <Panel id="tarkovtracker" title="Import from TarkovTracker">
       <p className="text-sm text-[var(--color-foreground-2)]">
         Paste a read-only token to bring in your level, faction, quests and hideout. Quests
         you&apos;ve finished here stay finished, unless TarkovTracker has them failed. Station

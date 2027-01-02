@@ -137,6 +137,16 @@ describe("your builds", () => {
   });
 });
 
+describe("comparing", () => {
+  it("is one link away", async () => {
+    await open();
+    expect(screen.getByRole("link", { name: "Compare two builds" })).toHaveAttribute(
+      "href",
+      "/builder/compare",
+    );
+  });
+});
+
 describe("starting a new build", () => {
   it("opens the picked gun as it is sold, saved as a build", async () => {
     const { user, router } = await open();

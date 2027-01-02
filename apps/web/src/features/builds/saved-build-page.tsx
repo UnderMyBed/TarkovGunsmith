@@ -11,9 +11,17 @@ import { isStored, onChangedElsewhere, readSavedBuild } from "./saved-builds.js"
 
 /**
  * `/builds/:id`: the editor over one of the player's builds, read from this browser. With `auto`
- * it is open at Auto build.
+ * it is open at Auto build, and with `quest` at that quest's check.
  */
-export function SavedBuildPage({ id, auto }: { id: string; auto: boolean }) {
+export function SavedBuildPage({
+  id,
+  auto,
+  quest,
+}: {
+  id: string;
+  auto: boolean;
+  quest?: string | undefined;
+}) {
   const snapshot = useBuilderSnapshot();
   // Another tab's change to this build starts the editor again from what is stored, so the next
   // edit here builds on that one instead of undoing it.
@@ -28,7 +36,9 @@ export function SavedBuildPage({ id, auto }: { id: string; auto: boolean }) {
 
   if (saved.build === null) return <NoSuchBuild unreadable={isStored(id)} />;
   if (opened !== null)
-    return <BuilderPage key={saved.generation} id={id} initial={opened} auto={auto} />;
+    return (
+      <BuilderPage key={saved.generation} id={id} initial={opened} auto={auto} quest={quest} />
+    );
   return (
     <div className={PAGE}>
       {snapshot.error ? (

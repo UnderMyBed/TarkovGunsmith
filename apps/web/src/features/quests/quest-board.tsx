@@ -4,11 +4,13 @@ import { Input, cn } from "@tarkov/ui";
 import { ChangeMessage, MessageButton } from "../lists/change-message.js";
 import { SideCard } from "../lists/details.js";
 import { useListFocus } from "../lists/use-list-focus.js";
+import { useLinkedRow } from "../lists/use-linked-row.js";
 import { PageTitle } from "../nav/page-title.js";
 import { PAGE } from "../nav/page.js";
 import { NotSavedNotice } from "../profile/not-saved-notice.js";
 import { ProfileNotice } from "../profile/profile-notice.js";
 import { FirstVisit } from "./first-visit.js";
+import type { QuestLink } from "./link.js";
 import { MapPicker } from "./map-picker.js";
 import { QuestDetailsPanel } from "./quest-details.js";
 import { QuestsFooter } from "./quests-footer.js";
@@ -21,14 +23,21 @@ import { useQuestBoard } from "./use-quest-board.js";
 /** The page once its data is in: a map, what to bring and keep, and the quests. */
 export function QuestBoardView({
   data,
+  link,
   title,
 }: {
   data: QuestData;
+  link: QuestLink;
   title: RefObject<HTMLHeadingElement | null>;
 }) {
-  const board = useQuestBoard(data);
+  const board = useQuestBoard(data, link);
   const { list, goTo, goToNext, stay } = useListFocus();
-  const { view, map, shown, details, change, inline } = board;
+  const { view, map, shown, details, change, inline, linked } = board;
+  useLinkedRow(
+    linked === null ? null : [questRowId({ slug: linked })],
+    goTo,
+    inline ? "start" : "nearest",
+  );
   const take = useMemo(() => takeTiles(view, map), [view, map]);
   const keep = useMemo(() => keepTiles(view), [view]);
   const text = takeText(view, map);

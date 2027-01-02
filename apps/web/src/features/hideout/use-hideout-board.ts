@@ -12,9 +12,16 @@ import {
 import { useMediaQuery } from "../builder/use-narrow-layout.js";
 import { isSearch } from "../text/search.js";
 import { upgradeKey, type ItemCount, type Upgrade } from "./book.js";
-import { findRow, LOOSE_ID, rowId, SIDE_ID, type Chosen } from "./choice.js";
+import { findRow, LOOSE_ID, regrouped, rowId, SIDE_ID, type Chosen } from "./choice.js";
 import { awayFor, craftGroups, CRAFT_LIMIT, craftStations } from "./craft-groups.js";
 import { cutGroups, ROW_LIMIT, searchGroups, upgradeGroups, type Entry } from "./groups.js";
+import {
+  FIRST_CHOICES,
+  openLink,
+  type HideoutChoices,
+  type HideoutLink,
+  type HideoutPart,
+} from "./link.js";
 import { pinned, pinOf, type Pin } from "./pin.js";
 import { itemTiles } from "./tiles.js";
 import { levelsLeft, scopeOf, scopeUpgrades, scopeValue } from "./upgrades.js";
@@ -24,27 +31,14 @@ import { useHideoutView, withItems } from "./use-hideout-view.js";
 /** Where details open under what was pressed: what `max-[62.5rem]:` matches. */
 const INLINE_DETAILS_QUERY = "not all and (min-width: 62.5rem)";
 
-export type HideoutPart = "upgrades" | "crafts" | "levels";
-
-/** What the player set on the page. */
-interface Choices {
-  /** `null` until they pick one: their levels to begin with, and upgrades once those are set. */
-  readonly part: HideoutPart | null;
-  /** For `scopeOf`. */
-  readonly scope: string;
-  /** How long they will be away, in seconds. */
-  readonly away: number;
-  /** The station whose crafts show, or `null` for all. */
-  readonly station: string | null;
-}
-
-const FIRST: Choices = { part: null, scope: "next", away: 28_800, station: null };
-
 /** Kept for the visit, which the data source lasts for, so that other pages can be looked at. */
-const kept = new WeakMap<BuilderDataSource, Choices>();
+const kept = new WeakMap<BuilderDataSource, HideoutChoices>();
 
-/** The page's state, what it shows for it, and everything a press can change. */
-export function useHideoutBoard(data: HideoutData) {
+/**
+ * The page's state, what it shows for it, and everything a press can change. It starts with what
+ * `link` asks for, so mount it again for another one.
+ */
+export function useHideoutBoard(data: HideoutData, link: HideoutLink) {
   const { view, gate, hasLog, ...rest } = useHideoutView(data);
   const { book } = view;
   const changes = useHideoutChanges(book, gate);
@@ -53,15 +47,20 @@ export function useHideoutBoard(data: HideoutData) {
   const visit = useBuilderData();
   const [firstPart] = useState<HideoutPart>(hasLog || isHideoutSeen() ? "upgrades" : "levels");
   // A part picked before the hideout was removed is no longer the one to begin with.
-  const [choices, setChoices] = useState<Choices>(() => ({
-    ...(kept.get(visit) ?? FIRST),
-    ...(firstPart === "levels" && { part: null }),
-  }));
+  const [opening] = useState(() =>
+    openLink(view, link, {
+      ...(kept.get(visit) ?? FIRST_CHOICES),
+      ...(firstPart === "levels" && { part: null }),
+    }),
+  );
+  const [choices, setChoices] = useState(opening.choices);
   useEffect(() => void kept.set(visit, choices), [visit, choices]);
-  const choose = (change: Partial<Choices>) => setChoices((now) => ({ ...now, ...change }));
+  const choose = (change: Partial<HideoutChoices>) => setChoices((now) => ({ ...now, ...change }));
   const [isFirstVisit, setFirstVisit] = useState(firstPart === "levels");
   const [query, setQuery] = useState("");
-  const [chosen, setChosen] = useState<Chosen | null>(null);
+  const [picked, setChosen] = useState(opening.chosen);
+  /** What a link opened, until the player looks for something else. */
+  const [linked, setLinked] = useState(opening.chosen);
   const [hold, setHold] = useState<HideoutLog["items"] | null>(null);
   /** Keeps the open row in its place while the level in it is changed. */
   const [pin, setPin] = useState<Pin | null>(null);
@@ -73,7 +72,7 @@ export function useHideoutBoard(data: HideoutData) {
   const upgrades = useMemo(() => scopeUpgrades(view, scope), [view, scope]);
   const stations = useMemo(() => craftStations(view), [view]);
   const station = stations.some(({ slug }) => slug === choices.station) ? choices.station : null;
-  const needKey = chosen?.kind === "item" ? chosen.need : null;
+  const needKey = picked?.kind === "item" ? picked.need : null;
   const tiles = useMemo(() => itemTiles(view, upgrades, needKey), [view, upgrades, needKey]);
 
   const ordered = useMemo(() => withItems(view, hold), [view, hold]);
@@ -85,11 +84,14 @@ export function useHideoutBoard(data: HideoutData) {
     return isSearching ? searchGroups(ordered, query) : upgradeGroups(ordered, scope);
   }, [part, ordered, choices.away, station, query, isSearching, scope]);
   const all = useMemo(() => {
-    const upgrade = chosen?.kind === "upgrade" ? book.upgrades.get(chosen.key) : undefined;
+    const upgrade = picked?.kind === "upgrade" ? book.upgrades.get(picked.key) : undefined;
     return pin === null || upgrade === undefined ? sorted : pinned(sorted, pin, upgrade);
-  }, [sorted, pin, chosen, book]);
+  }, [sorted, pin, picked, book]);
+  const chosen = picked && regrouped(all, picked);
   const limit = part === "crafts" && !isSearching ? CRAFT_LIMIT : ROW_LIMIT;
-  const list = useMemo(() => cutGroups(all, showsAll ? null : limit), [all, showsAll, limit]);
+  const linkedRow = linked && findRow(all, linked);
+  const hasAll = showsAll || (linkedRow !== null && linkedRow.at >= limit);
+  const list = useMemo(() => cutGroups(all, hasAll ? null : limit), [all, hasAll, limit]);
   /** Crafts are ordered by profit, so there is no list of them before prices are in. */
   const isWaiting = part === "crafts" && rest.isSettling;
 
@@ -110,6 +112,7 @@ export function useHideoutBoard(data: HideoutData) {
   /** A change of subject: whatever was open, held or spread out belongs to the last one. */
   const startOver = () => {
     setChosen(null);
+    setLinked(null);
     letGo();
     setShowsAll(false);
     changes.close();
@@ -143,6 +146,13 @@ export function useHideoutBoard(data: HideoutData) {
     shown,
     /** Whether that is an upgrade with no row in the list. */
     isLoose,
+    /** The ids of where a link's upgrade or craft is, once it is drawn. */
+    linkedIds:
+      linked === null || isWaiting
+        ? null
+        : linkedRow === null
+          ? [LOOSE_ID, SIDE_ID]
+          : [rowId(linkedRow.group, linked)],
     change: changes.change,
     closeChange: changes.close,
 

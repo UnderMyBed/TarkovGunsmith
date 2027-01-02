@@ -8,7 +8,7 @@ export const ROUTES: ReadonlyArray<{
   /** Text we expect on the loaded page. */
   contains: string;
 }> = [
-  { path: "/", contains: "Build the" },
+  { path: "/", contains: "What are you working on?" },
   { path: "/builds", contains: "Start a new one" },
   { path: "/ammo", contains: "Best you can buy now" },
   { path: "/quests", contains: "Add the quests you have in game" },

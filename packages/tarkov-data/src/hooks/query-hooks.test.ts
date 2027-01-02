@@ -13,7 +13,7 @@
 // cap or giving this package its own routed `tsconfig.test.json` project (one already exists,
 // just not wired into `eslint.config.js` yet) is separate work — see `eslint.config.js`'s own
 // top-of-array comment.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
 import { onlineManager } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { withTarkovProvider, withQueryClient } from "../__test-utils__/query-wrapper.js";
@@ -37,6 +37,7 @@ import { useAmmoData } from "./useAmmoData.js";
 import { useQuestData } from "./useQuestData.js";
 import { useHideoutData } from "./useHideoutData.js";
 import { useMapData } from "./useMapData.js";
+import { useSiteData } from "./useSiteData.js";
 import { useHideoutPrices } from "./useHideoutPrices.js";
 import { useBuilderSnapshot } from "./useBuilderSnapshot.js";
 import {
@@ -44,6 +45,7 @@ import {
   fixtureQuestData,
   fixtureHideoutData,
   fixtureMapData,
+  fixtureSiteData,
   fixtureHideoutPrices,
   fixtureBuilderData,
   fixtureSnapshot,
@@ -170,6 +172,7 @@ const failingData: BuilderDataSource = {
   hideout: () => Promise.reject(new Error("hideout data down")),
   hideoutPrices: () => Promise.reject(new Error("prices down")),
   maps: () => Promise.reject(new Error("map data down")),
+  site: () => Promise.reject(new Error("site data down")),
 };
 
 /** Render a Builder hook over the fixture snapshot and wait for it to resolve. */
@@ -190,6 +193,9 @@ async function rejectBuilderHook(hook: () => { error: Error | null; isError: boo
 }
 
 describe("Builder hooks", () => {
+  // Building the captures' data takes CI seconds, which would count as the first test's.
+  beforeAll(async () => void (await fixtureBuilderData()), 30_000);
+
   it("useAmmoData returns the ammo data, and reports a failed load", async () => {
     expect(await resolveBuilderHook(() => useAmmoData())).toEqual(await fixtureAmmoData());
     expect(await rejectBuilderHook(() => useAmmoData())).toBe("ammo data down");
@@ -226,6 +232,11 @@ describe("Builder hooks", () => {
       wrapper: withTarkovProvider(fixtureClient(), { ...failingData, maps }),
     });
     expect(maps).not.toHaveBeenCalled();
+  });
+
+  it("useSiteData returns the site data, and reports a failed load", async () => {
+    expect(await resolveBuilderHook(() => useSiteData())).toEqual(await fixtureSiteData());
+    expect(await rejectBuilderHook(() => useSiteData())).toBe("site data down");
   });
 
   it("useHideoutData fetches nothing until it is enabled", async () => {

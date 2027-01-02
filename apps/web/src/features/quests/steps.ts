@@ -42,9 +42,12 @@ function unnamedItem(book: QuestBook, step: QuestStep): string | null {
   return step.text.includes(name) ? null : name;
 }
 
-/** A step's text without " on Customs", for where the page already says so. */
-function withoutMap(book: QuestBook, text: string, map: string | null): string {
-  if (map === null) return text;
+/**
+ * A step's text without " on Customs", for where the page already says so. A step for several maps
+ * keeps them all: " on Customs, Woods, or Reserve" says nothing without its start.
+ */
+function withoutMap(book: QuestBook, { text, maps }: QuestStep, map: string | null): string {
+  if (map === null || maps.length > 1) return text;
   const name = mapName(book, map).replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
   return text.replace(new RegExp(` (?:on|at|in) (?:the )?${name}(?=$|[,.]| \\()`), "").trim();
 }
@@ -69,9 +72,7 @@ export function stepLine(book: QuestBook, step: QuestStep, map: string | null = 
   }
   const unnamed = unnamedItem(book, step);
   return (
-    withoutMap(book, step.text, map) +
-    (unnamed === null ? "" : ` (${unnamed})`) +
-    timeText(step, map)
+    withoutMap(book, step, map) + (unnamed === null ? "" : ` (${unnamed})`) + timeText(step, map)
   );
 }
 

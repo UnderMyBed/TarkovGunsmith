@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearch } from "@tanstack/react-router";
 import { SnapshotVersionError, useHideoutData } from "@tarkov/data";
 import { Skeleton } from "@tarkov/ui";
 import { GameDataErrorCard } from "../builder/game-data-error.js";
@@ -10,6 +11,7 @@ import { HideoutBoardView } from "./hideout-board.js";
 /** `/hideout`: what to build next, what it takes, and what to craft meanwhile. */
 export function HideoutPage() {
   const { data, error, refetch } = useHideoutData();
+  const link = useSearch({ from: "/hideout" });
   // "Try again" goes away when pressed, and the heading it leaves focus to with the loading.
   const [hasRetried, setHasRetried] = useState(false);
   const state = data !== undefined ? "ready" : error !== null ? "failed" : "loading";
@@ -18,7 +20,9 @@ export function HideoutPage() {
     setHasRetried(true);
     void refetch();
   };
-  if (data !== undefined) return <HideoutBoardView data={data} title={title} />;
+  if (data !== undefined) {
+    return <HideoutBoardView key={JSON.stringify(link)} data={data} link={link} title={title} />;
+  }
   return (
     <div className={PAGE}>
       <PageTitle ref={title}>Hideout</PageTitle>

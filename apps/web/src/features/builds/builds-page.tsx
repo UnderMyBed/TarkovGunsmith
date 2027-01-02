@@ -1,18 +1,17 @@
 import { useMemo, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { usePlayerProfile, type WeaponListItem } from "@tarkov/data";
-import { Skeleton } from "@tarkov/ui";
-import { track } from "../../observability/track.js";
+import { Skeleton, cn, focusRing } from "@tarkov/ui";
 import { GameDataErrorCard } from "../builder/game-data-error.js";
 import { PricesLine } from "../builder/prices-line.js";
 import { QuestNameProvider } from "../builder/quest-names.js";
 import { PAGE } from "../nav/page.js";
 import { ProfileNotice } from "../profile/profile-notice.js";
 import { dataDate } from "../nav/data-date.js";
-import { useGameData } from "./build-figures.js";
+import { createStockBuild, useGameData } from "./build-figures.js";
 import { GunPicker } from "./gun-picker.js";
 import { YourBuilds } from "./your-builds.js";
-import { createBuild } from "./saved-builds.js";
+import { StorageRefused } from "./storage-refused.js";
 
 /** `/builds`: the player's builds, and every gun a new one can start from. */
 export function BuildsPage() {
@@ -25,20 +24,29 @@ export function BuildsPage() {
   const guns = useMemo(() => [...(game?.weapons.values() ?? [])], [game]);
 
   const start = (weapon: WeaponListItem) => {
-    if (started.current) return;
-    const stock = game?.presets[weapon.id]?.find((p) => p.isDefault);
-    const id = createBuild({ weaponId: weapon.id, attachments: stock?.attachments ?? {} });
+    if (started.current || game === null) return;
+    const id = createStockBuild(game, weapon);
     setRefused(id === null);
     if (id === null) return;
     started.current = true;
-    track("weapon_selected", { weaponId: weapon.id });
     void navigate({ to: "/builds/$id", params: { id } });
   };
 
   return (
     <QuestNameProvider>
       <div className={PAGE}>
-        <h1 className="text-[27px] font-bold leading-[1.15]">Your builds</h1>
+        <div className="flex flex-wrap items-center justify-between gap-x-6">
+          <h1 className="text-[27px] font-bold leading-[1.15]">Your builds</h1>
+          <Link
+            to="/builder/compare"
+            className={cn(
+              "inline-flex min-h-11 items-center rounded-[var(--radius)] text-sm font-semibold text-[var(--color-primary-text)] hover:underline",
+              focusRing,
+            )}
+          >
+            Compare two builds
+          </Link>
+        </div>
         {error !== null && game === null ? (
           <GameDataErrorCard error={error} onRetry={retry} />
         ) : game === null ? (
@@ -62,16 +70,5 @@ export function BuildsPage() {
         )}
       </div>
     </QuestNameProvider>
-  );
-}
-
-function StorageRefused() {
-  return (
-    <p
-      role="alert"
-      className="rounded-[var(--radius-panel)] border border-[var(--color-destructive)] bg-[var(--color-card)] px-4 py-3 text-sm"
-    >
-      This browser didn&apos;t let us save the build. Its storage is full or turned off.
-    </p>
   );
 }

@@ -188,6 +188,12 @@ export { packMapData } from "./map-data/packed.js";
 export { parseMapData } from "./map-data/load.js";
 export { useMapData } from "./hooks/useMapData.js";
 
+// Site data (counted from the files above)
+export type { SiteData } from "./site-data/types.js";
+export { buildSiteData } from "./site-data/generate.js";
+export { parseSiteData } from "./site-data/load.js";
+export { useSiteData } from "./hooks/useSiteData.js";
+
 // Builder snapshot (build-time game data)
 export { BUILDER_SNAPSHOT_SCHEMA } from "./snapshot/types.js";
 export type {

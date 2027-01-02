@@ -34,16 +34,16 @@ afterEach(() => {
   localStorage.clear();
 });
 
-async function open() {
-  await renderRoute("/maps", { builderData: source });
+async function open(search = "") {
+  const { router } = await renderRoute(`/maps${search}`, { builderData: source });
   await screen.findByRole("region", { name: "Lists" });
-  return userEvent.setup();
+  return Object.assign(userEvent.setup(), { router });
 }
 /** As the design's player: twenty quests, level 26, every trader at LL2. */
-async function openAsPlayer() {
+async function openAsPlayer(search = "") {
   setTestProfile(LL2_PROFILE);
   setTestQuestLog(DESIGN_QUEST_LOG);
-  return open();
+  return open(search);
 }
 const lists = () => within(screen.getByRole("region", { name: "Lists" }));
 const map = () => within(screen.getByRole("region", { name: "Map" }));
@@ -433,5 +433,26 @@ describe("when the data doesn't load", () => {
     const maps = () => Promise.reject(new SnapshotVersionError(0));
     await renderRoute("/maps", { builderData: { ...source, maps } });
     expect(await screen.findByText(/The site was updated/)).toBeInTheDocument();
+  });
+});
+
+describe("from a link", () => {
+  it("opens on the map it names and keeps it, as if it was picked", async () => {
+    localStorage.setItem("tg:maps", JSON.stringify({ map: "woods", mode: "pve" }));
+    const user = await openAsPlayer("?map=reserve");
+    expect(heading()).toHaveTextContent("Reserve");
+    expect(tab(/^Quests 5/)).toHaveAttribute("aria-pressed", "true");
+    expect(kept("tg:maps")).toMatchObject({ map: "reserve", mode: "pve" });
+    await act(() => user.router.navigate({ to: "/maps", search: { map: "factory" } }));
+    expect(heading()).toHaveTextContent("Factory");
+    await act(() => user.router.navigate({ to: "/maps" }));
+    expect(heading()).toHaveTextContent("Factory");
+  });
+
+  it("opens as ever for a map there isn't", async () => {
+    localStorage.setItem("tg:maps", JSON.stringify({ map: "woods" }));
+    await openAsPlayer("?map=no-such-map");
+    expect(heading()).toHaveTextContent("Woods");
+    expect(kept("tg:maps")).toMatchObject({ map: "woods" });
   });
 });

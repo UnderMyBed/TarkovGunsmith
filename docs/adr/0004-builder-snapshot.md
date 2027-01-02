@@ -74,6 +74,10 @@ the OG card Functions repeated the whole fetch and join server-side, per isolate
   and stashes in each game mode, and where quest steps are done, already placed on the map's drawing.
   It reads the maps of all three modes, has its own floors, version and budget (36 KB gzip, 128 KB
   raw), and is packed, with what the modes share written once.
+- **The numbers of the site are a file too.** `/data/site.json` holds how many guns, rounds, quests,
+  stations and maps there are, and the maps by name, in about a kilobyte, so that the home page can
+  say so without loading the files. It is counted from them in the same build, so it needs no floors
+  or budget of its own.
 - **Versioned.** Every file carries `schema`. A tab holding code from an earlier deploy refuses a
   file of another version with "Game data was updated. Reload the page."
 - **Packed.** The served file names weapons and parts by position in a list instead of by

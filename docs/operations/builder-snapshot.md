@@ -12,6 +12,7 @@ The site reads its game data from files generated on every build of `apps/web`, 
 | `/data/quests.json`           | Every quest of both sides: its steps with their maps, items, keys and gear, what it waits for, what fails it, and what it gives and opens                                                                                                                                                 | The SPA, when a page asks for it (`useQuestData`)    |
 | `/data/hideout.json`          | Every station: what each level takes and gives; the crafts; and every item they name, with who sells and buys it                                                                                                                                                                          | The SPA, when a page asks for it (`useHideoutData`)  |
 | `/data/maps.json`             | Every map: its drawing; its ways out, bosses and locks in each game mode; its transits and hidden stashes; and where quest steps are done                                                                                                                                                 | The SPA, when a page asks for it (`useMapData`)      |
+| `/data/site.json`             | How many guns, rounds, quests, stations and maps the files above hold, and the maps by name                                                                                                                                                                                               | The SPA, when a page asks for it (`useSiteData`)     |
 
 The SPA prices the Builder's offers from live data: a Web Worker fetches the raw `items` document
 (no translations) and posts back only the price fields of the snapshot's ids, so the parse never
@@ -164,7 +165,7 @@ it through `parseBuilderSnapshot`, which returns it unpacked.
 The snapshot and its prices carry `schema`, which `BUILDER_SNAPSHOT_SCHEMA` in
 `packages/tarkov-data/src/snapshot/types.ts` must match. `ammo.json` has its own,
 `AMMO_DATA_SCHEMA`, and so have `quests.json`, `QUEST_DATA_SCHEMA`, `hideout.json`,
-`HIDEOUT_DATA_SCHEMA`, and `maps.json`, `MAP_DATA_SCHEMA`, each in the `types.ts` of its folder. Bump
+`HIDEOUT_DATA_SCHEMA`, `maps.json`, `MAP_DATA_SCHEMA`, and `site.json`, `SITE_DATA_SCHEMA`, each in the `types.ts` of its folder. Bump
 it with any change to the file shape. A tab opened before a deploy that changed it gets "Game data
 was updated. Reload the page." rather than misreading the new file.
 

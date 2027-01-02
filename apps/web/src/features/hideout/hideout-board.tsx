@@ -4,6 +4,7 @@ import { Button, Card, Skeleton, cn } from "@tarkov/ui";
 import { ChangeMessage } from "../lists/change-message.js";
 import { SideCard } from "../lists/details.js";
 import { isInSight, useListFocus } from "../lists/use-list-focus.js";
+import { useLinkedRow } from "../lists/use-linked-row.js";
 import { PAGE } from "../nav/page.js";
 import { NotSavedNotice } from "../profile/not-saved-notice.js";
 import { ProfileNotice } from "../profile/profile-notice.js";
@@ -15,6 +16,7 @@ import { HideoutFooter } from "./hideout-footer.js";
 import { HideoutList } from "./hideout-list.js";
 import { HideoutTop } from "./hideout-top.js";
 import { ItemTilePanels } from "./item-tile-panels.js";
+import type { HideoutLink } from "./link.js";
 import { ScopePicker } from "./scope-picker.js";
 import { StationLevels } from "./station-levels.js";
 import { useHideoutBoard } from "./use-hideout-board.js";
@@ -22,14 +24,17 @@ import { useHideoutBoard } from "./use-hideout-board.js";
 /** The page once its data is in: what to build, get and craft, and the player's levels. */
 export function HideoutBoardView({
   data,
+  link,
   title,
 }: {
   data: HideoutData;
+  link: HideoutLink;
   title: RefObject<HTMLHeadingElement | null>;
 }) {
-  const board = useHideoutBoard(data);
+  const board = useHideoutBoard(data, link);
   const { list, goTo, goToNext, stay, replace, leave } = useListFocus();
   const { view, part, shown, inline, change, isSearching, isWaiting } = board;
+  useLinkedRow(board.linkedIds, goTo, inline ? "start" : "nearest");
   // "Try again" goes away when pressed.
   const [hasRetried, setHasRetried] = useState(false);
   const retried = useKeptFocus<HTMLDivElement>(hasRetried ? board.status.state : "");

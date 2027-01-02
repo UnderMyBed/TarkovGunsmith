@@ -37,10 +37,13 @@ export function BuilderPage({
   id,
   initial,
   auto,
+  quest,
 }: {
   id: string;
   initial: OpenedBuild;
   auto: boolean;
+  /** The quest to open the Quest check at, by `normalizedName`. */
+  quest?: string | undefined;
 }) {
   const { gate } = usePlayerProfile();
   const saveMeta = useSaveMetadata(initial.build.name, initial.build.description);
@@ -208,6 +211,7 @@ export function BuilderPage({
               <Views
                 id={id}
                 auto={auto}
+                quest={quest}
                 onUse={(attachments) => {
                   setApplied(builder.dispatch({ type: "replaceAll", attachments }));
                   closeAuto();
@@ -253,10 +257,14 @@ export function BuilderPage({
 function Views({
   id,
   auto,
+  quest,
   ...props
-}: Omit<AutoPageProps, "auto"> & { id: string; auto: boolean }) {
+}: Omit<AutoPageProps, "auto"> & { id: string; auto: boolean; quest: string | undefined }) {
   const { builder, bench, spec, onNewBuild } = props;
   const state = useAutoOptions(builder, bench, auto, id);
+  // Back from Auto build, the build is what the player wants to see.
+  const [hasBeenAuto, setHasBeenAuto] = useState(auto);
+  if (auto && !hasBeenAuto) setHasBeenAuto(true);
   return (
     <>
       {/* Here before Auto build opens, so its first line is a change a screen reader says. */}
@@ -266,7 +274,13 @@ function Views({
       {auto ? (
         <AutoPage {...props} auto={state} />
       ) : (
-        <Bench builder={builder} bench={bench} spec={spec} onNewBuild={onNewBuild} />
+        <Bench
+          builder={builder}
+          bench={bench}
+          spec={spec}
+          startQuest={hasBeenAuto ? undefined : quest}
+          onNewBuild={onNewBuild}
+        />
       )}
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {builder.dataAsOf !== null && (

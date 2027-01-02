@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   loyaltyProfile,
@@ -13,12 +13,13 @@ import {
   type LoyaltyLevel,
   type PlayerProfile,
 } from "@tarkov/data";
-import { Button, Input } from "@tarkov/ui";
+import { Button } from "@tarkov/ui";
 import { traderLabel } from "../builder/where-to-get.js";
 import { dataDate } from "../nav/data-date.js";
 import { PAGE } from "../nav/page.js";
 import { BackupCard } from "./backup-card.js";
 import { levelsText } from "./backup-text.js";
+import { LevelInput } from "./level-input.js";
 import { NotSavedNotice } from "./not-saved-notice.js";
 import { Panel, Setting } from "./panel.js";
 import { QuestList } from "./quest-list.js";
@@ -188,48 +189,11 @@ export function ProfilePage() {
   );
 }
 
-const MAX_LEVEL = 99;
-const inRange = (level: number) => Math.min(MAX_LEVEL, Math.max(1, level));
-
 function LevelSetting({ level, onChange }: { level: number; onChange: (level: number) => void }) {
   const id = useId();
-  /** What is typed, while it is being typed: blank or not a number leaves the level as it was. */
-  const [typed, setTyped] = useState<string | null>(null);
-  const step = "h-11 w-11 px-0 text-lg";
   return (
     <Setting label={<label htmlFor={id}>Level</label>}>
-      <div className="flex items-center gap-2">
-        <Button
-          variant="secondary"
-          className={step}
-          aria-label="One level down"
-          disabled={level <= 1}
-          onClick={() => onChange(inRange(level - 1))}
-        >
-          −
-        </Button>
-        <Input
-          id={id}
-          inputMode="numeric"
-          value={typed ?? String(level)}
-          onChange={(e) => {
-            setTyped(e.target.value);
-            const next = Number.parseInt(e.target.value, 10);
-            if (!Number.isNaN(next)) onChange(inRange(next));
-          }}
-          onBlur={() => setTyped(null)}
-          className="h-11 w-16 text-center text-lg"
-        />
-        <Button
-          variant="secondary"
-          className={step}
-          aria-label="One level up"
-          disabled={level >= MAX_LEVEL}
-          onClick={() => onChange(inRange(level + 1))}
-        >
-          +
-        </Button>
-      </div>
+      <LevelInput id={id} level={level} onChange={onChange} />
     </Setting>
   );
 }

@@ -6,6 +6,7 @@ import {
   fixtureHideoutPrices,
   fixtureMapData,
   fixtureQuestData,
+  fixtureSiteData,
   fixtureSnapshot,
 } from "../__test-utils__/fixture-snapshot.js";
 import itemsCapture from "../__fixtures__/items-sample.json" with { type: "json" };
@@ -28,6 +29,7 @@ const AMMO_URL = "/data/ammo.json";
 const QUESTS_URL = "/data/quests.json";
 const HIDEOUT_URL = "/data/hideout.json";
 const MAPS_URL = "/data/maps.json";
+const SITE_URL = "/data/site.json";
 const ITEMS_URL = "https://json.tarkov.dev/regular/items";
 
 const urlOf = (input: RequestInfo | URL): string =>
@@ -90,6 +92,7 @@ describe("createBuilderDataSource", () => {
       questsUrl: QUESTS_URL,
       hideoutUrl: HIDEOUT_URL,
       mapsUrl: MAPS_URL,
+      siteUrl: SITE_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl: up.fetchImpl,
     });
@@ -110,6 +113,7 @@ describe("createBuilderDataSource", () => {
       questsUrl: QUESTS_URL,
       hideoutUrl: HIDEOUT_URL,
       mapsUrl: MAPS_URL,
+      siteUrl: SITE_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl: up.fetchImpl,
       priceTtlMs: 0,
@@ -134,6 +138,7 @@ describe("createBuilderDataSource", () => {
       questsUrl: QUESTS_URL,
       hideoutUrl: HIDEOUT_URL,
       mapsUrl: MAPS_URL,
+      siteUrl: SITE_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl,
       priceTtlMs: 0,
@@ -164,6 +169,7 @@ describe("createBuilderDataSource", () => {
       questsUrl: QUESTS_URL,
       hideoutUrl: HIDEOUT_URL,
       mapsUrl: MAPS_URL,
+      siteUrl: SITE_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl,
       fetchedAtStore: { get: () => null, set: (at) => stored.push(at) },
@@ -180,6 +186,7 @@ describe("createBuilderDataSource", () => {
       questsUrl: QUESTS_URL,
       hideoutUrl: HIDEOUT_URL,
       mapsUrl: MAPS_URL,
+      siteUrl: SITE_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl: up.fetchImpl,
     });
@@ -197,6 +204,7 @@ describe("createBuilderDataSource", () => {
       questsUrl: QUESTS_URL,
       hideoutUrl: HIDEOUT_URL,
       mapsUrl: MAPS_URL,
+      siteUrl: SITE_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl: up.fetchImpl,
     });
@@ -229,6 +237,7 @@ describe("createBuilderDataSource", () => {
       questsUrl: QUESTS_URL,
       hideoutUrl: HIDEOUT_URL,
       mapsUrl: MAPS_URL,
+      siteUrl: SITE_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl,
       priceTtlMs: 0,
@@ -253,6 +262,7 @@ describe("createBuilderDataSource", () => {
       questsUrl: QUESTS_URL,
       hideoutUrl: HIDEOUT_URL,
       mapsUrl: MAPS_URL,
+      siteUrl: SITE_URL,
       itemsUrl: ITEMS_URL,
     });
     expect(await source.snapshot()).toEqual(up.snapshot);
@@ -267,6 +277,7 @@ describe("createBuilderDataSource ammo", () => {
       questsUrl: QUESTS_URL,
       hideoutUrl: HIDEOUT_URL,
       mapsUrl: MAPS_URL,
+      siteUrl: SITE_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl,
     });
@@ -304,6 +315,7 @@ describe("createBuilderDataSource quests", () => {
       questsUrl: QUESTS_URL,
       hideoutUrl: HIDEOUT_URL,
       mapsUrl: MAPS_URL,
+      siteUrl: SITE_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl: (input) => {
         calls.push(urlOf(input));
@@ -330,6 +342,7 @@ describe("createBuilderDataSource hideout", () => {
       questsUrl: QUESTS_URL,
       hideoutUrl: HIDEOUT_URL,
       mapsUrl: MAPS_URL,
+      siteUrl: SITE_URL,
       itemsUrl: ITEMS_URL,
       ...(options.priceTtlMs === undefined ? {} : { priceTtlMs: options.priceTtlMs }),
       ...(options.worker === undefined ? {} : { createPriceWorker: () => options.worker! }),
@@ -409,6 +422,7 @@ describe("staticBuilderDataSource", () => {
       questsUrl: QUESTS_URL,
       hideoutUrl: HIDEOUT_URL,
       mapsUrl: MAPS_URL,
+      siteUrl: SITE_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl,
     });
@@ -416,6 +430,29 @@ describe("staticBuilderDataSource", () => {
     await source.maps();
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(fetchImpl).toHaveBeenCalledWith(MAPS_URL, expect.anything());
+  });
+
+  it("does the same with site data, which the SPA's source loads once", async () => {
+    const data = await fixtureSiteData();
+    const { snapshot, prices } = await fixtureSnapshot();
+    const none = staticBuilderDataSource(snapshot, prices);
+    await expect(none.site()).rejects.toThrow("This data source was given no site data");
+    expect(await (await fixtureBuilderData()).site()).toEqual(data);
+    const fetchImpl = vi.fn(() => Promise.resolve(json(data)));
+    const source = createBuilderDataSource({
+      snapshotUrl: SNAPSHOT_URL,
+      ammoUrl: AMMO_URL,
+      questsUrl: QUESTS_URL,
+      hideoutUrl: HIDEOUT_URL,
+      mapsUrl: MAPS_URL,
+      siteUrl: SITE_URL,
+      itemsUrl: ITEMS_URL,
+      fetchImpl,
+    });
+    expect(await source.site()).toEqual(data);
+    await source.site();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledWith(SITE_URL, expect.anything());
   });
 
   it("does the same with hideout data and its prices", async () => {
@@ -545,6 +582,7 @@ describe("requestPricesFromWorker", () => {
       questsUrl: QUESTS_URL,
       hideoutUrl: HIDEOUT_URL,
       mapsUrl: MAPS_URL,
+      siteUrl: SITE_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl: up.fetchImpl,
       createPriceWorker: () => w.worker,

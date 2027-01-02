@@ -30,6 +30,16 @@ export const isChosen = (chosen: Chosen | null, group: string, { kind, key }: Na
   chosen.key === key &&
   (chosen.kind !== "craft" || chosen.group === group);
 
+/** The same, in a group that has it now: a craft can change groups when prices arrive. */
+export function regrouped(groups: readonly ListGroup[], chosen: Chosen): Chosen {
+  if (chosen.kind !== "craft") return chosen;
+  const isThere = groups.some(({ id, entries }) =>
+    entries.some((entry) => isChosen(chosen, id, entry)),
+  );
+  const row = isThere ? null : findRow(groups, chosen);
+  return row === null ? chosen : { ...chosen, group: row.group };
+}
+
 /** The first group a row is in, and how many rows come before it. */
 export function findRow(
   groups: readonly ListGroup[],

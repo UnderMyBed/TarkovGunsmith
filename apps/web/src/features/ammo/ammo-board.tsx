@@ -19,12 +19,15 @@ import { useAmmoBoard, type AmmoBoardState } from "./use-ammo-board.js";
 /** The page once its data is in: what you shoot and at whom, the best round for it, and the rest. */
 export function AmmoBoard({
   data,
+  caliber,
   title,
 }: {
   data: AmmoData;
+  /** The caliber the page's address names. */
+  caliber?: string | undefined;
   title: RefObject<HTMLHeadingElement | null>;
 }) {
-  const board = useAmmoBoard(data);
+  const board = useAmmoBoard(data, caliber);
   const goTo = useGoToRow();
   const target = targetOf(board.armor, data, board.condition);
   const details = board.open && (

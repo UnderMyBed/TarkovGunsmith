@@ -4,6 +4,7 @@ import {
   buildHideoutData,
   buildMapData,
   buildQuestData,
+  buildSiteData,
   createTarkovClient,
   fetchAmmoDocuments,
   fetchMapDocuments,
@@ -17,8 +18,10 @@ import {
   type HideoutData,
   type MapData,
   type QuestData,
+  type SiteData,
 } from "@tarkov/data";
 import { upstreamFixtureBody } from "../../e2e/upstream-fixtures.js";
+import { shortName } from "../features/quests/book.js";
 
 /** A client that answers from the committed captures (`packages/tarkov-data/src/__fixtures__/`). */
 function capturedClient(mode: GameMode = "pvp") {
@@ -64,4 +67,16 @@ export async function capturedMapData(): Promise<MapData> {
     await fetchMapDocuments(capturedClient),
     "fixtures",
   );
+}
+
+/** The site's numbers the fixture deploy serves, counted from the same files. */
+export async function capturedSiteData(): Promise<SiteData> {
+  const files = {
+    snapshot: (await capturedBuilderData()).snapshot,
+    ammo: await capturedAmmoData(),
+    quests: await capturedQuestData(),
+    hideout: await capturedHideoutData(),
+    maps: await capturedMapData(),
+  };
+  return buildSiteData(files, shortName);
 }

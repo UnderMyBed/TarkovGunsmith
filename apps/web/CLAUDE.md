@@ -63,6 +63,7 @@ Each folder's own comments explain how it works. This is where things are, and t
 
 | Feature                      | Where (`src/features/`)         | Rule to keep                                                                                                            |
 | ---------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Home, `/`                    | `home/`                         | It shows what other pages know: their rules are used, never written again. Each block loads and fails alone.            |
 | Your builds, `/builds`       | `builds/`                       | One `localStorage` entry per build. Opening a build writes nothing; every edit is saved as it is made.                  |
 | Build page, `/builds/:id`    | `builder/bench/`                | `bench.tsx` composes, the `.ts` files hold the rules. It is designed against the 24-part M4A1 in `src/test/m4a1-24.ts`. |
 | Auto build, `?view=auto`     | `builder/auto-build/`           | The solver runs in a Web Worker. A build's price is the one the build page shows for it.                                |
@@ -92,7 +93,7 @@ Each server writes wrangler's full debug log (every level, unlike its terminal o
 **No spec may depend on a live third party.** Game data is served from the captures in `packages/tarkov-data/src/__fixtures__/`, not from `json.tarkov.dev`:
 
 - Import `test` / `expect` from `./upstream.js`, never from `@playwright/test`. That module intercepts the browser's upstream calls, stubs the `assets.tarkov.dev` image CDN, and **fails the test** on any other live host the page reaches, naming the URL.
-- The build generates the Builder snapshot (`/data/builder-snapshot.json`, `/data/builder-prices.json`), the ammo data (`/data/ammo.json`), the quest data (`/data/quests.json`), the hideout data (`/data/hideout.json`) and the map data (`/data/maps.json`) from the same captures — `scripts/builder-snapshot.ts`, `TARKOV_SNAPSHOT_SOURCE` defaulting to `fixtures`. The SPA and the OG Pages Functions read it, so neither reaches upstream for it. See `docs/operations/builder-snapshot.md`.
+- The build generates the Builder snapshot (`/data/builder-snapshot.json`, `/data/builder-prices.json`), the ammo data (`/data/ammo.json`), the quest data (`/data/quests.json`), the hideout data (`/data/hideout.json`), the map data (`/data/maps.json`) and the site's numbers (`/data/site.json`) from the same captures — `scripts/builder-snapshot.ts`, `TARKOV_SNAPSHOT_SOURCE` defaulting to `fixtures`. The SPA and the OG Pages Functions read it, so neither reaches upstream for it. See `docs/operations/builder-snapshot.md`.
 - Google Fonts is the one allowed live host — the font tests below assert the real `<link>` resolves.
 - Because the data is fixed, assertions are exact. `expect(rows).toBeGreaterThan(50)` against whatever upstream shipped that morning is not a contract; derive the number from the capture (`fixtureItemCount`) or from the shared constants in `upstream.ts`.
 

@@ -32,16 +32,16 @@ afterEach(() => {
   localStorage.clear();
 });
 
-async function open(quests = data) {
-  const { router } = await renderRoute("/quests", { builderData: sourceOf(quests) });
+async function open(quests = data, search = "") {
+  const { router } = await renderRoute(`/quests${search}`, { builderData: sourceOf(quests) });
   await screen.findByRole("searchbox", { name: "Search all quests" });
   return Object.assign(userEvent.setup(), { router });
 }
 /** As the design's player: twenty quests, level 26, every trader at LL2. */
-async function openAsPlayer(log: Parameters<typeof setTestQuestLog>[0] = {}) {
+async function openAsPlayer(log: Parameters<typeof setTestQuestLog>[0] = {}, search = "") {
   setTestProfile(LL2_PROFILE);
   setTestQuestLog({ ...DESIGN_QUEST_LOG, ...log });
-  return open();
+  return open(data, search);
 }
 const list = () => within(screen.getByRole("region", { name: "Quests" }));
 const row = (name: string) =>
@@ -503,5 +503,46 @@ describe("data that doesn't load", () => {
     await renderRoute("/quests", { builderData: { ...sourceOf(data), quests } });
     expect(await screen.findByRole("button", { name: "Reload" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+});
+
+describe("from a link", () => {
+  it("opens the quest on the map it names, and goes to its row", async () => {
+    await openAsPlayer({}, "?quest=reserve-expert&map=reserve");
+    expect(chip("Reserve 5")).toHaveAttribute("aria-pressed", "true");
+    expect(row("Reserve Expert")).toHaveAttribute("aria-pressed", "true");
+    expect(details().getByRole("heading", { name: "Reserve Expert" })).toBeInTheDocument();
+    await waitFor(() => expect(row("Reserve Expert")).toHaveFocus());
+  });
+
+  it("opens the quest under its row on a phone", async () => {
+    await inPhone(async () => {
+      await openAsPlayer({}, "?quest=the-extortionist");
+      expect(row("The Extortionist")).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByRole("button", { name: "Mark done" })).toBeInTheDocument();
+    });
+  });
+
+  it("wins over what was kept for the visit, and can be followed on the page", async () => {
+    const user = await openAsPlayer();
+    await user.click(chip("Reserve 5"));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Trader" }), "Jaeger");
+    const follow = (search: { quest?: string; map?: string }) =>
+      act(() => user.router.navigate({ to: "/quests", search }));
+    await follow({ quest: "the-extortionist", map: "customs" });
+    expect(chip("Customs 8")).toHaveAttribute("aria-pressed", "true");
+    expect(details().getByRole("heading", { name: "The Extortionist" })).toBeInTheDocument();
+    await follow({ map: "reserve" });
+    expect(chip("Reserve 5")).toHaveAttribute("aria-pressed", "true");
+    await follow({ quest: "the-extortionist", map: "reserve" });
+    expect(chip("All maps 20")).toHaveAttribute("aria-pressed", "true");
+    expect(details().getByRole("heading", { name: "The Extortionist" })).toBeInTheDocument();
+  });
+
+  it("opens as ever when what it names isn't there", async () => {
+    await openAsPlayer({}, "?quest=no-such-quest&map=no-such-map");
+    expect(chip("Customs 8")).toHaveAttribute("aria-pressed", "true");
+    expect(details().getByRole("heading", { name: "The Extortionist" })).toBeInTheDocument();
+    expect(document.body).toHaveFocus();
   });
 });

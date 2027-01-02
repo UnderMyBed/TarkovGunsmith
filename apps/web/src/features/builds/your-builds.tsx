@@ -4,7 +4,7 @@ import type { PriceGate } from "@tarkov/data";
 import { Button, Input, cn, focusRing } from "@tarkov/ui";
 import { useQuestName } from "../builder/quest-names.js";
 import { caliberName } from "./calibers.js";
-import { savedCard, type GameData } from "./build-figures.js";
+import { buildName, savedCard, type GameData } from "./build-figures.js";
 import { GunPicture } from "./gun-picture.js";
 import { openBuild } from "./open-build.js";
 import {
@@ -61,12 +61,12 @@ export function YourBuilds({
             <li key={build.id}>
               {isDeleted ? (
                 <DeletedCard
-                  name={nameOf(game, build)}
+                  name={buildName(game, build)}
                   onUndo={() => {
                     if (!storeBuild(build.id, build)) return onRefused();
                     setDeleted((all) => all.filter((d) => d.id !== build.id));
                     setRestored(build.id);
-                    setSaid(`${nameOf(game, build)} is back.`);
+                    setSaid(`${buildName(game, build)} is back.`);
                   }}
                 />
               ) : (
@@ -97,14 +97,6 @@ export function YourBuilds({
       )}
     </section>
   );
-}
-
-/** What a build is called: its own name, or its gun's. */
-function nameOf(game: GameData, { build }: Pick<SavedBuild, "build">): string {
-  const name = "name" in build ? build.name : undefined;
-  if (name) return name;
-  const weapon = game.weapons.get(build.weaponId);
-  return weapon === undefined ? "Unnamed build" : `${weapon.shortName} build`;
 }
 
 function SavedCard({
@@ -148,7 +140,7 @@ function SavedCard({
     () => (weapon === undefined ? null : savedCard(game, gate, weapon, opened.build, questName)),
     [game, gate, weapon, opened, questName],
   );
-  const name = nameOf(game, saved);
+  const name = buildName(game, saved);
   const edit = {
     weaponId: opened.build.weaponId,
     attachments: opened.build.attachments,

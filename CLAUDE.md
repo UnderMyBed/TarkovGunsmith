@@ -11,7 +11,8 @@ A modern, AI-first rebuild of the defunct [TarkovGunsmith](https://github.com/Xe
 >
 > `/` `/builds` `/builds/:id` `/ammo` `/quests` `/hideout` `/maps` `/profile` `/builder/:id` `/builder/compare` `/builder/compare/:pairId`
 >
-> `/builds` lists the player's builds, kept in their browser, and starts new ones; `/builds/:id`
+> `/` puts the other pages together: the next raid, what to keep, the hideout and the player's builds,
+> or how to start. `/builds` lists the player's builds, kept in their browser, and starts new ones; `/builds/:id`
 > edits one, with a Buy list and a Gunsmith quest check that finds a build that passes, and gives
 > Auto build a page of its own at `?view=auto`; `/builder/:id` is a shared build to look at;
 > `/ammo` ranks the rounds of a gun by hits to kill through an armor and names the best one to buy;
@@ -40,7 +41,7 @@ A serverless, edge-hosted, free-to-host web app on the Cloudflare ecosystem. Bui
 
 - **Frontend:** Vite + React + TypeScript SPA → Cloudflare Pages
 - **Edge backend:** One Cloudflare Worker (`builds-api` for KV-backed share URLs)
-- **Data:** [`json.tarkov.dev`](https://json.tarkov.dev/endpoints) (community JSON API). The GraphQL API this project was built on went down in July 2026 ([the-hideout/tarkov-api#474](https://github.com/the-hideout/tarkov-api/issues/474)) and tarkov.dev itself now runs on the JSON API. The Builder, Ammo, Quests, Hideout and Maps read snapshots of it generated at build time ([ADR-0004](docs/adr/0004-builder-snapshot.md)).
+- **Data:** [`json.tarkov.dev`](https://json.tarkov.dev/endpoints) (community JSON API). The GraphQL API this project was built on went down in July 2026 ([the-hideout/tarkov-api#474](https://github.com/the-hideout/tarkov-api/issues/474)) and tarkov.dev itself now runs on the JSON API. Every page reads snapshots of it generated at build time ([ADR-0004](docs/adr/0004-builder-snapshot.md)).
 - **Math:** Pure-TS ballistics package, runs client-side
 - **UI:** Tailwind v4 + shadcn/ui, dark-first
 

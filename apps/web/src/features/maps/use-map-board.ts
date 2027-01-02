@@ -63,8 +63,11 @@ const closed = (look: Look): Look => ({
   selection: null,
 });
 
-/** The page's state, what it shows for it, and everything a press can change. */
-export function useMapBoard(data: MapData, questData: QuestData) {
+/**
+ * The page's state, what it shows for it, and everything a press can change. It starts on the map
+ * with the slug `link`, if there is one, so mount it again for another.
+ */
+export function useMapBoard(data: MapData, questData: QuestData, link: string | undefined) {
   const { gate, profile, hasProfile } = usePlayerProfile();
   const { progress: log } = useQuestProgress();
   const isPhone = useMediaQuery(PHONE_QUERY);
@@ -79,7 +82,12 @@ export function useMapBoard(data: MapData, questData: QuestData) {
     setKept(change);
     keepChoices(change);
   };
-  const [slug, setSlug] = useState(() => firstMap(data.maps, counts, kept.map));
+  const [linked] = useState(() => data.maps.find((one) => one.slug === link)?.slug);
+  // Following a link is picking its map.
+  useEffect(() => {
+    if (linked !== undefined) keepChoices((now) => ({ ...now, map: linked }));
+  }, [linked]);
+  const [slug, setSlug] = useState(() => firstMap(data.maps, counts, linked ?? kept.map));
   const [order] = useState(() => chipOrder(data.maps, counts));
   const map = data.maps.find((one) => one.slug === slug)!;
   const { drawing } = map;

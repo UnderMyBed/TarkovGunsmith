@@ -26,6 +26,8 @@ import { formatRub, pricesStatus, type PricesStatus } from "../builder/build-pri
 import { shownErgonomics } from "../builder/ergonomics.js";
 import { oneDecimal } from "../builder/figures.js";
 import type { QuestName } from "../builder/quest-names.js";
+import { track } from "../../observability/track.js";
+import { createBuild, type SavedBuild } from "./saved-builds.js";
 
 /** The game data the cards read, priced as far as prices are in. */
 export interface GameData {
@@ -62,6 +64,25 @@ export function useGameData(): {
     [snapshot.data, weapons, catalog, presets, asOf, pricesError],
   );
   return { game, error: snapshot.error, retry: () => void snapshot.refetch() };
+}
+
+/** What a build is called: its own name, or its gun's. */
+export function buildName(
+  game: Pick<GameData, "weapons">,
+  { build }: Pick<SavedBuild, "build">,
+): string {
+  const name = "name" in build ? build.name : undefined;
+  if (name) return name;
+  const weapon = game.weapons.get(build.weaponId);
+  return weapon === undefined ? "Unnamed build" : `${weapon.shortName} build`;
+}
+
+/** Starts a build of a gun as it is sold, and gives its id. `null` when it can't be stored. */
+export function createStockBuild(game: GameData, weapon: WeaponListItem): string | null {
+  const stock = game.presets[weapon.id]?.find((p) => p.isDefault);
+  const id = createBuild({ weaponId: weapon.id, attachments: stock?.attachments ?? {} });
+  if (id !== null) track("weapon_selected", { weaponId: weapon.id });
+  return id;
 }
 
 /** What a card says about a build. */
