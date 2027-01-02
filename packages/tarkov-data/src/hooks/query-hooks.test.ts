@@ -15,7 +15,7 @@
 // top-of-array comment.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { onlineManager } from "@tanstack/react-query";
-import { renderHook, waitFor, act } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { withTarkovProvider, withQueryClient } from "../__test-utils__/query-wrapper.js";
 import { fixtureClient } from "../__fixtures__/client.js";
 import type { BuildV1 } from "../build-schema.js";
@@ -430,7 +430,10 @@ const validPair: BuildPairV1 = {
   right: null,
 };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("useLoadBuild", () => {
   it("resolves with the loaded (and version-upgraded) build under ['build', id]", async () => {
