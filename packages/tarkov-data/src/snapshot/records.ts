@@ -11,7 +11,7 @@ import { defaultAmmoSchema, type SnapshotDefaultAmmo } from "../queries/weaponLi
 
 /**
  * What the strict generators share: reading the upstream documents record by record, and
- * collecting everything wrong with them. Used by the Builder snapshot and the ammo data.
+ * collecting everything wrong with them.
  */
 
 /** The translated upstream documents a snapshot is built from. */
@@ -74,6 +74,13 @@ export function propertiesTypeOf(item: unknown): string | undefined {
     ?.propertiesType;
   return typeof type === "string" ? type : undefined;
 }
+
+/** The items that are money. */
+export const CURRENCIES: Readonly<Record<string, "RUB" | "USD" | "EUR">> = {
+  "5449016a4bdc2d6f028b456f": "RUB",
+  "5696686a4bdc2da3298b456a": "USD",
+  "569668774bdc2da2298b4568": "EUR",
+};
 
 /** Code-unit order, independent of the build machine's locale. */
 export const compareStrings = (a: string, b: string): number => Number(a > b) - Number(a < b);

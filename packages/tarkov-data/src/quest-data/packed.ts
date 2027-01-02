@@ -1,3 +1,4 @@
+import { fullWiki, lean, shortWiki } from "../snapshot/lean.js";
 import type {
   Quest,
   QuestData,
@@ -70,18 +71,6 @@ const USUAL_QUEST = {
   given: [],
 } as const;
 
-const WIKI = "https://escapefromtarkov.fandom.com/wiki/";
-
-/** The value without the fields that are at their usual one. */
-function lean<T extends object>(value: T, usual: Readonly<Record<string, unknown>>): Partial<T> {
-  return Object.fromEntries(
-    Object.entries(value).filter(
-      ([key, field]) =>
-        !Object.hasOwn(usual, key) || JSON.stringify(field) !== JSON.stringify(usual[key]),
-    ),
-  ) as Partial<T>;
-}
-
 /** The quest data as it is served. Loses nothing: {@link unpackQuestData} gives it back. */
 export function packQuestData(data: QuestData): PackedQuestData {
   const ids = Object.keys(data.items);
@@ -109,7 +98,7 @@ export function packQuestData(data: QuestData): PackedQuestData {
       lean<PackedQuest>(
         {
           ...quest,
-          wiki: quest.wiki.startsWith(WIKI) ? quest.wiki.slice(WIKI.length) : quest.wiki,
+          wiki: shortWiki(quest.wiki),
           pools: quest.pools.map((pool) => ({ ...pool, quests: pool.quests.map(questRef) })),
           steps: quest.steps.map((step) =>
             lean<PackedStep>(
@@ -162,7 +151,7 @@ export function unpackQuestData(packed: PackedQuestData): QuestData {
       const rewards = { ...USUAL_REWARDS, ...quest.rewards } as PackedRewards;
       return {
         ...quest,
-        wiki: /^(https:\/\/|$)/.test(quest.wiki) ? quest.wiki : WIKI + quest.wiki,
+        wiki: fullWiki(quest.wiki),
         pools: quest.pools.map((pool) => ({ ...pool, quests: pool.quests.map(slugAt) })),
         steps: quest.steps.map((short): QuestStep => {
           const step = { ...USUAL_STEP, ...short } as PackedStep;
