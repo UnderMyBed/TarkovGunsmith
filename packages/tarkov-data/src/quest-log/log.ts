@@ -1,3 +1,5 @@
+import { counts, isNewerVersion, isRecord, parseJson } from "../hooks/stored-json.js";
+
 /** The side a player is on: some quests are only for one. */
 export type Faction = "USEC" | "BEAR";
 
@@ -26,18 +28,6 @@ export const EMPTY_QUEST_LOG: QuestLog = {
   heldDone: [],
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-function parseJson(raw: string | null): unknown {
-  if (raw === null) return null;
-  try {
-    return JSON.parse(raw) as unknown;
-  } catch {
-    return null;
-  }
-}
-
 const slugs = (value: unknown): string[] =>
   Array.isArray(value)
     ? [...new Set(value.filter((s): s is string => typeof s === "string" && s !== ""))]
@@ -55,11 +45,7 @@ export function toQuestLog(value: unknown): QuestLog | null {
     faction: faction === "USEC" || faction === "BEAR" ? faction : null,
     active: slugs(active),
     failed: slugs(failed),
-    progress: Object.fromEntries(
-      Object.entries(isRecord(progress) ? progress : {}).filter(
-        (step): step is [string, number] => Number.isSafeInteger(step[1]) && Number(step[1]) > 0,
-      ),
-    ),
+    progress: Object.fromEntries(counts(progress)),
     heldDone: slugs(heldDone),
   };
 }
@@ -69,8 +55,5 @@ export function parseQuestLog(raw: string | null): QuestLog | null {
   return toQuestLog(parseJson(raw));
 }
 
-/** Whether a later version of the site wrote `raw`. Writing over it would lose what that added. */
-export function isNewerQuestLog(raw: string | null): boolean {
-  const value = parseJson(raw);
-  return isRecord(value) && typeof value["version"] === "number" && value["version"] > 1;
-}
+/** Whether a later version of the site wrote `raw`. */
+export const isNewerQuestLog = isNewerVersion;
