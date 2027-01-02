@@ -105,6 +105,40 @@ describe("the Crafts list", () => {
     expect(list(again)).toEqual(groups);
   });
 
+  it("never takes a trader's price for the market's", () => {
+    const wires = itemId("Bundle of wires");
+    const cord = itemId("Power cord");
+    const prices = {
+      ...PRICES,
+      items: {
+        ...PRICES.items,
+        [wires]: [null, null, null] as const,
+        [cord]: [1, null, 50] as const,
+      },
+    };
+    const view = see({ prices });
+    const sum = craftSum(view, craft("Bundle of wires"));
+    expect(sum).toMatchObject({ lacksFleaPrice: true, sale: { trader: "mechanic" } });
+    expect(sum.profitRUB).toBe(8 * 3_256 - 2);
+    const groups = list(view);
+    expect(groups[0]).toEqual([
+      "Best to start in each station",
+      "Capacitors ×6",
+      "Emergency Water Ration ×2",
+    ]);
+    // After every craft whose profit is the market’s, and before those with none to show.
+    expect(groups.find(([title]) => title === "Also possible")?.slice(-3)).toEqual([
+      "Bundle of wires ×8",
+      "Power cord ×2",
+      "Corrugated hose ×2",
+    ]);
+    expect(craftDetails(view, craft("Bundle of wires")).few).toBe(
+      "No flea price, so this is what Mechanic pays.",
+    );
+    const shut = see({ prices, gate: { ...DESIGN_GATE, flea: false } });
+    expect(craftSum(shut, craft("Bundle of wires")).lacksFleaPrice).toBe(false);
+  });
+
   it("puts what waits for a quest after what waits for a level", () => {
     const locked = list(see()).at(-1)!;
     expect(locked.slice(-2)).toEqual([

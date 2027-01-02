@@ -1,5 +1,7 @@
 import {
+  FLEA_FEE_RATE,
   fleaPriceFromTuple,
+  STATION,
   traderOfferGate,
   type HideoutItem,
   type PriceTable,
@@ -111,14 +113,21 @@ export function fleaFee(basePrice: number, priceRUB: number, count: number): num
   const under = Math.log10(worth / price);
   const over = -under;
   return (
-    worth * 0.05 * 4 ** (price < worth ? under ** 1.08 : under) +
-    price * 0.05 * 4 ** (price < worth ? over : over ** 1.08)
+    worth * FLEA_FEE_RATE * 4 ** (price < worth ? under ** 1.08 : under) +
+    price * FLEA_FEE_RATE * 4 ** (price < worth ? over : over ** 1.08)
   );
 }
 
 /** What is left of the fee with the Intelligence Center at level 3, which takes 30% off. */
 const feeShare = (player: HideoutPlayer): number =>
-  levelOf(player, "intelligence-center") >= 3 ? 0.7 : 1;
+  levelOf(player, STATION.intelligenceCenter) >= 3 ? 0.7 : 1;
+
+/** Whether the player could sell an item on the flea, and nobody knows for how much. */
+export function lacksFleaPrice(market: Market, id: string): boolean {
+  const item = market.book.data.items[id];
+  if (item === undefined || market.prices === null) return false;
+  return fleaAccess(market, item).state === "open" && typeof fleaPrice(market, id) !== "number";
+}
 
 /** Where `count` of an item sells best. `null` when nobody takes it, or while prices aren't known. */
 export function bestSale(market: Market, id: string, count: number): Sale | null {

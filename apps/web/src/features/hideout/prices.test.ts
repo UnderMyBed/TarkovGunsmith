@@ -146,6 +146,19 @@ describe("selling", () => {
     expect(bestSale(see(), itemId(drill), 1)).toMatchObject({ trader: "mechanic" });
   });
 
+  it("weighs the flea's price after its fee", () => {
+    // Mechanic pays 1,100. A listing at 1,300 is more, and less once the flea has its share.
+    const at = (listing: number) => {
+      const items = {
+        ...PRICES.items,
+        [itemId("Capacitors")]: [listing, null, 45] as const,
+      };
+      return bestSale(see({ prices: { ...PRICES, items } }), itemId("Capacitors"), 1);
+    };
+    expect(at(1_300)).toMatchObject({ trader: "mechanic", priceRUB: 1_100 });
+    expect(at(1_500)).toMatchObject({ trader: null, priceRUB: 1_500 });
+  });
+
   it("isn't known without prices, and isn't there when nobody takes it", () => {
     expect(bestSale(see({ prices: null }), itemId("Capacitors"), 6)).toBeNull();
     expect(bestSale(see(), itemId("Station 14-4 KORD Arshavin K. pass (Restored)"), 1)).toBeNull();

@@ -68,10 +68,15 @@ function partOf(view: HideoutView, { part, purchase: found }: CraftPart) {
   };
 }
 
-function noProfitText(view: HideoutView, { unbuyable, unpriced }: CraftSum): string {
+function noProfitText(
+  view: HideoutView,
+  { unbuyable, unpriced, lacksFleaPrice }: CraftSum,
+): string {
   if (view.prices === null) return "No prices right now, so there’s no profit to show";
   if (unbuyable.length > 0) return "You can’t buy all the parts, so there’s no profit to show";
-  if (unpriced.length === 0) return "It can’t be sold";
+  if (unpriced.length === 0) {
+    return lacksFleaPrice ? "No flea price, so there’s no profit to show" : "It can’t be sold";
+  }
   const names = unpriced.map(({ part }) => itemName(view, part.item));
   return `No price for ${listed(names, 2)}, so there’s no profit to show`;
 }
@@ -106,13 +111,22 @@ function sumLines(view: HideoutView, craft: HideoutCraft, sum: CraftSum): SumLin
   ];
 }
 
+/** What to know of the price it sells at, or "". */
+function saleWarning(view: HideoutView, { makes }: HideoutCraft, sum: CraftSum): string {
+  const { sale, lacksFleaPrice, profitRUB } = sum;
+  if (lacksFleaPrice && sale?.trader && profitRUB !== null) {
+    return `No flea price, so this is what ${traderName(view.book, sale.trader)} pays.`;
+  }
+  const offers = view.prices?.items[makes.item]?.[2] ?? null;
+  if (sale?.trader !== null || offers === null || offers >= FEW_OFFERS) return "";
+  return `Only ${plural(offers, "offer")} on the flea when this was checked, so the price may not hold.`;
+}
+
 /** Everything the page says about one craft. */
 export function craftDetails(view: HideoutView, craft: HideoutCraft): CraftDetails {
   const { station, level, seconds, makes } = craft;
   const sum = craftSum(view, craft);
   const wanted = wantedFor(view, makes.item);
-  const offers = view.prices?.items[makes.item]?.[2] ?? null;
-  const isThin = sum.sale?.trader === null && offers !== null && offers < FEW_OFFERS;
   return {
     name: craftName(view, craft),
     about: `${stationName(view.book, station)} level ${level}, ${duration(seconds)}`,
@@ -120,8 +134,6 @@ export function craftDetails(view: HideoutView, craft: HideoutCraft): CraftDetai
     wanted: wanted === "" ? "" : `You still need ${wanted}.`,
     parts: sum.parts.map((part) => partOf(view, part)),
     sum: sumLines(view, craft, sum),
-    few: isThin
-      ? `Only ${plural(offers, "offer")} on the flea when this was checked, so the price may not hold.`
-      : "",
+    few: saleWarning(view, craft, sum),
   };
 }

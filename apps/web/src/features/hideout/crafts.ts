@@ -3,7 +3,14 @@ import { listed, quoted } from "../text/words.js";
 import { upgradeName } from "./book.js";
 import type { HideoutView } from "./needs.js";
 import { levelOf, type HideoutPlayer } from "./player.js";
-import { bestSale, purchase, type Market, type Purchase, type Sale } from "./prices.js";
+import {
+  bestSale,
+  lacksFleaPrice,
+  purchase,
+  type Market,
+  type Purchase,
+  type Sale,
+} from "./prices.js";
 
 /** What keeps a craft from being started, station first. */
 export type CraftState = "ready" | "level" | "quest" | "questItem";
@@ -39,6 +46,8 @@ export interface CraftSum {
   /** Of the parts used up that have a price. Ones handed back cost nothing. */
   readonly costRUB: number;
   readonly sale: Sale | null;
+  /** Whether the flea would take it, at a price not known, so that `sale` is only a trader's. */
+  readonly lacksFleaPrice: boolean;
   /** `null` unless every part has a price and somebody buys the product. */
   readonly profitRUB: number | null;
 }
@@ -61,6 +70,7 @@ export function craftSum(market: Market, { makes, parts }: HideoutCraft): CraftS
     unpriced,
     costRUB,
     sale,
+    lacksFleaPrice: lacksFleaPrice(market, makes.item),
     profitRUB: isKnown ? sale.priceRUB - sale.feeRUB - costRUB : null,
   };
 }

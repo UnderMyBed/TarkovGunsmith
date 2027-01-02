@@ -34,8 +34,8 @@ export function craftStations({ book }: HideoutView): readonly { slug: string; n
 export const CRAFT_LIMIT = 24;
 
 /**
- * The Crafts list, most profit first. One with no profit to show comes after the others, by
- * station, so that without prices the order is still the same each time.
+ * The Crafts list, most profit first. Those whose flea price isn't known come after the others,
+ * and then those with no profit to show, by station, so that without prices the order is still the same each time.
  */
 export function craftGroups(view: HideoutView, choice: CraftChoice): readonly ListGroup[] {
   const { book } = view;
@@ -47,12 +47,16 @@ export function craftGroups(view: HideoutView, choice: CraftChoice): readonly Li
   const crafts = book.data.crafts.filter(
     (craft) => (choice.station === null || craft.station === choice.station) && finds(craft),
   );
-  const profits = new Map(crafts.map((craft) => [craft, craftSum(view, craft).profitRUB]));
+  const sums = new Map(crafts.map((craft) => [craft, craftSum(view, craft)]));
   const states = new Map(crafts.map((craft) => [craft, craftState(view, craft)]));
-  const profit = (craft: HideoutCraft) => profits.get(craft) ?? null;
+  const profit = (craft: HideoutCraft) => sums.get(craft)?.profitRUB ?? null;
+  /** What a trader pays says little of an item whose flea price isn't known. */
+  const isSure = (craft: HideoutCraft) =>
+    profit(craft) !== null && sums.get(craft)?.lacksFleaPrice === false;
   const rank = ({ station }: HideoutCraft) => book.rank.get(station) ?? book.rank.size;
   const byStation = (a: HideoutCraft, b: HideoutCraft) => rank(a) - rank(b);
   const byProfit = (a: HideoutCraft, b: HideoutCraft) =>
+    Number(isSure(b)) - Number(isSure(a)) ||
     (profit(b) ?? -Number.MAX_VALUE) - (profit(a) ?? -Number.MAX_VALUE) ||
     byStation(a, b) ||
     a.level - b.level ||
@@ -79,7 +83,7 @@ export function craftGroups(view: HideoutView, choice: CraftChoice): readonly Li
   const inTime = ready.filter(({ seconds }) => seconds <= choice.seconds);
   const taken = new Set<string>();
   const best = inTime.filter((craft) => {
-    if (taken.has(craft.station) || (profit(craft) ?? 0) <= 0) return false;
+    if (taken.has(craft.station) || !isSure(craft) || (profit(craft) ?? 0) <= 0) return false;
     taken.add(craft.station);
     return true;
   });
