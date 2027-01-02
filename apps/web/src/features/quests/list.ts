@@ -1,10 +1,11 @@
 import type { Quest } from "@tarkov/data";
+import { isSearch } from "../text/search.js";
+import { plural } from "../text/words.js";
 import { mapName, traderName, traderRank } from "./book.js";
 import { placeOf, type QuestHold, type QuestPlace } from "./maps.js";
 import { missing } from "./needs.js";
-import { isSearch, matchQuest } from "./search.js";
+import { matchQuest } from "./search.js";
 import type { QuestState, QuestView } from "./view.js";
-import { plural } from "./words.js";
 
 export type QuestTab = "yours" | "canStart" | "locked" | "done";
 

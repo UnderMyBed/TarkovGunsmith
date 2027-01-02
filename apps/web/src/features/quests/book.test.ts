@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { fold, itemName, mapName, questBook, shortMapName, traderRank } from "./book.js";
+import { itemName, mapName, questBook, shortMapName, traderRank } from "./book.js";
 import { afterDone, makeData, makeQuest } from "./testing.js";
 
 const slugs = (quests: readonly { slug: string }[] | undefined) => quests?.map((q) => q.slug);
@@ -48,10 +48,4 @@ it("orders traders as the game does, with an unknown one last", () => {
     "lightkeeper",
     "new-one",
   ]);
-});
-
-it("folds case, punctuation and either kind of apostrophe away", () => {
-  expect(fold("  Pets Won't Need It - Part 1 ")).toBe("pets wont need it part 1");
-  expect(fold("won’t")).toBe("wont");
-  expect(fold(".*(")).toBe("");
 });

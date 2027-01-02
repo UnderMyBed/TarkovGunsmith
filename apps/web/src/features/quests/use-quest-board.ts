@@ -32,7 +32,7 @@ import {
 } from "./list.js";
 import { chosenMap, holdQuest, questMaps, type QuestHold } from "./maps.js";
 import type { QuestInput } from "./needs.js";
-import { isSearch } from "./search.js";
+import { isSearch } from "../text/search.js";
 import { setStepCount, stepCount } from "./steps.js";
 import { questView, type QuestState, type QuestView } from "./view.js";
 
