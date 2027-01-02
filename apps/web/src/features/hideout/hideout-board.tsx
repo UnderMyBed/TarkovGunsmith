@@ -111,13 +111,17 @@ export function HideoutBoardView({
                 Your level isn’t set, so everything counts as unlocked. Set it to see what you can
                 build, buy and craft.
               </ProfileNotice>
-              {part === "upgrades" ? (
+              {part === "upgrades" && board.isFinished && (
+                <p>Your hideout is finished. Every station is at its last level.</p>
+              )}
+              {part === "upgrades" && !board.isFinished && (
                 <ScopePicker
                   view={view}
                   scope={board.scope}
                   onPick={(value) => board.pickScope(value)}
                 />
-              ) : (
+              )}
+              {part === "crafts" && (
                 <AwayPicker
                   away={board.away}
                   station={board.station}
@@ -151,7 +155,7 @@ export function HideoutBoardView({
                   </Button>
                 </Card>
               )}
-              {part === "upgrades" && !isSearching && (
+              {part === "upgrades" && !isSearching && !board.isFinished && (
                 <ItemTilePanels board={board} onOpen={open} onDetails={toDetails} onRetry={retry}>
                   {inline ? details(true) : null}
                 </ItemTilePanels>

@@ -14,7 +14,7 @@ export const typedCount = (text: string): number => Number(text.replace(/\D/g, "
 
 /**
  * What each item's count was before its box was ticked, and before it was unticked, so that
- * ticking twice changes nothing. Kept while the page is open.
+ * ticking twice changes nothing. Kept until the item is counted or something is built.
  */
 export type TickMemory = Readonly<
   Record<string, { readonly under?: number; readonly over?: number }>

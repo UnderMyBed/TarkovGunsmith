@@ -61,6 +61,7 @@ export function useHideoutChanges(book: HideoutBook, gate: PriceGate) {
     setCount: ({ key }: ItemCount, next: (count: number) => number) => {
       const { log } = readHideoutLog();
       setHideoutLog(setItemCount(log, key, next(log.items[key] ?? 0)));
+      setMemory(({ [key]: _, ...others }) => others);
       setChange(null);
     },
     tick: ({ key, count }: ItemCount) => {

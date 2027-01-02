@@ -116,6 +116,15 @@ describe("on a first visit", () => {
     expect(localStorage.getItem("tg:player-profile")).toBeNull();
   });
 
+  it("is over for good with nothing to set, which is no progress of theirs", async () => {
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "Show my upgrades" }));
+    expect(localStorage.getItem("tg:hideout")).toBeNull();
+    cleanup();
+    await open();
+    expect(view("Upgrades")).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("is over once something is stored, as by an import", async () => {
     const user = await open();
     setLog(DESIGN_LOG);
@@ -144,6 +153,23 @@ describe("what the player picks", () => {
     expect(screen.getByRole("combobox")).toHaveDisplayValue("Lavatory");
     await user.click(view("Upgrades"));
     expect(goal()).toHaveDisplayValue(/^Bitcoin Farm 3/);
+  });
+
+  it("is all stations again when the one picked has no crafts any more", async () => {
+    setTestProfile(DESIGN_GATE);
+    setLog(DESIGN_LOG);
+    let data = DATA;
+    const builderData = { ...good, hideout: () => Promise.resolve(data) };
+    await renderRoute("/hideout", { builderData });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Crafts" }));
+    await user.selectOptions(screen.getByRole("combobox"), "Lavatory");
+    cleanup();
+    data = { ...DATA, crafts: DATA.crafts.filter(({ station }) => station !== "lavatory") };
+    await renderRoute("/hideout", { builderData });
+    await screen.findByRole("searchbox");
+    expect(screen.getByRole("combobox")).toHaveDisplayValue("All stations");
+    await waitFor(() => expect(rows("Crafts")).toContain("Bundle of wires ×8"));
   });
 
   it("can be a goal from the details, and no goal again", async () => {
@@ -195,6 +221,70 @@ describe("items", () => {
     expect(rows().indexOf("Vents level 3")).toBeLessThan(before.indexOf("Vents level 3"));
   });
 
+  it.each([
+    ["one tick", (user) => user.click(details().getByRole("checkbox", { name: /Car battery/ }))],
+    [
+      "one count",
+      (user) => user.click(screen.getByRole("button", { name: "One less Car battery" })),
+    ],
+    [
+      "one typed",
+      (user) => user.type(count("Car battery"), "{Backspace}4", { initialSelectionStart: 1 }),
+    ],
+  ] as [string, (user: ReturnType<typeof userEvent.setup>) => Promise<void>][])(
+    "keep the rows where they are after %s",
+    async (what, act) => {
+      // With 4 of them Vents is higher up, and with 3 lower down.
+      const has = what === "one count" ? "4 Car battery*" : "1 Car battery*";
+      const user = await openAsPlayer(
+        logOf(DESIGN_LEVELS, { ...DESIGN_LOG.items, ...counts(has) }),
+      );
+      await user.click(row("upgrade-vents-3"));
+      const before = rows();
+      await act(user);
+      expect(rows()).toEqual(before);
+      await user.click(row("upgrade-lavatory-3"));
+      expect(rows()).not.toEqual(before);
+    },
+  );
+
+  it("keep the details open that were there before anything was chosen", async () => {
+    const user = await openAsPlayer();
+    await user.click(details().getByRole("checkbox", { name: /Power cord/ }));
+    expect(details().getByRole("heading", { name: "Rest Space" })).toBeInTheDocument();
+    expect(row("upgrade-rest-space-3")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("forget what they were before a tick once they are counted, or something is built", async () => {
+    const user = await openAsPlayer();
+    const tick = () => details().getByRole("checkbox", { name: /Power cord/ });
+    await user.click(row("upgrade-rest-space-3"));
+    await user.click(tick());
+    await user.click(count("Power cord"));
+    await user.keyboard("3");
+    await user.click(tick());
+    expect(count("Power cord")).toHaveValue("5");
+    await user.click(tick());
+    expect(count("Power cord")).toHaveValue("3");
+
+    await user.click(row("upgrade-vents-3"));
+    await user.click(details().getByRole("checkbox", { name: /Car battery/ }));
+    await user.click(row("upgrade-defective-wall-4"));
+    await user.click(details().getByRole("button", { name: "Mark level 4 built" }));
+    await user.click(row("upgrade-vents-3"));
+    await user.click(details().getByRole("checkbox", { name: /Car battery/ }));
+    expect(count("Car battery")).toHaveValue("0");
+  });
+
+  it("show what is stored once the field is left", async () => {
+    const user = await openAsPlayer();
+    await user.click(row("upgrade-vents-3"));
+    await user.clear(count("Car battery"));
+    expect(count("Car battery")).toHaveValue("");
+    await user.tab();
+    expect(count("Car battery")).toHaveValue("0");
+  });
+
   it("stay above the list while they are open, had or not", async () => {
     const user = await openAsPlayer();
     await user.click(tiles("Find in raid").getByRole("button", { name: /^Car battery/ }));
@@ -223,6 +313,19 @@ describe("items", () => {
     expect(document.activeElement).toHaveTextContent(/^Capacitors/);
     expect(document.activeElement).toHaveAttribute("aria-pressed", "true");
   });
+
+  it("lead to a craft that takes longer than the picked time, with that time picked", async () => {
+    const user = await openAsPlayer();
+    await user.type(screen.getByRole("searchbox"), "ledx");
+    await user.click(list().getByRole("button", { name: /^LEDX/ }));
+    await user.click(
+      details()
+        .getAllByRole("button", { name: /^Medstation/ })
+        .at(-1)!,
+    );
+    expect(screen.getByRole("button", { name: "A day" })).toHaveAttribute("aria-pressed", "true");
+    expect(document.activeElement).toHaveTextContent(/^LEDX/);
+  });
 });
 
 describe("a change of level", () => {
@@ -249,6 +352,21 @@ describe("a change of level", () => {
     await user.click(within(message()).getByRole("button", { name: "Close" }));
     expect(screen.queryByLabelText("What changed")).not.toBeInTheDocument();
     expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("is told until the next count", async () => {
+    const user = await openAsPlayer();
+    const tell = async () => {
+      await user.click(row("upgrade-vents-3"));
+      await user.click(details().getByRole("button", { name: "Vents level 1" }));
+      expect(message()).toBeInTheDocument();
+    };
+    await tell();
+    await user.click(details().getAllByRole("checkbox")[0]!);
+    expect(screen.queryByLabelText("What changed")).not.toBeInTheDocument();
+    await user.click(details().getByRole("button", { name: "Vents level 2" }));
+    await user.click(screen.getByRole("button", { name: "One more Car battery" }));
+    expect(screen.queryByLabelText("What changed")).not.toBeInTheDocument();
   });
 
   it("down lowers what needs it, and keeps the details of that station", async () => {
@@ -297,7 +415,11 @@ describe("a hideout at either end", () => {
         .getAllByRole("heading")
         .map((el) => el.textContent),
     ).toEqual([`Finished ${DATA.stations.length}`]);
-    expect(tiles("Find in raid").getByText(/^Nothing\./)).toBeInTheDocument();
+    expect(
+      screen.getByText("Your hideout is finished. Every station is at its last level."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Find in raid" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     await user.click(view("Crafts"));
     expect(rows("Crafts").length).toBeGreaterThan(0);
   });
@@ -359,8 +481,81 @@ describe("prices", () => {
   }, 15_000);
 });
 
+describe("a long list", () => {
+  it("is cut, and goes on from there", async () => {
+    const user = await openAsPlayer(logOf({ stash: 1 }));
+    await user.click(scope(/^Everything left/));
+    expect(rows()).toHaveLength(60);
+    await user.click(list().getByRole("button", { name: /^Show all/ }));
+    expect(rows().length).toBeGreaterThan(60);
+    const all = [...document.querySelectorAll("[data-list-row]")];
+    expect(all[60]).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it("shows an upgrade past its cut when a link goes there", async () => {
+    const user = await openAsPlayer(logOf({ stash: 1 }));
+    await user.click(scope(/^Everything left/));
+    await user.click(row("upgrade-water-collector-3"));
+    expect(document.getElementById("hideout-upgrade-booze-generator-1")).toBeNull();
+    await user.click(details().getByRole("button", { name: "Booze Generator 1" }));
+    expect(row("upgrade-booze-generator-1")).toHaveFocus();
+  });
+
+  it("is the same for crafts", async () => {
+    const more = [1, 2].flatMap((n) => DATA.crafts.map((one) => ({ ...one, id: one.id + n })));
+    const data = { ...DATA, crafts: [...more, ...DATA.crafts] };
+    const user = await openAsPlayer(DESIGN_LOG, { hideout: () => Promise.resolve(data) });
+    await user.click(view("Crafts"));
+    expect(rows("Crafts")).toHaveLength(24);
+    await user.click(list("Crafts").getByRole("button", { name: /^Show all/ }));
+    const all = [...document.querySelectorAll("[data-list-row]")];
+    expect(all.length).toBeGreaterThan(24);
+    expect(all[24]).toContainElement(document.activeElement as HTMLElement);
+
+    // Locked until Medstation 3, so it is among the last.
+    await user.click(view("Upgrades"));
+    await user.type(screen.getByRole("searchbox"), "ledx");
+    await user.click(list().getByRole("button", { name: /^LEDX/ }));
+    await user.click(
+      details()
+        .getAllByRole("button", { name: /^Medstation/ })
+        .at(-1)!,
+    );
+    expect(document.activeElement).toHaveTextContent(/^LEDX/);
+    expect(document.activeElement).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("of items shows all at a press, and the first ones at another", async () => {
+    const user = await openAsPlayer();
+    const buy = tiles("Buy or find");
+    await user.click(buy.getByRole("button", { name: /^Show all \d+, buy or find$/ }));
+    const fewer = buy.getByRole("button", { name: "Show fewer, buy or find" });
+    expect(fewer).toHaveFocus();
+    expect(fewer).toHaveAttribute("aria-expanded", "true");
+    const hidden = () => buy.getAllByRole("listitem").filter((el) => el.matches(".hidden"));
+    expect(hidden()).toEqual([]);
+    await user.click(fewer);
+    expect(hidden()).not.toEqual([]);
+  });
+});
+
 describe("the player's quests", () => {
   const farming = { active: ["farming"] };
+
+  it("are waited for before crafts are listed, which they can change the order of", async () => {
+    setTestQuestLog(farming);
+    let arrive = () => {};
+    const quests = () =>
+      new Promise<Awaited<ReturnType<typeof good.quests>>>((resolve) => {
+        arrive = () => void good.quests().then(resolve);
+      });
+    const user = await openAsPlayer(DESIGN_LOG, { quests });
+    await screen.findByText(/^Prices as of/);
+    await user.click(view("Crafts"));
+    expect(screen.getByRole("status", { name: "Loading prices" })).toBeInTheDocument();
+    act(() => arrive());
+    await waitFor(() => expect(rows("Crafts").length).toBeGreaterThan(5));
+  });
 
   it("are only fetched when there are some", async () => {
     const quests = vi.fn(() => good.quests());

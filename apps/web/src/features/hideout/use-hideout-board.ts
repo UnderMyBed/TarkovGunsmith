@@ -14,8 +14,9 @@ import { findRow, LOOSE_ID, rowId, SIDE_ID, type Chosen } from "./choice.js";
 import { awayFor, craftGroups, CRAFT_LIMIT, craftStations } from "./craft-groups.js";
 import { cutGroups, ROW_LIMIT, searchGroups, upgradeGroups, type Entry } from "./groups.js";
 import { pinned, pinOf, type Pin } from "./pin.js";
+import { isSeen, setSeen } from "./seen.js";
 import { itemTiles } from "./tiles.js";
-import { scopeOf, scopeUpgrades, scopeValue } from "./upgrades.js";
+import { levelsLeft, scopeOf, scopeUpgrades, scopeValue } from "./upgrades.js";
 import { useHideoutChanges } from "./use-hideout-changes.js";
 import { useHideoutView, withItems } from "./use-hideout-view.js";
 
@@ -52,8 +53,8 @@ export function useHideoutBoard(data: HideoutData) {
   const [choices, setChoices] = useState<Choices>(() => kept.get(visit) ?? FIRST);
   useEffect(() => void kept.set(visit, choices), [visit, choices]);
   const choose = (change: Partial<Choices>) => setChoices((now) => ({ ...now, ...change }));
-  const [firstPart] = useState<HideoutPart>(hasLog ? "upgrades" : "levels");
-  const [isFirstVisit, setFirstVisit] = useState(!hasLog);
+  const [firstPart] = useState<HideoutPart>(hasLog || isSeen() ? "upgrades" : "levels");
+  const [isFirstVisit, setFirstVisit] = useState(firstPart === "levels");
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [hold, setHold] = useState<HideoutLog["items"] | null>(null);
@@ -108,7 +109,11 @@ export function useHideoutBoard(data: HideoutData) {
     setShowsAll(false);
     changes.close();
   };
-  const leaveLevels = () => part === "levels" && setFirstVisit(false);
+  const leaveLevels = () => {
+    if (part !== "levels") return;
+    setFirstVisit(false);
+    setSeen();
+  };
 
   return {
     ...rest,
@@ -124,6 +129,8 @@ export function useHideoutBoard(data: HideoutData) {
     isSearching,
     inline,
     isFirstVisit,
+    /** Whether there is nothing left to build. */
+    isFinished: levelsLeft(view).length === 0,
     tiles,
     list,
     isWaiting,
