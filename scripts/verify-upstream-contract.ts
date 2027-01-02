@@ -49,6 +49,7 @@ import { opensToProfile } from "../packages/tarkov-data/src/ammo-data/rounds.js"
 import { AMMO_BUDGET } from "../packages/tarkov-data/src/ammo-data/limits.js";
 import { parseAmmoData } from "../packages/tarkov-data/src/ammo-data/load.js";
 import type { AmmoDocuments } from "../packages/tarkov-data/src/ammo-data/read.js";
+import { FLEA_FEE_RATE, FLEA_LEVEL } from "../packages/tarkov-data/src/hideout-data/flea.js";
 import { buildHideoutData } from "../packages/tarkov-data/src/hideout-data/generate.js";
 import { HIDEOUT_BUDGET } from "../packages/tarkov-data/src/hideout-data/limits.js";
 import { parseHideoutData } from "../packages/tarkov-data/src/hideout-data/load.js";
@@ -426,6 +427,7 @@ async function main(): Promise<void> {
   checkAmmoData(documents, checkBuilderSnapshot(documents));
   const quests = checkQuestData(documents);
   if (quests !== null) checkHideoutData(documents, quests);
+  checkFleaMarket(documents.items);
 
   report();
 }
@@ -590,6 +592,19 @@ function checkHideoutData(documents: AmmoDocuments, { quests }: QuestData): void
     `hideout data: ${data.stations.length} stations, ${data.crafts.length} crafts, ` +
       `${Object.keys(data.items).length} items; ${checkSize("hideout", text, HIDEOUT_BUDGET)}`,
   );
+}
+
+/** The flea market still opens when the site says, and takes the fee the site works out. */
+function checkFleaMarket({ fleaMarket }: ItemsDocument): void {
+  const market = (fleaMarket ?? {}) as Record<string, unknown>;
+  for (const [field, ours] of [
+    ["minPlayerLevel", FLEA_LEVEL],
+    ["sellOfferFeeRate", FLEA_FEE_RATE],
+    ["sellRequirementFeeRate", FLEA_FEE_RATE],
+  ] as const) {
+    const theirs = market[field];
+    check(`flea/${field}`, theirs === ours, `the site has ${ours}, upstream ${String(theirs)}`);
+  }
 }
 
 /**

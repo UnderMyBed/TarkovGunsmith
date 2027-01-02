@@ -34,6 +34,8 @@ export const HIDEOUT_FLOORS = {
   questOffers: 9, // 18
   /** Items a trader buys. */
   sells: 179, // 359
+  /** Items the game says are worth something. Without it, the flea market's fee isn't known. */
+  worth: 189, // 379
   /** Items the flea market sells, those of them that ask for a level above its own, and the rest. */
   onFlea: 144, // 288
   lateOnFlea: 94, // 188

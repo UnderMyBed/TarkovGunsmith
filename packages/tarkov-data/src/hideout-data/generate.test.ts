@@ -223,6 +223,7 @@ describe("buildHideoutData over the captured documents", () => {
     };
     expect(change({ types: ["barter"], minLevelForFlea: 0 }).fleaLevel).toBe(15);
     expect(change({ minLevelForFlea: 25 }).fleaLevel).toBe(25);
+    expect(change({ minLevelForFlea: null }).fleaLevel).toBe(15);
     expect(change({ types: ["barter", "noFlea"] }).fleaLevel).toBeNull();
     const [first, second] = ["54cb50c76803fa8b248b4571", "54cb57776803fa99248b456e"];
     const sell = (...prices: [string, number][]) =>
@@ -257,6 +258,7 @@ describe("what upstream can change without stopping a release", () => {
     const level = station("stash").levels[0]!;
     level.bonuses.push({ type: "TeleportToLabs", value: 1 });
     expect(stationIn(run(), "stash").levels[0]!.gives).not.toContain("");
+    expect(stationIn(build(docs), "stash").levels[0]!.gives).not.toContain("");
     expect(warnings).toEqual([`hideout/${level.id}: no words for bonus TeleportToLabs`]);
   });
 });
@@ -301,6 +303,34 @@ describe("buildHideoutData strictness", () => {
       `items/${TOOLSET}: trader gone is not in the traders document`,
     ]);
   });
+
+  it("fails on an item, or an offer of one, that can't be read", async () => {
+    const problems = await problemsAfter(({ items }) => {
+      delete items[TOOLSET]!.basePrice;
+      (items[DOLLARS]!.buyFromTrader as Record<string, unknown>[])[0]!.minTraderLevel = null;
+    });
+    expect(problems).toEqual([
+      expect.stringMatching(new RegExp(`^items/${DOLLARS}: buyFromTrader\\[0\\]: .*level`, "i")),
+      expect.stringMatching(new RegExp(`^items/${TOOLSET}: basePrice: `)),
+    ]);
+  });
+
+  it("fails once for a station that can't be read, however many need it", async () => {
+    const problems = await problemsAfter(({ station }) => {
+      delete (station("security") as Record<string, unknown>).imageLink;
+    });
+    expect(problems).toEqual([expect.stringMatching(/^hideout\/.*: imageLink: /)]);
+  });
+
+  it.each(["stash", "intelligence-center", "christmas-tree", "bitcoin-farm", "defective-wall"])(
+    "fails without the %s, which the site has a rule for",
+    async (slug) => {
+      const problems = await problemsAfter(({ station }) => {
+        station(slug).normalizedName = "renamed";
+      });
+      expect(problems).toContain(`hideout: no station has the slug ${slug}`);
+    },
+  );
 
   it("fails on two offers under one key that disagree on price", async () => {
     const problems = await problemsAfter(({ items }) => {
@@ -407,6 +437,7 @@ describe("buildHideoutData from upstream", () => {
       ["traderNeeds", (raw) => levels(raw).forEach((l) => (l.traderRequirements = []))],
       ["gives", (raw) => levels(raw).forEach((l) => (l.bonuses = []))],
       ["sells", ({ items }) => Object.values(items).forEach((i) => (i.sellToTrader = []))],
+      ["worth", ({ items }) => Object.values(items).forEach((i) => (i.basePrice = 0))],
       ["neverOnFlea", ({ items }) => Object.values(items).forEach((i) => (i.types = ["barter"]))],
     ];
     for (const [what, change] of cases) expect(shortOf(await upstream(change))).toContain(what);

@@ -1,3 +1,5 @@
+import { STATION } from "./stations.js";
+
 /** A bonus as upstream sends it. `value` is a fraction, or a number of slots or points. */
 export interface RawBonus {
   readonly type: string;
@@ -11,7 +13,7 @@ const percent = (value: number): string =>
 
 /** What a station's extra slots take, by slug. */
 const SLOTS: ReadonlyMap<string, string> = new Map([
-  ["bitcoin-farm", "graphics card"],
+  [STATION.bitcoinFarm, "graphics card"],
   ["generator", "fuel"],
   ["water-collector", "filter"],
   ["air-filtering-unit", "filter"],
