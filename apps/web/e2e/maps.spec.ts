@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import {
+  DRAWN,
   inTheClear,
+  labelsOver,
   layer,
   mapButton,
   mapFrame,
@@ -11,8 +13,10 @@ import {
   mapTab,
   mapTick,
   mapsCard,
+  openDrawn,
   openMaps,
   pickMap,
+  pressEveryMark,
 } from "./maps-helpers.js";
 import { questRow } from "./quest-helpers.js";
 import { test, expect } from "./upstream.js";
@@ -215,6 +219,132 @@ test("a drag that begins on a mark presses nothing, and the next press counts", 
   await page.mouse.up();
   await expect(mapsCard(page)).toHaveCount(0);
   await mark.click();
+  await expect(mapsCard(page)).toBeVisible();
+});
+
+test("a mouse let go outside the map has let go of it", async ({ page }) => {
+  await openMaps(page);
+  await mapButton(page, "Zoom in").click();
+  const before = await mapSize(page);
+  const frame = (await mapFrame(page).boundingBox())!;
+  // So near the edge that no move over the map comes before it is left.
+  await page.mouse.move(frame.x + 400, frame.y + frame.height - 2);
+  await page.mouse.down();
+  await page.mouse.move(frame.x + 400, frame.y + frame.height + 60);
+  await page.mouse.up();
+  await page.mouse.move(frame.x + 420, frame.y + 300, { steps: 4 });
+  await page.mouse.move(frame.x + 520, frame.y + 250, { steps: 4 });
+  const layerMoved = await mapSize(page);
+  expect(layerMoved).toEqual(before);
+});
+
+test("the wheel while the map is held zooms, and a drag goes on from there", async ({ page }) => {
+  await openMaps(page);
+  const frame = (await mapFrame(page).boundingBox())!;
+  const at = { x: frame.x + 400, y: frame.y + 380 };
+  const whole = await mapSize(page);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.wheel(0, -500);
+  await expect.poll(async () => (await mapSize(page)).width).toBeGreaterThan(whole.width * 1.5);
+  const zoomed = await mapSize(page);
+  await page.mouse.move(at.x - 80, at.y, { steps: 8 });
+  await page.mouse.up();
+  const after = await mapSize(page);
+  expect(after.width).toBeCloseTo(zoomed.width, 0);
+  expect(after.left).toBeLessThan(zoomed.left - 50);
+});
+
+for (const width of [1440, 390]) {
+  test(`pressing a mark's middle chooses that mark, on every map at ${width} px`, async ({
+    page,
+  }) => {
+    test.slow();
+    await page.setViewportSize({ width, height: 900 });
+    await openMaps(page);
+    for (const map of DRAWN) {
+      for (const side of ["pmc", "scav"] as const) {
+        await openDrawn(page, map, { side });
+        const { pressed, wrong } = await pressEveryMark(page);
+        expect(wrong, `${map}, ${side}`).toEqual([]);
+        expect(pressed, `${map}, ${side}`).toBeGreaterThan(2);
+      }
+    }
+  });
+
+  test(`no label is over a mark or another label, on every map at ${width} px`, async ({
+    page,
+  }) => {
+    test.slow();
+    await page.setViewportSize({ width, height: 900 });
+    await openMaps(page);
+    for (const map of DRAWN) {
+      await openDrawn(page, map, { layers: { locks: true, stashes: true } });
+      const first = await labelsOver(page);
+      expect(first.over, map).toEqual([]);
+      expect(first.count, map).toBeGreaterThan(0);
+      // Nearer, the doors have names too.
+      for (let i = 0; i < 3; i++) await mapButton(page, "Zoom in").click();
+      expect((await labelsOver(page)).over, `${map}, zoomed in`).toEqual([]);
+    }
+  });
+}
+
+for (const width of [1440, 1366, 1280]) {
+  test(`the maps to pick from are one row at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openMaps(page);
+    const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+    const list = (await otherMaps(page).boundingBox())!;
+    expect(list.y).toBeLessThan(title.y + title.height);
+  });
+}
+
+for (const width of [768, 390]) {
+  test(`going back up the list, focus is never behind the map at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openMaps(page);
+    const last = mapLists(page).getByRole("button").last();
+    await last.focus();
+    let seen = 0;
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press("Shift+Tab");
+      const hidden = await mapLists(page).evaluate((lists) => {
+        const at = document.activeElement;
+        if (at === null || !lists.contains(at)) return null;
+        // A tick is drawn by its label.
+        const el = at.closest("label") ?? at;
+        const { left, top, width, height } = el.getBoundingClientRect();
+        const over = document.elementFromPoint(left + width / 2, top + Math.min(4, height / 2));
+        return !(over !== null && (el.contains(over) || over.contains(el)));
+      });
+      if (hidden === null) break;
+      expect(hidden, `stop ${i}`).toBe(false);
+      seen += 1;
+    }
+    expect(seen).toBeGreaterThan(10);
+  });
+}
+
+test("places above each other open as one card, each step with its number and floor", async ({
+  page,
+}) => {
+  await openMaps(page);
+  await pickMap(page, "Reserve");
+  await page.getByRole("button", { name: /^Places 3, 4/ }).click();
+  await expect(mapsCard(page).getByRole("checkbox")).toHaveCount(2);
+  await expect(mapsCard(page)).toContainText("3");
+  await expect(mapsCard(page)).toContainText("4");
+  await expect(mapsCard(page)).toContainText(/floor|Bunkers/);
+});
+
+test("a drawing that doesn't load says so, and the lists still work", async ({ page }) => {
+  await page.route("**/maps/customs-*.webp", (route) =>
+    route.fulfill({ status: 200, contentType: "image/webp", body: "" }),
+  );
+  await openMaps(page);
+  await expect(page.getByText("The drawing didn’t load.")).toBeVisible();
+  await mapRow(page, CARGO).click();
   await expect(mapsCard(page)).toBeVisible();
 });
 

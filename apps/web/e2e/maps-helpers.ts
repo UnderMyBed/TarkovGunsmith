@@ -65,6 +65,101 @@ export const mapSize = (page: Page) =>
       return { left: left - frame.left, top: top - frame.top, width };
     });
 
+/** The maps that have a drawing. */
+export const DRAWN = [
+  "customs",
+  "factory",
+  "ground-zero",
+  "interchange",
+  "lighthouse",
+  "reserve",
+  "shoreline",
+  "streets-of-tarkov",
+  "terminal",
+  "woods",
+];
+
+/** Open a map as it was left, with more layers on than at first. */
+export async function openDrawn(
+  page: Page,
+  map: string,
+  kept: { side?: "pmc" | "scav"; layers?: { locks?: boolean; stashes?: boolean } } = {},
+): Promise<void> {
+  await page.evaluate(
+    (choices) => window.localStorage.setItem("tg:maps", JSON.stringify(choices)),
+    { map, ...kept },
+  );
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(mapFrame(page)).toBeVisible();
+}
+
+/**
+ * Presses the middle of every mark that can be seen on the whole map, and says which of them
+ * didn't answer: by being chosen, or by coming apart.
+ */
+export const pressEveryMark = (page: Page) =>
+  mapFrame(page).evaluate(async (frame) => {
+    const wrong: string[] = [];
+    let pressed = 0;
+    const settle = () =>
+      new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const whole = document.querySelector<HTMLElement>('[aria-label="Show the whole map"]')!;
+    const width = () => frame.querySelector("img")!.getBoundingClientRect().width;
+    const all = () => [...frame.querySelectorAll<HTMLElement>("button[data-mark]")];
+    const names = all().map((mark) => mark.title);
+    for (const [i, name] of names.entries()) {
+      const mark = all()[i]!;
+      const box = mark.getBoundingClientRect();
+      const at = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
+      const edge = frame.getBoundingClientRect();
+      const isIn =
+        at.clientX > edge.left &&
+        at.clientX < edge.right &&
+        at.clientY > edge.top &&
+        at.clientY < edge.bottom;
+      // What is drawn there, past the larger areas to press around marks.
+      const top = document
+        .elementsFromPoint(at.clientX, at.clientY)
+        .find((el) => !el.matches("button[data-mark]"));
+      if (!isIn || !mark.contains(top ?? null)) continue;
+      pressed += 1;
+      const before = width();
+      const target = document.elementFromPoint(at.clientX, at.clientY)!;
+      target.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1, ...at }));
+      await settle();
+      // Shown nearer, two bosses drawn as one come apart.
+      const isChosen = all().some(
+        (one) => name.includes(one.title) && one.getAttribute("aria-pressed") === "true",
+      );
+      const cameApart = width() !== before && /^Places /.test(name);
+      if (!isChosen && !cameApart) wrong.push(name);
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await settle();
+      whole.click();
+      await settle();
+    }
+    return { pressed, wrong };
+  });
+
+/** Pairs of a label and a mark or other label that it is over. Chosen ones may be. */
+export const labelsOver = (page: Page) =>
+  mapFrame(page).evaluate((frame) => {
+    const labels = [...frame.querySelectorAll<HTMLElement>("[data-mark-label]")];
+    const marks = [...frame.querySelectorAll<HTMLElement>('[data-mark]:not([data-mark="stash"])')];
+    const over: string[] = [];
+    for (const [i, label] of labels.entries()) {
+      const a = label.getBoundingClientRect();
+      for (const other of [...labels.slice(i + 1), ...marks]) {
+        const b = other.getBoundingClientRect();
+        const wide = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const high = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (wide > 1 && high > 1)
+          over.push(`${label.textContent} / ${other.title || other.textContent}`);
+      }
+    }
+    return { count: labels.length, over };
+  });
+
 /** Which of some marks can be seen: in the frame, with neither the card nor the controls over them. */
 export const inTheClear = (marks: Locator) =>
   marks.evaluateAll((all) =>
@@ -79,6 +174,29 @@ interface Touch {
   x: number;
   y: number;
   id: number;
+}
+
+/** A finger that the browser takes over to scroll the page, after the map has seen it move. */
+export async function cancelledSwipe(page: Page): Promise<void> {
+  await mapFrame(page).evaluate((frame) => {
+    const { left, top } = frame.getBoundingClientRect();
+    const send = (type: string, x: number, y: number) =>
+      frame.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 1,
+          pointerType: "touch",
+          bubbles: true,
+          buttons: 1,
+          clientX: left + x,
+          clientY: top + y,
+        }),
+      );
+    // There is no such finger to take hold of.
+    frame.setPointerCapture = () => undefined;
+    send("pointerdown", 180, 180);
+    for (const moved of [6, 14, 22]) send("pointermove", 180 - moved, 180 - moved);
+    send("pointercancel", 158, 158);
+  });
 }
 
 /** A finger on the map that moves by some pixels, or two that each move `apart` from the other. */

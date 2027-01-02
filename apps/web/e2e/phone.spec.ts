@@ -14,6 +14,7 @@ import {
 } from "./hideout-helpers.js";
 import {
   layer,
+  cancelledSwipe,
   mapButton,
   mapFrame,
   mapMarks,
@@ -461,15 +462,25 @@ test.describe("phone width", () => {
     page,
   }) => {
     await openMaps(page);
+    const whole = await mapSize(page);
     await swipe(page, 0, -150);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(60);
     await page.evaluate(() => window.scrollTo(0, 0));
+    await cancelledSwipe(page);
+    expect(await mapSize(page)).toEqual(whole);
     await mapButton(page, "Zoom in").tap();
     await mapButton(page, "Zoom in").tap();
     const before = await mapSize(page);
     await swipe(page, 0, -90);
     await expect.poll(async () => (await mapSize(page)).top).toBeLessThan(before.top - 40);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    // A press counts that comes without a finger, as a screen reader's does.
+    await page.waitForTimeout(100);
+    await mapMarks(page, "exit")
+      .first()
+      .evaluate((mark: HTMLElement) => mark.click());
+    await expect(mapsCard(page)).toBeVisible();
+    await page.keyboard.press("Escape");
     // The first tap after a drag counts.
     await layer(page, "Bosses").tap();
     await expect(layer(page, "Bosses")).toHaveAttribute("aria-pressed", "false");

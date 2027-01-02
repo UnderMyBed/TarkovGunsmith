@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import {
   SnapshotVersionError,
   staticBuilderDataSource,
   type BuilderDataSource,
   type MapData,
+  type QuestLog,
 } from "@tarkov/data";
 import { capturedBuilderData, capturedMapData, capturedQuestData } from "../test/captured-data.js";
 import { stubMatchMedia } from "../test/match-media.js";
@@ -49,6 +50,16 @@ const map = () => within(screen.getByRole("region", { name: "Map" }));
 const row = (name: string | RegExp) => lists().getByRole("button", { name });
 const tab = (name: RegExp) => row(name);
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
+/** With a key: what a pointer is nearest to takes a layout. */
+async function pressMark(user: UserEvent, mark: HTMLElement) {
+  mark.focus();
+  await user.keyboard("{Enter}");
+}
+/** What another tab has stored. */
+function fromAnotherTab(log: QuestLog) {
+  setTestQuestLog(log);
+  act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "tg:quest-log" })));
+}
 const card = () => screen.queryByRole("group", { name: "Chosen on the map" });
 const heading = () => screen.getByRole("heading", { level: 2 });
 const kept = (key: string) => JSON.parse(localStorage.getItem(key) ?? "null") as never;
@@ -65,6 +76,13 @@ describe("what it opens on", () => {
     expect(row(CARGO)).toHaveTextContent("1");
     expect(row(CARGO)).toHaveTextContent("Needs “Unknown key”");
     expect(lists().getByRole("heading", { name: "Anywhere on Customs" })).toBeInTheDocument();
+  });
+
+  it("says which Ground Zero it shows by the level, whether there are quests or not", async () => {
+    setTestProfile({ ...LL2_PROFILE, level: 12 });
+    const user = await open();
+    await user.click(button(/^Ground Zero/));
+    expect(screen.getByText(/^Below level 21 you play an easier version/)).toBeInTheDocument();
   });
 
   it("is Ground Zero and its ways out on a first visit, with a link to add quests", async () => {
@@ -153,13 +171,116 @@ describe("ticking a step", () => {
 
   it("closes the card once its place has nothing left", async () => {
     const user = await openAsPlayer();
-    await user.click(map().getByRole("button", { name: /^Place 1\./ }));
+    await pressMark(user, map().getByRole("button", { name: /^Place 1\./ }));
     await user.click(within(card()!).getByRole("checkbox", { name: CARGO }));
     expect(card()).toBeNull();
   });
 });
 
+describe("what another tab does to a step", () => {
+  const camera = /first WI-FI Camera/;
+  it("gives one undone there its number back", async () => {
+    await openAsPlayer();
+    expect(lists().queryByRole("button", { name: camera })).toBeNull();
+    fromAnotherTab({ ...DESIGN_QUEST_LOG, progress: {} });
+    expect(row(camera)).toHaveTextContent(/^\d+/);
+  });
+
+  it("leaves the card on the place that was chosen when numbers change", async () => {
+    const user = await openAsPlayer();
+    await pressMark(user, map().getByRole("button", { name: /^Place 9\./ }));
+    const before = card()!.textContent.replace(/^\d+/, "");
+    fromAnotherTab({ ...DESIGN_QUEST_LOG, progress: {} });
+    expect(card()!.textContent.replace(/^\d+/, "")).toBe(before);
+    expect(card()).not.toHaveTextContent(/^9/);
+  });
+});
+
+it("a choice made here leaves the ones another tab made", async () => {
+  const user = await openAsPlayer();
+  localStorage.setItem("tg:maps", JSON.stringify({ map: "woods", side: "scav" }));
+  await user.click(button(/^Locked doors/));
+  expect(kept("tg:maps")).toMatchObject({ map: "woods", side: "scav", layers: { locks: true } });
+});
+
+describe("the floor shown", () => {
+  const isOn = (name: string) => button(name).getAttribute("aria-pressed") === "true";
+  async function onReserve() {
+    const user = await openAsPlayer();
+    await user.click(button("Reserve 5"));
+    await user.click(tab(/^Ways out/));
+    return user;
+  }
+
+  it("is the one before once the card is closed", async () => {
+    const user = await onReserve();
+    expect(isOn("All floors")).toBe(true);
+    await user.click(row(/^D-2/));
+    expect(isOn("Bunkers")).toBe(true);
+    await user.click(within(card()!).getByRole("button", { name: "Close" }));
+    expect(isOn("All floors")).toBe(true);
+  });
+
+  it("stays the one the player chose since, which closes the card", async () => {
+    const user = await openAsPlayer();
+    await user.click(tab(/^Ways out/));
+    await user.click(row(/^ZB-1013/));
+    await user.click(button("2nd floor"));
+    expect(card()).toBeNull();
+    expect(isOn("2nd floor")).toBe(true);
+  });
+
+  it("is all of them with the whole map", async () => {
+    const user = await onReserve();
+    await user.click(button("Bunkers"));
+    await user.click(button("Show the whole map"));
+    expect(isOn("All floors")).toBe(true);
+  });
+});
+
+it("choosing a side shows the ways out it changes", async () => {
+  const user = await openAsPlayer();
+  await user.click(tab(/^Ways out/));
+  const exits = () => screen.getAllByRole("button", { name: /^Ways out/ });
+  const layer = exits().find((one) => one.closest('[aria-label="Show on the map"]'))!;
+  await user.click(layer);
+  expect(layer).toHaveAttribute("aria-pressed", "false");
+  await user.click(row("Scav"));
+  expect(layer).toHaveAttribute("aria-pressed", "true");
+});
+
+it("says so on the map when its drawing doesn't load", async () => {
+  await openAsPlayer();
+  const before = steps().length;
+  fireEvent.error(document.querySelector('img[src^="/maps/customs"]')!);
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "The drawing didn’t load. The places below are still right.",
+  );
+  expect(steps()).toHaveLength(before);
+});
+
+it("Terminal in the season has no note about ways out it doesn't list", async () => {
+  const user = await openAsPlayer();
+  await user.click(button("Season"));
+  await user.click(tab(/^Ways out/));
+  expect(lists().getByText(/Co-op ways out are closed/)).toBeInTheDocument();
+  await user.selectOptions(
+    screen.getAllByRole("combobox", { name: "Another map" })[0]!,
+    "Terminal",
+  );
+  expect(lists().getByText(/doesn’t list the ways out/)).toBeInTheDocument();
+  expect(lists().queryByText(/Co-op ways out are closed/)).toBeNull();
+});
+
 describe("choosing something", () => {
+  it("has only the tick to press for a step on the card", async () => {
+    const user = await openAsPlayer();
+    await user.click(row(CARGO));
+    const buttons = within(card()!).getAllByRole("button");
+    expect(buttons.map((one) => one.getAttribute("aria-label"))).toEqual(["Close"]);
+    expect(within(card()!).getByRole("checkbox", { name: CARGO })).toBeInTheDocument();
+  });
+
   it("shows it on the map with its layer off, and again closes it", async () => {
     const user = await openAsPlayer();
     await user.click(button("Your quests"));
@@ -262,8 +383,7 @@ describe("the lists", () => {
         .filter((text) => /^(Customs|Reserve|Streets|Shoreline)/.test(text))
         .map((text) => text.replace(/ ?\d.*/, ""));
     const before = order();
-    setTestQuestLog({ ...DESIGN_QUEST_LOG, active: ["hot-wheels"] });
-    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "tg:quest-log" })));
+    fromAnotherTab({ ...DESIGN_QUEST_LOG, active: ["hot-wheels"] });
     await user.click(button(/^Reserve/));
     expect(order()).toEqual(before);
   });
@@ -278,12 +398,14 @@ it("the big map is a dialog with the rest of the page out of reach", async () =>
     screen.getByRole("region", { name: "Lists", hidden: true }).closest("[inert]"),
   ).not.toBeNull();
   expect(button("Close the big map")).toHaveFocus();
-  await user.click(within(dialog).getByRole("button", { name: /^Place 1\./ }));
+  expect(document.documentElement.style.overflow).toBe("hidden");
+  await pressMark(user, within(dialog).getByRole("button", { name: /^Place 1\./ }));
   await user.keyboard("{Escape}");
   expect(screen.getByRole("dialog")).toBeInTheDocument();
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(document.querySelector("[inert]")).toBeNull();
+  expect(document.documentElement.style.overflow).toBe("");
   expect(button("Make the map bigger")).toHaveFocus();
 });
 

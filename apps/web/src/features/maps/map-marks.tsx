@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type MouseEvent } from "react";
 import { cn } from "@tarkov/ui";
 import type { PlacedMark } from "./mark-layout.js";
 import { MarkShape } from "./mark-shape.js";
@@ -12,7 +12,7 @@ export const MapMarks = memo(function MapMarks({
   marks: readonly PlacedMark[];
   /** With the lists out of reach, every mark in view can be tabbed to. */
   isBig: boolean;
-  onPress: (mark: PlacedMark) => void;
+  onPress: (mark: PlacedMark, event: MouseEvent) => void;
 }) {
   return marks.map((mark) => (
     <MarkItem
@@ -42,12 +42,13 @@ function MarkItem({
 }: {
   mark: PlacedMark;
   isStop: boolean;
-  onPress: (mark: PlacedMark) => void;
+  onPress: (mark: PlacedMark, event: MouseEvent) => void;
 }) {
   const { kind, x, y, name, isOn, isDim, line, label, labelAt } = mark;
   const at = { left: x, top: y };
-  const layer = isOn ? "z-[10]" : LAYER[kind];
   const isFaded = isDim && !isOn;
+  // Under everything on the floor shown that is at the same spot.
+  const layer = isOn ? "z-[10]" : isFaded ? "z-[2]" : LAYER[kind];
   const look = cn("absolute -translate-x-1/2 -translate-y-1/2", layer, isFaded && "opacity-40");
   const shape = <MarkShape kind={kind} text={mark.text} isOn={isOn} isMarked={mark.isMarked} />;
   return (
@@ -67,11 +68,12 @@ function MarkItem({
         <button
           type="button"
           data-mark={kind}
+          data-mark-key={mark.key}
           title={name}
           aria-label={name}
           aria-pressed={isOn}
           tabIndex={isStop ? 0 : -1}
-          onClick={() => onPress(mark)}
+          onClick={(event) => onPress(mark, event)}
           className={cn(
             look,
             "after:absolute after:-inset-[9px] after:content-['']",
