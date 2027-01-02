@@ -113,7 +113,7 @@ function PageLink({
       activeOptions={{ exact: true }}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-full min-w-11 items-center justify-center border-b-2 px-3 text-15",
+        "flex h-full min-w-11 items-center justify-center border-b-2 px-3 text-15 max-[15rem]:px-2",
         active
           ? "border-[var(--color-primary)] font-semibold"
           : "border-transparent text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]",

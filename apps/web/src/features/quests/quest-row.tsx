@@ -9,15 +9,15 @@ import { questRowId, type QuestRow } from "./row.js";
 /** The trader's face and the text, then a column for the maps and one for how far along it is. */
 function columns({ maps, side }: QuestRow): string {
   if (maps !== "" && side !== "") {
-    return "grid-cols-[36px_minmax(0,1fr)_120px_84px] max-[80.0625rem]:grid-cols-[36px_minmax(0,1fr)_90px_70px] max-[43.8125rem]:grid-cols-[36px_minmax(0,1fr)_auto]";
+    return "grid-cols-[2.25rem_minmax(0,1fr)_120px_84px] max-[80.0625rem]:grid-cols-[2.25rem_minmax(0,1fr)_90px_70px] max-[43.8125rem]:grid-cols-[2.25rem_minmax(0,1fr)_auto]";
   }
   if (maps !== "") {
-    return "grid-cols-[36px_minmax(0,1fr)_120px] max-[43.8125rem]:grid-cols-[36px_minmax(0,1fr)_auto]";
+    return "grid-cols-[2.25rem_minmax(0,1fr)_120px] max-[43.8125rem]:grid-cols-[2.25rem_minmax(0,1fr)_auto]";
   }
   if (side !== "") {
-    return "grid-cols-[36px_minmax(0,1fr)_84px] max-[43.8125rem]:grid-cols-[36px_minmax(0,1fr)_auto]";
+    return "grid-cols-[2.25rem_minmax(0,1fr)_84px] max-[43.8125rem]:grid-cols-[2.25rem_minmax(0,1fr)_auto]";
   }
-  return "grid-cols-[36px_minmax(0,1fr)]";
+  return "grid-cols-[2.25rem_minmax(0,1fr)]";
 }
 
 /** One quest. Its details can open under it. */

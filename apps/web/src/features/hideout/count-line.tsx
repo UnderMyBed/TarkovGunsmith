@@ -27,11 +27,12 @@ export function CountLine({
   return (
     <li
       className={cn(
-        "flex min-h-12 items-center gap-2.5 max-[43.8125rem]:gap-1.5 border-t border-[var(--color-border)] py-1.5 leading-[1.35]",
+        "flex min-h-12 flex-wrap items-center gap-x-2.5 gap-y-1.5 max-[43.8125rem]:gap-x-1.5 border-t border-[var(--color-border)] py-1.5 leading-[1.35]",
         !hasPicture && "first:border-t-0",
       )}
     >
-      <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 max-[43.8125rem]:gap-2">
+      {/* The counter goes under a name there is no room for beside it. */}
+      <label className="flex min-h-11 min-w-0 flex-[1_1_9.5rem] cursor-pointer items-center gap-2.5 max-[43.8125rem]:gap-2">
         <input
           type="checkbox"
           aria-label={`I have ${needed} ${name}${line.foundInRaid ? ", found in raid" : ""}`}
@@ -58,7 +59,7 @@ export function CountLine({
   );
 }
 
-const BUTTON = "w-[36px] max-[43.8125rem]:w-11";
+const BUTTON = "w-[2.25rem] max-[43.8125rem]:w-11";
 
 function Count({
   name,
@@ -89,9 +90,11 @@ function Count({
           setTyped(text);
           onCount(line, () => typedCount(text), e.target);
         }}
-        className="h-11 w-[34px] rounded-[4px] bg-transparent text-right font-mono text-13 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-ring)] max-[43.8125rem]:text-base"
+        className="h-11 w-[2.125rem] rounded-[4px] bg-transparent text-right font-mono text-13 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-ring)] max-[43.8125rem]:text-base"
       />
-      <span className="min-w-[30px] font-mono text-13">/{line.count.toLocaleString("en-US")}</span>
+      <span className="min-w-[1.875rem] font-mono text-13">
+        /{line.count.toLocaleString("en-US")}
+      </span>
       <CounterButton
         label={`One more ${name}`}
         isOff={line.held >= ITEM_COUNT_CAP}

@@ -80,11 +80,20 @@ export const ToDetails = ({ onPress }: { onPress: () => void }) => (
   </Button>
 );
 
-/** The second line of a row. */
-export const RowText = ({ isLocked, children }: { isLocked: boolean; children: string }) => (
+/** The second line of a row. On a phone it goes on for two lines, or three for a long one. */
+export const RowText = ({
+  isLocked,
+  isLong = false,
+  children,
+}: {
+  isLocked: boolean;
+  isLong?: boolean;
+  children: string;
+}) => (
   <span
     className={cn(
-      "block truncate text-13 leading-[1.35] max-[43.8125rem]:line-clamp-2 max-[43.8125rem]:whitespace-normal",
+      "block truncate text-13 leading-[1.35] max-[43.8125rem]:whitespace-normal",
+      isLong ? "max-[43.8125rem]:line-clamp-3" : "max-[43.8125rem]:line-clamp-2",
       isLocked ? "text-[var(--color-worse)]" : "text-[var(--color-muted-foreground)]",
     )}
   >

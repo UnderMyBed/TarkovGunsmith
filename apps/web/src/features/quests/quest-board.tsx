@@ -58,7 +58,7 @@ export function QuestBoardView({
 
   return (
     <div className={cn(PAGE, "text-15 leading-[1.45]")}>
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-x-4 gap-y-3 max-[21.625rem]:flex-wrap">
         <PageTitle ref={title}>Quests</PageTitle>
         {/* At 16 px on phones: an iPhone zooms in on a smaller box. */}
         <Input
@@ -67,7 +67,7 @@ export function QuestBoardView({
           placeholder="Search all quests"
           value={board.board.query}
           onChange={(e) => board.setQuery(e.target.value)}
-          className="h-11 w-[300px] max-[43.8125rem]:w-[190px] max-[43.8125rem]:text-base"
+          className="h-11 w-[300px] max-[43.8125rem]:w-[190px] max-[21.625rem]:w-full max-[43.8125rem]:text-base"
         />
       </div>
       <NotSavedNotice />

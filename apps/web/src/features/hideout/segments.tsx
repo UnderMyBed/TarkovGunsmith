@@ -47,7 +47,7 @@ export function Segments<T extends string | number>({
             aria-pressed={isOn}
             onClick={(e) => onPick(segment.value, e.currentTarget)}
             className={cn(
-              "h-11 whitespace-nowrap border-l border-[var(--color-border-strong)] text-sm first:border-l-0",
+              "min-h-11 border-l border-[var(--color-border-strong)] text-sm first:border-l-0",
               "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-ring)]",
               isEven ? "min-w-0 flex-1" : "px-3.5 max-[43.8125rem]:flex-1 max-[43.8125rem]:px-0",
               isOn

@@ -27,7 +27,8 @@ export function QuestStepItem({
       {details.item !== null && <ItemPicture item={details.item} className="size-9" />}
       <span
         className={cn(
-          "min-w-0 flex-1",
+          // A counter there is no room for beside it goes under it.
+          isCounter ? "min-w-0 flex-[1_1_6.5rem]" : "min-w-0 flex-1",
           (isDone || details.isElsewhere) && "text-[var(--color-muted-foreground)]",
           isDone && "line-through decoration-[var(--color-tile-2)]",
         )}
@@ -48,7 +49,7 @@ export function QuestStepItem({
     "aria-label": sum === "" ? step.text : `${step.text}: ${sum}`,
     "aria-describedby": details.notes === "" ? undefined : `${id}-notes`,
   };
-  const line = "flex items-center gap-2.5";
+  const line = "flex items-center gap-x-2.5";
   return (
     <li
       className={cn(
@@ -63,7 +64,7 @@ export function QuestStepItem({
         </>
       )}
       {isCounter && (
-        <div role="group" {...about} className={cn(line, "min-w-0 flex-1")}>
+        <div role="group" {...about} className={cn(line, "min-w-0 flex-1 flex-wrap gap-y-1.5")}>
           {content}
           <Counter>
             <CounterButton

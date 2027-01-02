@@ -42,7 +42,7 @@ export function HideoutTop({
         placeholder={search}
         value={query}
         onChange={(e) => onQuery(e.target.value)}
-        className="ml-auto h-11 w-[300px] max-[43.8125rem]:w-[190px] max-[43.8125rem]:text-base"
+        className="ml-auto h-11 w-[300px] max-[43.8125rem]:w-[190px] max-[21.625rem]:w-full max-[43.8125rem]:text-base"
       />
     </div>
   );

@@ -10,13 +10,13 @@ import { StationPicture } from "./station-picture.js";
 
 const TWO_SIDES = {
   upgrade:
-    "grid-cols-[36px_minmax(0,1fr)_170px_56px] max-[80.0625rem]:grid-cols-[36px_minmax(0,1fr)_90px_70px] max-[62.5rem]:grid-cols-[36px_minmax(0,1fr)_110px_56px] max-[43.8125rem]:grid-cols-[36px_minmax(0,1fr)_72px]",
+    "grid-cols-[2.25rem_minmax(0,1fr)_170px_56px] max-[80.0625rem]:grid-cols-[2.25rem_minmax(0,1fr)_90px_70px] max-[62.5rem]:grid-cols-[2.25rem_minmax(0,1fr)_110px_56px] max-[43.8125rem]:grid-cols-[2.25rem_minmax(0,1fr)_72px]",
   craft:
-    "grid-cols-[36px_minmax(0,1fr)_110px_110px] max-[80.0625rem]:grid-cols-[36px_minmax(0,1fr)_90px_100px] max-[43.8125rem]:grid-cols-[36px_minmax(0,1fr)_auto]",
+    "grid-cols-[2.25rem_minmax(0,1fr)_110px_110px] max-[80.0625rem]:grid-cols-[2.25rem_minmax(0,1fr)_90px_100px] max-[43.8125rem]:grid-cols-[2.25rem_minmax(0,1fr)_auto]",
 };
 const ONE_SIDE =
-  "grid-cols-[36px_minmax(0,1fr)_84px] max-[43.8125rem]:grid-cols-[36px_minmax(0,1fr)_auto]";
-const NO_SIDE = "grid-cols-[36px_minmax(0,1fr)]";
+  "grid-cols-[2.25rem_minmax(0,1fr)_84px] max-[43.8125rem]:grid-cols-[2.25rem_minmax(0,1fr)_auto]";
+const NO_SIDE = "grid-cols-[2.25rem_minmax(0,1fr)]";
 
 const PICTURE = "size-9 max-[43.8125rem]:row-span-2";
 const SIDE = "text-right text-13 max-[43.8125rem]:col-start-3";
@@ -114,7 +114,9 @@ function cellsOf(view: HideoutView, entry: Entry, isWanted: boolean, isWaiting: 
         <>
           <StationPicture picture={station.picture} className={PICTURE} />
           <Name name={station.name} more={row.level}>
-            <RowText isLocked={row.state === "locked"}>{row.text}</RowText>
+            <RowText isLocked={row.state === "locked"} isLong>
+              {row.text}
+            </RowText>
           </Name>{" "}
           <UpgradeCells row={row} isWaiting={isWaiting} />
         </>

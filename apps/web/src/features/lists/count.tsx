@@ -14,7 +14,7 @@ export const TickBox = () => (
 
 /** A count between its two buttons. */
 export const Counter = ({ children }: { children: ReactNode }) => (
-  <div className="flex shrink-0 items-center rounded-[var(--radius)] border border-[var(--color-border-strong)]">
+  <div className="ml-auto flex max-w-full shrink-0 items-center rounded-[var(--radius)] border border-[var(--color-border-strong)]">
     {children}
   </div>
 );

@@ -49,7 +49,7 @@ export function ScopePicker({
           onChange={(e) => onPick(e.target.value || "next")}
           className={cn(
             SELECT,
-            "w-[300px] max-[43.8125rem]:w-full",
+            "w-[18.75rem] max-w-full max-[43.8125rem]:w-full",
             goal !== null &&
               "border-[var(--color-primary)] bg-[var(--color-selected)] text-[var(--color-primary-text)]",
           )}
