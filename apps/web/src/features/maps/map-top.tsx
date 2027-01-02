@@ -11,6 +11,8 @@ import type { MapBoardState } from "./use-map-board.js";
 /** A phone has room for this many maps as buttons. The rest are in its list. */
 const PHONE_CHIPS = 3;
 const ON_PHONE = "max-[43.8125rem]:flex-1 max-[43.8125rem]:justify-center max-[43.8125rem]:px-1.5";
+/** Where nine maps and the list of others just fit one row. */
+const TIGHT = "min-[80rem]:max-[90rem]:px-2";
 const NOT_ON_PHONE = "max-[43.8125rem]:hidden";
 
 /** The page's name and the maps to pick from. */
@@ -24,7 +26,7 @@ export function MapPicker({
   const { choices, map } = board;
   const { chips, others } = choices;
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 min-[80rem]:max-[90rem]:gap-1.5">
       <div className="mr-2 max-[43.8125rem]:basis-full">
         <PageTitle ref={title}>Maps</PageTitle>
       </div>
@@ -35,11 +37,11 @@ export function MapPicker({
           count={count > 0 ? count : undefined}
           unit={slug !== map.slug ? undefined : count === 1 ? "quest" : "quests"}
           isOn={slug === map.slug}
-          className={i < PHONE_CHIPS ? ON_PHONE : NOT_ON_PHONE}
+          className={cn(TIGHT, i < PHONE_CHIPS ? ON_PHONE : NOT_ON_PHONE)}
           onPress={() => board.pickMap(slug)}
         />
       ))}
-      <OtherMaps board={board} maps={others} className={NOT_ON_PHONE} />
+      <OtherMaps board={board} maps={others} className={cn(TIGHT, NOT_ON_PHONE)} />
       <OtherMaps
         board={board}
         maps={[...chips.slice(PHONE_CHIPS), ...others]}

@@ -48,7 +48,7 @@ export function Chip({
             {unit !== undefined && (
               <>
                 {" "}
-                <span className="max-[43.8125rem]:sr-only">{unit}</span>
+                <span className="max-[90rem]:sr-only">{unit}</span>
               </>
             )}
           </span>
