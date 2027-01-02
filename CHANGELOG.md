@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.36.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.35.0...v1.36.0) (2027-01-02)
+
+
+### Features
+
+* make Home say what to do, take, keep and build next ([#361](https://github.com/UnderMyBed/TarkovGunsmith/issues/361)) ([f8d77a5](https://github.com/UnderMyBed/TarkovGunsmith/commit/f8d77a5b62245a00d6c451eff769acefa37eff1a))
+
 ## [1.35.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.34.0...v1.35.0) (2027-01-02)
 
 
