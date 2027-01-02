@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { DEFAULT_PROFILE } from "../build-schema.js";
 import { EMPTY_HIDEOUT_LOG, type HideoutLog } from "../hideout-log/log.js";
-import { unreadableHideoutLog } from "../hideout-log/store.js";
+import { isHideoutSeen, setHideoutSeen, unreadableHideoutLog } from "../hideout-log/store.js";
 import { readHideoutLog, setHideoutLog, useHideoutLog } from "./useHideoutLog.js";
 import { clearPlayerProfile, loyaltyProfile, setPlayerProfile } from "./usePlayerProfile.js";
 
@@ -70,11 +70,14 @@ describe("the hideout", () => {
 
   it("is left alone by the profile, and removed with it", () => {
     setHideoutLog(MINE);
+    setHideoutSeen();
+    expect(isHideoutSeen()).toBe(true);
     setPlayerProfile(loyaltyProfile(2, DEFAULT_PROFILE));
     expect(stored()).toEqual(MINE);
     const { result } = renderHook(() => useHideoutLog());
     act(() => clearPlayerProfile());
     expect(result.current).toEqual(NONE);
+    expect(isHideoutSeen()).toBe(false);
     expect(localStorage.length).toBe(0);
   });
 });

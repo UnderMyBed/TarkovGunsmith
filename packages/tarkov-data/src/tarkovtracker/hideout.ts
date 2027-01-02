@@ -1,5 +1,5 @@
 import type { HideoutNeed, HideoutStation } from "../hideout-data/types.js";
-import { raiseStation, stationLevel } from "../hideout-log/levels.js";
+import { possibleLevels, raiseStation, stationLevel } from "../hideout-log/levels.js";
 import { ITEM_COUNT_CAP, itemKey, type HideoutLog } from "../hideout-log/log.js";
 import type { RawProgression } from "./types.js";
 
@@ -63,7 +63,8 @@ function collected(
  */
 export function mergeHideout(mine: HideoutLog, theirs: ImportedHideout): HideoutLog {
   const { stations, parts } = theirs;
-  let levels = mine.levels;
+  const own = possibleLevels(stations, mine.levels);
+  let levels = own;
   for (const station of stations) {
     const level = theirs.levels[station.slug];
     if (level === undefined) continue;
@@ -72,7 +73,7 @@ export function mergeHideout(mine: HideoutLog, theirs: ImportedHideout): Hideout
   }
   const between = (from: (station: HideoutStation) => number, to?: typeof from) =>
     stations.flatMap((s) => s.levels.slice(from(s), to?.(s)).flatMap((level) => level.items));
-  const before = (station: HideoutStation) => stationLevel(station, mine.levels);
+  const before = (station: HideoutStation) => stationLevel(station, own);
   const after = (station: HideoutStation) => stationLevel(station, levels);
 
   const items = { ...mine.items };

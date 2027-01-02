@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  isHideoutSeen,
+  setHideoutSeen,
   useBuilderData,
   type BuilderDataSource,
   type HideoutCraft,
@@ -14,7 +16,6 @@ import { findRow, LOOSE_ID, rowId, SIDE_ID, type Chosen } from "./choice.js";
 import { awayFor, craftGroups, CRAFT_LIMIT, craftStations } from "./craft-groups.js";
 import { cutGroups, ROW_LIMIT, searchGroups, upgradeGroups, type Entry } from "./groups.js";
 import { pinned, pinOf, type Pin } from "./pin.js";
-import { isSeen, setSeen } from "./seen.js";
 import { itemTiles } from "./tiles.js";
 import { levelsLeft, scopeOf, scopeUpgrades, scopeValue } from "./upgrades.js";
 import { useHideoutChanges } from "./use-hideout-changes.js";
@@ -50,10 +51,14 @@ export function useHideoutBoard(data: HideoutData) {
   const inline = useMediaQuery(INLINE_DETAILS_QUERY);
 
   const visit = useBuilderData();
-  const [choices, setChoices] = useState<Choices>(() => kept.get(visit) ?? FIRST);
+  const [firstPart] = useState<HideoutPart>(hasLog || isHideoutSeen() ? "upgrades" : "levels");
+  // A part picked before the hideout was removed is no longer the one to begin with.
+  const [choices, setChoices] = useState<Choices>(() => ({
+    ...(kept.get(visit) ?? FIRST),
+    ...(firstPart === "levels" && { part: null }),
+  }));
   useEffect(() => void kept.set(visit, choices), [visit, choices]);
   const choose = (change: Partial<Choices>) => setChoices((now) => ({ ...now, ...change }));
-  const [firstPart] = useState<HideoutPart>(hasLog || isSeen() ? "upgrades" : "levels");
   const [isFirstVisit, setFirstVisit] = useState(firstPart === "levels");
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<Chosen | null>(null);
@@ -112,7 +117,7 @@ export function useHideoutBoard(data: HideoutData) {
   const leaveLevels = () => {
     if (part !== "levels") return;
     setFirstVisit(false);
-    setSeen();
+    setHideoutSeen();
   };
 
   return {

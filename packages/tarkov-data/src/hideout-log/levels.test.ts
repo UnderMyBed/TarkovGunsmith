@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STATIONS, station } from "../__test-utils__/hideout-stations.js";
 import type { HideoutStation } from "../hideout-data/types.js";
-import { lowerStation, raiseStation, stationLevel } from "./levels.js";
+import { lowerStation, possibleLevels, raiseStation, stationLevel } from "./levels.js";
 
 type Levels = Readonly<Record<string, number>>;
 const raise = (levels: Levels, slug: string, level: number) =>
@@ -117,6 +117,25 @@ describe("lowerStation", () => {
   it("counts a stored level above the last as the last", () => {
     expect(lower({ heating: 7 }, "heating", 2).levels).toEqual({ heating: 2 });
     expect(lower({ heating: 7 }, "heating", 3).levels).toEqual({ heating: 7 });
+  });
+});
+
+describe("possibleLevels", () => {
+  it("raises what stored levels need, and what that needs", () => {
+    expect(possibleLevels(STATIONS, { vents: 3 })).toEqual({ vents: 3, generator: 1, security: 1 });
+    expect(possibleLevels(STATIONS, { generator: 3 })).toMatchObject({ security: 3, vents: 3 });
+  });
+
+  it("leaves what is stored of a station as it is when nothing needs more", () => {
+    expect(possibleLevels(STATIONS, { vents: 99, gone: 7 })).toEqual({
+      vents: 99,
+      gone: 7,
+      generator: 1,
+      security: 1,
+    });
+    const fine = { generator: 1, security: 1, vents: 2 };
+    expect(possibleLevels(STATIONS, fine)).toEqual(fine);
+    expect(possibleLevels(STATIONS, {})).toEqual({});
   });
 });
 

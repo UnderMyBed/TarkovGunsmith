@@ -70,6 +70,16 @@ export function raiseStation(
 }
 
 /**
+ * The stored levels with everything they need, as the game must have it: what is stored can be
+ * edited by hand, or older than what a station needs now.
+ */
+export const possibleLevels = (stations: readonly HideoutStation[], levels: Levels): Levels =>
+  stations.reduce<Levels>(
+    (all, station) => raiseStation(stations, all, station.slug, stationLevel(station, all)).levels,
+    levels,
+  );
+
+/**
  * Lowers a station to `level`, and every station that needs more of it than is left to the last
  * level that doesn't, and so on. It raises nothing, and the stash stays at 1.
  */

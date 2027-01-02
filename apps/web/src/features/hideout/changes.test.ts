@@ -11,6 +11,7 @@ import {
   DESIGN_LOG,
   itemId,
   logOf,
+  see,
   upgrade,
 } from "./testing.js";
 
@@ -96,6 +97,37 @@ describe("setting a level", () => {
     expect(change.log.levels).toMatchObject({ sauna: 2, security: 1, generator: 1 });
     expect(change.log.items).toEqual({ gone: 4 });
     expect(undo(change.log, change)).toEqual(log);
+  });
+});
+
+describe("levels the game can't have", () => {
+  const log = logOf({ vents: 99, gone: 2 });
+
+  it("are shown with what they need", () => {
+    const { levels } = see({ log });
+    expect([levels.get("vents"), levels.get("generator"), levels.get("security")]).toEqual([
+      3, 1, 1,
+    ]);
+  });
+
+  it("are stored that way with the next change, and come back as they were", () => {
+    const change = set("heating", 1, log);
+    expect(change.text).toBe("Heating set to level 1.");
+    expect(change.log.levels).toEqual({
+      vents: 99,
+      gone: 2,
+      generator: 1,
+      security: 1,
+      heating: 1,
+    });
+    expect(undo(change.log, change)).toEqual(log);
+    const since = set("medstation", 1, change.log).log;
+    expect(undo(since, change).levels).toEqual({
+      ...{ vents: 99, gone: 2, generator: 1, security: 1, medstation: 1 },
+    });
+    const built = build("Generator 1", log);
+    expect(built.log).toBe(log);
+    expect(build("Generator 2", log).log.levels).toMatchObject({ generator: 2, security: 1 });
   });
 });
 

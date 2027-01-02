@@ -8,6 +8,7 @@ import {
   readHideoutLog,
   readQuestProgress,
   setHideoutLog,
+  setHideoutSeen,
   setPlayerProfile,
   setQuestProgress,
   staticBuilderDataSource,
@@ -231,6 +232,7 @@ describe("the profile", () => {
   it("says the hideout goes with the profile", async () => {
     setTestProfile(LL2_PROFILE);
     setHideoutLog(HIDEOUT);
+    setHideoutSeen();
     const user = await open();
     await user.click(screen.getByRole("button", { name: "Remove my profile" }));
     expect(screen.getByRole("alert")).toHaveTextContent(
@@ -238,6 +240,7 @@ describe("the profile", () => {
     );
     await user.click(screen.getByRole("button", { name: "Remove my profile" }));
     expect(localStorage.getItem("tg:hideout")).toBeNull();
+    expect(localStorage.getItem("tg:hideout-seen")).toBeNull();
     expect(screen.getByText("Your profile, quests and hideout were removed.")).toBeInTheDocument();
   });
 

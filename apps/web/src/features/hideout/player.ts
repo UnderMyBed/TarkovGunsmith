@@ -1,4 +1,4 @@
-import { stationLevel, type HideoutLog, type PriceGate } from "@tarkov/data";
+import { possibleLevels, stationLevel, type HideoutLog, type PriceGate } from "@tarkov/data";
 import type { HideoutBook, ItemCount } from "./book.js";
 
 /** What a player's hideout is worked out from. `gate` is their profile, or `null` with none. */
@@ -8,19 +8,21 @@ export interface HideoutInput {
   readonly gate: PriceGate;
 }
 
-/** The same, with the level of every station there is. */
+/** The same, with the level of every station there is, as high as others need it. */
 export interface HideoutPlayer extends HideoutInput {
   readonly levels: ReadonlyMap<string, number>;
 }
 
-export const hideoutPlayer = ({ book, log, gate }: HideoutInput): HideoutPlayer => ({
-  book,
-  log,
-  gate,
-  levels: new Map(
-    book.data.stations.map((station) => [station.slug, stationLevel(station, log.levels)]),
-  ),
-});
+export function hideoutPlayer({ book, log, gate }: HideoutInput): HideoutPlayer {
+  const { stations } = book.data;
+  const levels = possibleLevels(stations, log.levels);
+  return {
+    book,
+    log,
+    gate,
+    levels: new Map(stations.map((station) => [station.slug, stationLevel(station, levels)])),
+  };
+}
 
 export const levelOf = ({ levels }: HideoutPlayer, slug: string): number => levels.get(slug) ?? 0;
 

@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
+  clearPlayerProfile,
   SnapshotVersionError,
   staticBuilderDataSource,
   type BuilderDataSource,
@@ -132,6 +133,15 @@ describe("on a first visit", () => {
     expect(view("Upgrades")).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("starts over once the hideout is removed, in the same visit too", async () => {
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "Show my upgrades" }));
+    await user.click(view("Crafts"));
+    act(() => clearPlayerProfile());
+    await awayAndBack(user);
+    expect(screen.getByRole("region", { name: "Set what you have built" })).toBeInTheDocument();
+  });
+
   it("starts over from an entry it can't read, and leaves that alone", async () => {
     localStorage.setItem("tg:hideout", "{");
     await open();
@@ -248,14 +258,17 @@ describe("items", () => {
     },
   );
 
-  it("keep the details open that were there before anything was chosen", async () => {
+  it.each([
+    ["tick", () => details().getByRole("checkbox", { name: /Power cord/ })],
+    ["count", () => details().getByRole("button", { name: "One more Power cord" })],
+  ])("keep the details open that were there before the first %s", async (_, first) => {
     const user = await openAsPlayer();
-    await user.click(details().getByRole("checkbox", { name: /Power cord/ }));
+    await user.click(first());
     expect(row("upgrade-rest-space-3")).toHaveAttribute("aria-pressed", "true");
     // Even when another tab puts something else first.
-    setLog(logOf({ ...DESIGN_LEVELS, generator: 0 }, stored().items));
+    setLog(logOf({}, stored().items));
     act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "tg:hideout" })));
-    expect(rows()[0]).toBe("Generator level 1");
+    expect(rows()[0]).not.toMatch(/^Rest Space/);
     expect(details().getByRole("heading", { name: "Rest Space" })).toBeInTheDocument();
   });
 
@@ -593,6 +606,19 @@ describe("where there is no room beside the list", () => {
       expect(screen.getByRole("button", { name: "Mark level 3 built" })).toBeInTheDocument();
       await user.click(vents);
       expect(vents).toHaveAttribute("aria-expanded", "false");
+    }));
+
+  it("lets a row go to its group when another opens after a change of level", () =>
+    inPhone(async () => {
+      const user = await openAsPlayer();
+      await user.click(row("upgrade-vents-3"));
+      await user.click(screen.getByRole("button", { name: "Vents level 1" }));
+      await user.click(row("upgrade-stash-3"));
+      const after = rows();
+      expect(row("upgrade-stash-3")).toHaveAttribute("aria-expanded", "true");
+      cleanup();
+      await open();
+      expect(after).toEqual(rows());
     }));
 
   it("shows what has no row above the list, and goes back to the list after", () =>

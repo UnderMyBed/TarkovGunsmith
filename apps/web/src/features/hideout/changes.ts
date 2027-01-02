@@ -1,5 +1,6 @@
 import {
   lowerStation,
+  possibleLevels,
   raiseStation,
   stationLevel,
   type HideoutLog,
@@ -36,13 +37,17 @@ const change = (before: HideoutLog, after: HideoutLog, text: string): HideoutCha
   undo: { before, after },
 });
 
-/** The levels with a station at `level`, and whatever that raises or lowers. */
+/**
+ * The levels with a station at `level`, and whatever that raises or lowers. Stored levels the game
+ * can't have are put right first, as the page shows them.
+ */
 function moveTo(
   { data }: HideoutBook,
-  levels: HideoutLog["levels"],
+  stored: HideoutLog["levels"],
   station: HideoutStation,
   level: number,
 ) {
+  const levels = possibleLevels(data.stations, stored);
   const isUp = level >= stationLevel(station, levels);
   const move = isUp ? raiseStation : lowerStation;
   return { ...move(data.stations, levels, station.slug, level), isUp };
@@ -148,10 +153,11 @@ export function undoChange(
     (slug) => (log.levels[slug] ?? 0) === (after.levels[slug] ?? 0),
   );
   if (isUntouched) return { ...log, items, levels: before.levels };
+  const was = possibleLevels(book.data.stations, before.levels);
   const levels = book.data.stations
-    .filter(({ slug }) => before.levels[slug] !== after.levels[slug])
+    .filter(({ slug }) => was[slug] !== after.levels[slug])
     .reduce(
-      (left, station) => moveTo(book, left, station, stationLevel(station, before.levels)).levels,
+      (left, station) => moveTo(book, left, station, stationLevel(station, was)).levels,
       log.levels,
     );
   return { ...log, items, levels };

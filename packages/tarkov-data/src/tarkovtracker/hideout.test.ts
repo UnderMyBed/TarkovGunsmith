@@ -82,6 +82,14 @@ describe("the levels of an import", () => {
     });
   });
 
+  it("raise what the player's own levels need, whatever the import has", () => {
+    const own = { ...mine, levels: { vents: 99, gone: 2 }, items: { [SPARK_PLUG]: 4 } };
+    const merged = merge(own, built(`${STASH}-2`), [{ id: `${GENERATOR}-1-2`, complete: true }]);
+    expect(merged.levels).toEqual({ vents: 99, gone: 2, generator: 1, security: 1, stash: 2 });
+    // The import didn't build Generator 1: the player has it already.
+    expect(merged.items).toEqual({ [SPARK_PLUG]: 4 });
+  });
+
   it("don't count the stash every player starts with", () => {
     const raw = RawProgressionSchema.parse({
       ...envelope.data,
