@@ -48,7 +48,10 @@ const exitIn = (data: MapData, slug: string, name: string, mode: GameMode = "pvp
 describe("buildMapData over the captured documents", () => {
   it("holds every map in alphabetical order, each version of one once", async () => {
     const data = await build();
-    expect(data).toMatchObject({ schema: 1, source: "fixtures" });
+    expect(data).toMatchObject({
+      ...{ schema: 1, source: "fixtures" },
+      gameModes: ["pvp", "pve", "season"],
+    });
     expect(data.maps.map((map) => map.name)).toEqual([
       ...["Customs", "End of the Line", "Factory", "Ground Zero", "Icebreaker", "Interchange"],
       ...["Lighthouse", "Reserve", "Shoreline", "Streets of Tarkov", "Terminal", "The Lab"],

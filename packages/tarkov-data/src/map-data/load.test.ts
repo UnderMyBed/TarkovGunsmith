@@ -50,7 +50,7 @@ describe("parseMapData", () => {
   it("refuses anything that is not map data", async () => {
     const file = await served();
     expect(() => parseMapData("<!doctype html>")).toThrow(/maps\.json is not a JSON object/);
-    for (const key of ["maps", "keys"]) {
+    for (const key of ["gameModes", "maps", "keys"]) {
       expect(() => parseMapData({ ...file, [key]: {} })).toThrow(`maps.json has no ${key} list`);
     }
     expect(() => parseMapData({ ...file, places: [] })).toThrow("maps.json has no places map");

@@ -8,7 +8,7 @@ import { MAP_DATA_SCHEMA, type MapData } from "./types.js";
  */
 export function parseMapData(json: unknown): MapData {
   const record = parseHeader(json, "maps.json", MAP_DATA_SCHEMA);
-  for (const key of ["maps", "keys"]) {
+  for (const key of ["gameModes", "maps", "keys"]) {
     if (!Array.isArray(record[key])) throw new Error(`maps.json has no ${key} list`);
   }
   const places = record["places"];

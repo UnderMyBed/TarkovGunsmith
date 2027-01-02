@@ -129,6 +129,11 @@ export interface MapData {
   readonly source: SnapshotSource;
   /** When the documents were read: the same as the quest data's. */
   readonly dataAsOf: string;
+  /**
+   * The modes upstream publishes now, in the order to offer them. The records of one that is not
+   * here are PvP's.
+   */
+  readonly gameModes: readonly GameMode[];
   /** In alphabetical order of name. */
   readonly maps: readonly GameMap[];
   /**

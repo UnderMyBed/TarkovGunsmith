@@ -240,6 +240,7 @@ export function buildMapData(
     schema: MAP_DATA_SCHEMA,
     source,
     dataAsOf: dataAsOf!, // null has already failed the build above
+    gameModes: GAME_MODES,
     maps,
     places,
   };
