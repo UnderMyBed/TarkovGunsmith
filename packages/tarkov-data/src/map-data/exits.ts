@@ -45,17 +45,18 @@ function namer(
 function switchesOf(exit: RawExit, switches: RawMap["switches"]): Position[] {
   const byId = new Map(switches.map((one) => [one.id, one]));
   const opens = switches.filter((one) => one.activates.some(({ extract }) => extract === exit.id));
-  // Upstream may list a switch for the way out without saying what the switch does.
-  const last = opens.length > 0 ? opens : exit.switches.flatMap((id) => byId.get(id) ?? []);
-  return last.flatMap((end) => {
+  const chained = opens.flatMap((end) => {
     const chain = [end];
     for (;;) {
       const before = byId.get(String(chain[0]!.activatedBy));
       if (before === undefined || chain.includes(before)) break;
       chain.unshift(before);
     }
-    return chain.map(({ position }) => position);
+    return chain;
   });
+  // Upstream doesn't say what some switches do, but lists them for the way out, the last used first.
+  const listed = exit.switches.flatMap((id) => byId.get(id) ?? []).reverse();
+  return (listed.length > chained.length ? listed : chained).map(({ position }) => position);
 }
 
 const isOff = ({ u, v }: MapSpot): boolean =>
