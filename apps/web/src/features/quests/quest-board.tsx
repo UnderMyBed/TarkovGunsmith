@@ -27,7 +27,7 @@ export function QuestBoardView({
   title: RefObject<HTMLHeadingElement | null>;
 }) {
   const board = useQuestBoard(data);
-  const { list, goTo, stay } = useListFocus();
+  const { list, goTo, goToNext, stay } = useListFocus();
   const { view, map, shown, details, change, inline } = board;
   const take = useMemo(() => takeTiles(view, map), [view, map]);
   const keep = useMemo(() => keepTiles(view), [view]);
@@ -45,7 +45,7 @@ export function QuestBoardView({
       details={details}
       inline={inline}
       onAct={(act, pressed) => {
-        stay(pressed);
+        stay(pressed, document.getElementById(questRowId(shown)));
         board[act](shown);
       }}
       onCount={(step, next, pressed) => {
@@ -147,7 +147,7 @@ export function QuestBoardView({
           }}
           onClose={() => {
             board.closeChange();
-            goTo(questRowId(change.quest), null);
+            goToNext([questRowId(change.quest)], "nearest");
           }}
         >
           {change.told.opened.length > 0 && (

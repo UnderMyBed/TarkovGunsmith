@@ -7,6 +7,7 @@ import {
   hideoutRow,
   hideoutView,
   openHideout,
+  tile,
 } from "./hideout-helpers.js";
 import { test, expect } from "./upstream.js";
 
@@ -54,6 +55,55 @@ async function pickInPlace(page: Page, name: string) {
   ).toEqual([]);
 }
 
+/** Closes the open row by its own button: it has focus where it goes, or the row in its place. */
+async function closeOpenRow(page: Page) {
+  const open = page.locator("[data-list-row] button[id^=hideout-upgrade-][aria-expanded=true]");
+  const id = (await open.getAttribute("id"))!;
+  await open.focus();
+  const places = () =>
+    page.locator("[data-list-row] > div > button").evaluateAll((all) => all.map(({ id }) => id));
+  const at = (await places()).indexOf(id);
+  await page.keyboard.press("Enter");
+  await expect(open).toHaveCount(0);
+  const focused = page.locator(":focus");
+  await expect(focused).toHaveAttribute("id", /^hideout-upgrade-/);
+  await expect(focused).toBeInViewport({ ratio: 1 });
+  const now = await focused.getAttribute("id");
+  if (now !== id) {
+    await expect(page.locator(`[id="${id}"]`)).not.toBeInViewport({ ratio: 1 });
+    expect(now).toBe((await places())[at]);
+  }
+}
+
+for (const width of [390, 768, 1440]) {
+  for (const [row, name] of [
+    ["vents-3", "Vents level 0"],
+    ["vents-3", "Vents level 3"],
+    ["generator-3", "Generator level 0"],
+    ["generator-3", "Generator level 3"],
+  ] as const) {
+    test(`Undo of ${name} keeps the open row in its place, at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await openHideout(page);
+      const button = hideoutRow(page, `upgrade-${row}`);
+      await button.click();
+      // Where there is room to keep it there, whatever comes above it.
+      await button.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 300));
+      await level(page, name).click();
+      await expect(level(page, name)).toHaveAttribute("aria-pressed", "true");
+      const open = page.locator(
+        "[data-list-row] > div > button:is([aria-expanded=true], [aria-pressed=true])",
+      );
+      const before = await yOf(open);
+      await hideoutMessage(page).getByRole("button", { name: "Undo" }).click();
+      await expect(button).toBeFocused();
+      // Beside the details a row goes to where it belongs, which can be out of sight.
+      if (before < 0 || before > 750) return expect(button).toBeInViewport({ ratio: 1 });
+      expect(Math.abs((await yOf(button)) - before)).toBeLessThanOrEqual(1);
+    });
+  }
+}
+
 for (const width of [390, 768]) {
   test.describe(`at ${width} px`, () => {
     test.use({ viewport: { width, height: 844 } });
@@ -88,6 +138,48 @@ for (const width of [390, 768]) {
       await aimFor(page).selectOption("library 1");
       await hideoutRow(page, "upgrade-library-1").click();
       await pickInPlace(page, "Library level 1");
+    });
+
+    for (const [row, name] of [
+      ["vents-3", "Vents level 3"],
+      ["stash-3", "Stash level 3"],
+      ["rest-space-3", "Rest Space level 1"],
+    ] as const) {
+      test(`closing ${row} after ${name} keeps focus where the player is`, async ({ page }) => {
+        await openHideout(page);
+        const button = hideoutRow(page, `upgrade-${row}`);
+        await button.press("Enter");
+        await level(page, name).press("Enter");
+        await expect(level(page, name)).toHaveAttribute("aria-pressed", "true");
+        await closeOpenRow(page);
+      });
+    }
+
+    test("closing a row after ticking all its items keeps focus where the player is", async ({
+      page,
+    }) => {
+      await openHideout(page);
+      const button = hideoutRow(page, "upgrade-lavatory-3");
+      await button.press("Enter");
+      for (const box of await page.getByRole("checkbox").all()) {
+        if (!(await box.isChecked())) await box.press("Space");
+      }
+      await expect(button).toContainText("Ready");
+      await closeOpenRow(page);
+    });
+
+    test("closing an item after ticking it goes to the one that took its place", async ({
+      page,
+    }) => {
+      await openHideout(page);
+      const wires = tile(page, "Buy or find", "Bundle of wires");
+      await wires.press("Enter");
+      await page.getByRole("checkbox", { name: /Bundle of wires/ }).press("Space");
+      await wires.press("Enter");
+      await expect(wires).toHaveCount(0);
+      const focused = page.locator(":focus");
+      await expect(focused).toHaveAttribute("id", /^hideout-tile-/);
+      await expect(focused).toBeInViewport({ ratio: 1 });
     });
 
     for (const row of ["vents-3", "booze-generator-1", "workbench-3"]) {

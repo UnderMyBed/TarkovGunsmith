@@ -3,7 +3,7 @@ import type { HideoutData } from "@tarkov/data";
 import { Button, Card, Skeleton, cn } from "@tarkov/ui";
 import { ChangeMessage } from "../lists/change-message.js";
 import { SideCard } from "../lists/details.js";
-import { useListFocus } from "../lists/use-list-focus.js";
+import { isInSight, useListFocus } from "../lists/use-list-focus.js";
 import { PAGE } from "../nav/page.js";
 import { NotSavedNotice } from "../profile/not-saved-notice.js";
 import { ProfileNotice } from "../profile/profile-notice.js";
@@ -28,7 +28,7 @@ export function HideoutBoardView({
   title: RefObject<HTMLHeadingElement | null>;
 }) {
   const board = useHideoutBoard(data);
-  const { list, goTo, goToNext, stay } = useListFocus();
+  const { list, goTo, goToNext, stay, replace, leave } = useListFocus();
   const { view, part, shown, inline, change, isSearching, isWaiting } = board;
   // "Try again" goes away when pressed.
   const [hasRetried, setHasRetried] = useState(false);
@@ -40,7 +40,8 @@ export function HideoutBoardView({
   const toDetails = () => document.getElementById(SIDE_ID)?.focus();
 
   const open = (next: Chosen, button: HTMLElement) => {
-    stay(button);
+    if (button.getAttribute("aria-expanded") === "true") leave(button);
+    else stay(button);
     board.toggle(next);
   };
   /** Keeps what was pressed where it is while `act` changes what is above it. */
@@ -67,10 +68,15 @@ export function HideoutBoardView({
     shown && <HideoutDetails board={board} shown={shown} inline={isInline} {...acts} />;
   const firstRow = () => board.rowAt(0) ?? SIDE_ID;
   const undo = () => {
-    if (list.current) stay(list.current);
-    board.undo();
     const from = change?.from;
     const row = from ? [rowId("", { kind: "upgrade", key: from.key }), LOOSE_ID] : [];
+    const isOpen =
+      shown?.kind === "upgrade" && view.book.upgrades.get(shown.key)?.station === from?.station;
+    const open = isOpen ? document.getElementById(rowId("", shown)) : null;
+    // The open row stays where it is, with the level it had. One that went out of sight comes back.
+    if (open && isInSight(open) && row[0]) replace(open, row[0]);
+    else if (list.current) stay(list.current);
+    board.undo();
     goTo(part === "levels" ? levelId(change?.station ?? "") : [...row, firstRow()], "nearest");
   };
   /** Focus goes to the station that was changed, or to the row after one that was built. */
