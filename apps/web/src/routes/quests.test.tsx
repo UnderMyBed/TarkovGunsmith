@@ -224,7 +224,8 @@ describe("a change to the player's quests", () => {
     await user.click(details().getByRole("button", { name: "Remove" }));
     expect(message()).toHaveTextContent("Took “The Extortionist” off your list.");
     await user.click(within(message()).getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(screen.getByRole("region", { name: "Quests" })).toHaveFocus());
+    // It was the first, so now the one after it is.
+    await waitFor(() => expect(document.querySelector("[data-list-row] button")).toHaveFocus());
   });
 
   it("changes one quest for a double click, and keeps showing it", async () => {
