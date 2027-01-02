@@ -1,6 +1,6 @@
 import { buildAmmoData, fetchAmmoDocuments } from "../ammo-data/generate.js";
 import type { AmmoData } from "../ammo-data/types.js";
-import { fixtureClient } from "../__fixtures__/client.js";
+import { fixtureClient, MAP_FIXTURES } from "../__fixtures__/client.js";
 import type { TarkovJsonClient } from "../client.js";
 import type { Barter } from "../queries/barters.js";
 import type { AttachablePart } from "../queries/parts.js";
@@ -9,6 +9,9 @@ import type { WeaponTree } from "../queries/slot-graph.js";
 import type { WeaponListItem } from "../queries/weaponList.js";
 import { buildHideoutData } from "../hideout-data/generate.js";
 import type { HideoutData } from "../hideout-data/types.js";
+import { buildMapData } from "../map-data/generate.js";
+import { fetchMapDocuments } from "../map-data/read.js";
+import type { MapData } from "../map-data/types.js";
 import { extractPrices, newestUpdated } from "../prices/table.js";
 import type { LivePrices } from "../prices/fetch.js";
 import { taskListItemSchema } from "../queries/tasks.js";
@@ -54,6 +57,15 @@ export const fixtureHideoutData = fromFixtures(async (client): Promise<HideoutDa
   return buildHideoutData(docs, buildQuestData(docs, "fixtures").quests, "fixtures");
 });
 
+/** The map data built from the captures of every mode through the real generator. */
+export const fixtureMapData = fromFixtures(async (client): Promise<MapData> =>
+  buildMapData(
+    await fetchQuestDocuments(client),
+    await fetchMapDocuments((mode) => fixtureClient({ maps: MAP_FIXTURES[mode] })),
+    "fixtures",
+  ),
+);
+
 /** What the captures say every item of the hideout data costs. */
 export async function fixtureHideoutPrices(): Promise<LivePrices> {
   const { items } = (await fetchSnapshotDocuments(fixtureClient())).items;
@@ -68,7 +80,7 @@ export async function fixtureHideoutPrices(): Promise<LivePrices> {
 
 /**
  * A Builder data source over {@link fixtureSnapshot}, priced at the captures' prices, with their
- * ammo, quest and hideout data.
+ * ammo, quest, hideout and map data.
  */
 export async function fixtureBuilderData(client?: TarkovJsonClient): Promise<BuilderDataSource> {
   const { snapshot, prices } = await fixtureSnapshot(client);
@@ -79,6 +91,7 @@ export async function fixtureBuilderData(client?: TarkovJsonClient): Promise<Bui
     await fixtureQuestData(client),
     await fixtureHideoutData(client),
     await fixtureHideoutPrices(),
+    await fixtureMapData(),
   );
 }
 

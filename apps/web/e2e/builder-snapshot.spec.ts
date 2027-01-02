@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { parseAmmoData, parseHideoutData, parseQuestData } from "@tarkov/data";
+import { parseAmmoData, parseHideoutData, parseMapData, parseQuestData } from "@tarkov/data";
 import { test, expect } from "./upstream.js";
 import { fixtureItemCount, fixtureQuestCount, fixtureStationCount } from "./upstream-fixtures.js";
 import { openShared, problems, sharedNames, startBuild } from "./builder-helpers.js";
@@ -50,6 +50,19 @@ test.describe("Builder snapshot", () => {
     expect(data.stations).toHaveLength(fixtureStationCount());
     const stash = data.stations.find((station) => station.slug === "stash")!;
     expect(stash.levels[0]!.gives).toContain("300 stash slots");
+  });
+
+  test("is served with the map data, built from the same captures", async ({ request }) => {
+    const response = await request.get("/data/maps.json");
+    expect(response.status()).toBe(200);
+    const data = parseMapData(await response.json());
+    expect(data).toMatchObject({ source: "fixtures", dataAsOf: SNAPSHOT.dataAsOf });
+    expect(data.maps).toHaveLength(14);
+    const customs = data.maps.find((map) => map.slug === "customs")!;
+    expect(customs.modes.pvp.exits.map((exit) => exit.name)).toContain("Dorms V-Ex");
+    for (const { image } of customs.drawing!.floors) {
+      if (image !== null) expect((await request.get(`/maps/${image}`)).status()).toBe(200);
+    }
   });
 
   test("says when its data was taken and asks upstream for prices only", async ({ page }) => {

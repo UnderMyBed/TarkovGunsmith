@@ -204,6 +204,7 @@ jobs:
           jq -e '.source == "upstream"' apps/web/dist/data/ammo.json
           jq -e '.source == "upstream"' apps/web/dist/data/quests.json
           jq -e '.source == "upstream"' apps/web/dist/data/hideout.json
+          jq -e '.source == "upstream"' apps/web/dist/data/maps.json
 
       - name: Deploy
         uses: cloudflare/wrangler-action@v4
@@ -344,7 +345,7 @@ jobs:
           echo "site:"
           probe "GET /"            200 "$SITE/"
           probe "GET /builder"     200 "$SITE/builder"
-          for file in builder-snapshot.json ammo.json quests.json hideout.json; do
+          for file in builder-snapshot.json ammo.json quests.json hideout.json maps.json; do
             probe "GET /data/$file" 200 "$SITE/data/$file"
             if ! jq -e '.source == "upstream"' /tmp/body >/dev/null 2>&1; then
               echo "  FAIL /data/$file is not live data (source != upstream)"; fail=1

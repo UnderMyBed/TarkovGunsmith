@@ -18,6 +18,12 @@ export interface TarkovJsonClient {
   fetchResource<T>(resource: string): Promise<T>;
 }
 
+/** A client that can also tell a text from a translation key that was left in place. */
+export interface TranslatingClient extends TarkovJsonClient {
+  /** Every text in a resource's `_en` translations. */
+  fetchTexts(resource: string): Promise<ReadonlySet<string>>;
+}
+
 interface CacheEntry {
   at: number;
   promise: Promise<unknown>;
@@ -43,7 +49,7 @@ export function createTarkovClient(
   fetchImpl?: typeof fetch,
   ttlMs = 3_600_000,
   options: { readonly requireTranslations?: boolean } = {},
-): TarkovJsonClient {
+): TranslatingClient {
   const requireTranslations = options.requireTranslations ?? false;
   // Resolved per call rather than captured at construction: a module-scope client would
   // otherwise pin whatever `fetch` existed at import time, which breaks test doubles and any
@@ -116,6 +122,12 @@ export function createTarkovClient(
       promise.catch(() => cache.delete(resource));
       cache.set(resource, { at: now, promise });
       return promise;
+    },
+
+    async fetchTexts(resource) {
+      const lang = await getLang(resource);
+      if ("error" in lang) throw lang.error;
+      return new Set(Object.values(lang.data));
     },
   };
 }

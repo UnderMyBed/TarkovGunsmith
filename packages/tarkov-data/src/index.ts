@@ -22,7 +22,7 @@ export type {
   UnpricedOffer,
 } from "./queries/shared/buy-for.js";
 export * from "./prices/index.js";
-export type { TarkovJsonClient } from "./client.js";
+export type { TarkovJsonClient, TranslatingClient } from "./client.js";
 export { mergeTranslations } from "./translations.js";
 export type { TranslatedDocument } from "./translations.js";
 
@@ -164,6 +164,29 @@ export { packHideoutData } from "./hideout-data/packed.js";
 export { parseHideoutData } from "./hideout-data/load.js";
 export { useHideoutData } from "./hooks/useHideoutData.js";
 export { useHideoutPrices } from "./hooks/useHideoutPrices.js";
+
+// Map data (build-time game data)
+export { GAME_MODES, MAP_DATA_SCHEMA } from "./map-data/types.js";
+export type {
+  ExitNote,
+  GameMap,
+  GameMode,
+  MapBoss,
+  MapData,
+  MapDrawing,
+  MapExit,
+  MapLock,
+  MapMode,
+  MapSpot,
+  MapTransit,
+} from "./map-data/types.js";
+export { buildMapData } from "./map-data/generate.js";
+export { fetchMapDocuments, MODE_PATHS } from "./map-data/read.js";
+export { DRAWINGS } from "./map-data/drawings.js";
+export { MAP_BUDGET, MAP_FLOORS } from "./map-data/limits.js";
+export { packMapData } from "./map-data/packed.js";
+export { parseMapData } from "./map-data/load.js";
+export { useMapData } from "./hooks/useMapData.js";
 
 // Builder snapshot (build-time game data)
 export { BUILDER_SNAPSHOT_SCHEMA } from "./snapshot/types.js";

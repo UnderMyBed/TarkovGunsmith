@@ -25,6 +25,10 @@ const SAME_MAP = {
   "the-lab-dark": "the-lab",
 } as const;
 
+/** The slug of the map a player would call it. */
+export const mergedSlug = (slug: string): string =>
+  (SAME_MAP as Readonly<Record<string, string>>)[slug] ?? slug;
+
 /** Arena is a game of its own, so the maps document does not have it. */
 const ARENA = { slug: "arena", name: "Arena" };
 const ARENA_TEXT = /Arena|TeamFight|BlastGang|CheckPoint|LastHero/;
@@ -89,10 +93,8 @@ export function mapReader(
   for (const slug of new Set([...Object.keys(SAME_MAP), ...Object.values(SAME_MAP)])) {
     if (!nameBySlug.has(slug)) fail(`maps: no map is called ${slug}`);
   }
-  const merged = (slug: string): string =>
-    (SAME_MAP as Readonly<Record<string, string>>)[slug] ?? slug;
   const maps = [...nameBySlug]
-    .filter(([slug]) => merged(slug) === slug)
+    .filter(([slug]) => mergedSlug(slug) === slug)
     .map(([slug, name]) => ({ slug, name }))
     .concat(nameBySlug.has(ARENA.slug) ? [] : [ARENA])
     .sort((a, b) => compareStrings(a.slug, b.slug));
@@ -105,7 +107,7 @@ export function mapReader(
       if (slug === undefined) fail(`${at}: map ${id} is not in the maps document`);
       else listed.add(slug);
     }
-    const slugs = new Set([...listed].map(merged));
+    const slugs = new Set([...listed].map(mergedSlug));
     if (slugs.size === 0 && !NOT_ON_A_MAP.has(step.type)) {
       const text = step.description;
       if (step.type !== "findItem" && ARENA_TEXT.test(text)) slugs.add(ARENA.slug);

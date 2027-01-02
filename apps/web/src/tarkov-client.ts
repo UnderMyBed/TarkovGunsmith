@@ -22,6 +22,9 @@ export const QUEST_DATA_URL = "/data/quests.json";
 /** Where the Hideout page's data is served, written by the same script. */
 export const HIDEOUT_DATA_URL = "/data/hideout.json";
 
+/** Where the Maps page's data is served, written by the same script. */
+export const MAP_DATA_URL = "/data/maps.json";
+
 export const tarkovClient: TarkovJsonClient = createTarkovClient(TARKOV_JSON_API_BASE);
 
 const FETCHED_AT_KEY = "tarkov:prices-fetched-at";
@@ -55,7 +58,7 @@ export function localFetchedAtStore(): FetchedAtStore {
 }
 
 /**
- * The site's game data: the ammo and quest data, and the Builder's and the hideout's, priced from
+ * The site's game data: the ammo, quest and map data, and the Builder's and the hideout's, priced from
  * upstream's live items document in a Web Worker (`prices.worker.ts`). Where `Worker` does not
  * exist — Node, the unit tests — the prices are fetched on the calling thread instead.
  */
@@ -64,6 +67,7 @@ export const builderData: BuilderDataSource = createBuilderDataSource({
   ammoUrl: AMMO_DATA_URL,
   questsUrl: QUEST_DATA_URL,
   hideoutUrl: HIDEOUT_DATA_URL,
+  mapsUrl: MAP_DATA_URL,
   itemsUrl: `${TARKOV_JSON_API_BASE}items`,
   fetchedAtStore: localFetchedAtStore(),
   ...(typeof Worker === "undefined"
