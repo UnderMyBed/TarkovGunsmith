@@ -35,6 +35,11 @@ describe("projector", () => {
     expect(spot({ x: 400, y: 4, z: 200 }).floor).toBe(0);
   });
 
+  it("ends a floor below its top", () => {
+    const { spot } = projector("factory");
+    expect([-1.01, -1].map((y) => spot({ x: 0, y, z: 0 }).floor)).toEqual([3, 0]);
+  });
+
   it("counts Shoreline's upper floors at the resort only", () => {
     const { spot } = projector("shoreline");
     expect(spot({ x: -250, y: 0, z: -100 }).floor).toBe(1);

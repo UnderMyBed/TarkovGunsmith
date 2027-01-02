@@ -3,9 +3,10 @@ import { projector } from "./project.js";
 import { readPlaces } from "./places.js";
 
 const slugs = new Map(
-  ["customs", "factory", "night-factory", "ground-zero", "ground-zero-21", "the-lab"].map(
-    (slug) => [slug, slug],
-  ),
+  [
+    ...["customs", "factory", "night-factory", "ground-zero", "ground-zero-21"],
+    ...["ground-zero-tutorial", "the-lab", "the-lab-dark"],
+  ].map((slug) => [slug, slug]),
 );
 const at = (x: number, z = 0, y = 0) => ({ x, y, z });
 function places(objectives: unknown) {
@@ -46,13 +47,14 @@ describe("readPlaces", () => {
   });
 
   it("leaves out the versions that repeat a map", () => {
-    const zones = ["night-factory", "ground-zero", "ground-zero-21"].map((map) => ({
-      map,
-      position: at(0),
-    }));
-    expect(places([{ id: "one", zones }]).found["one"]!.map(({ map }) => map)).toEqual([
-      "ground-zero",
-    ]);
+    const mapsOf = (slug: string) =>
+      places([{ id: "one", zones: [{ map: slug, position: at(0) }] }]).found["one"]?.map(
+        ({ map }) => map,
+      );
+    for (const slug of ["night-factory", "ground-zero", "ground-zero-tutorial", "the-lab-dark"]) {
+      expect(mapsOf(slug)).toBeUndefined();
+    }
+    expect(mapsOf("ground-zero-21")).toEqual(["ground-zero"]);
   });
 
   it("reports a map nobody knows, and a record it can't read", () => {
