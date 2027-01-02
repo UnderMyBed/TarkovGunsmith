@@ -89,7 +89,7 @@ function UpgradeCells({ row, isWaiting }: { row: UpgradeRow; isWaiting: boolean 
 const TONE: Readonly<Record<CraftRow["tone"], string>> = {
   profit: "text-[var(--color-better)]",
   loss: "text-[var(--color-worse)]",
-  none: "",
+  none: QUIET,
 };
 
 function CraftCells({ row }: { row: CraftRow }) {

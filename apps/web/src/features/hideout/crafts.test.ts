@@ -135,6 +135,11 @@ describe("the Crafts list", () => {
     expect(craftDetails(view, craft("Bundle of wires")).few).toBe(
       "No flea price, so this is what Mechanic pays.",
     );
+    // A trader's price can make a loss of what the market would pay for.
+    expect(craftRow(view, craft("Bundle of wires"), false)).toMatchObject({
+      profit: "No flea price",
+      tone: "none",
+    });
     // Nor is it best where it is the only one that brings anything in.
     const water = {
       ...PRICES.items,

@@ -112,7 +112,7 @@ export interface CraftRow {
   readonly text: string;
   readonly isLocked: boolean;
   readonly time: string;
-  /** "+₽154,178", "−₽34,716", or "" when there is none to show. */
+  /** "+₽154,178", "−₽34,716", "No flea price", or "" when there is none to show. */
   readonly profit: string;
   readonly tone: "profit" | "loss" | "none";
 }
@@ -144,13 +144,16 @@ export function craftRow(view: HideoutView, craft: HideoutCraft, isWanted: boole
       ? `${station}. No price for ${names(sum.unpriced)}`
       : station;
   };
-  const profit = sum.profitRUB === null ? null : Math.round(sum.profitRUB);
+  // What a trader pays would make a loss of a craft that the market may pay well for.
+  const lacksPrice = sum.lacksFleaPrice && sum.unbuyable.length === 0 && sum.unpriced.length === 0;
+  const profit = sum.profitRUB === null || lacksPrice ? null : Math.round(sum.profitRUB);
+  const noProfit = lacksPrice ? "No flea price" : "";
   return {
     name: craftName(view, craft),
     text: text(),
     isLocked: state !== "ready",
     time: duration(craft.seconds),
-    profit: profit === null ? "" : (profit > 0 ? "+" : "") + rub(profit),
+    profit: profit === null ? noProfit : (profit > 0 ? "+" : "") + rub(profit),
     tone: profit === null ? "none" : profit > 0 ? "profit" : "loss",
   };
 }
