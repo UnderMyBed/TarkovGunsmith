@@ -306,7 +306,10 @@ export type { MountedMagazine } from "./ballistic-adapters.js";
 // TarkovTracker integration
 export {
   fetchProgression,
+  hasHideout,
+  mapHideout,
   mapProgression,
+  mergeHideout,
   mergeImport,
   RawProgressionSchema,
   TokenInvalidError,
@@ -315,6 +318,7 @@ export {
   ShapeMismatchError,
 } from "./tarkovtracker/index.js";
 export type {
+  ImportedHideout,
   ImportedProgress,
   ImportQuest,
   RawProgression,
