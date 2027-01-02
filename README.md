@@ -15,6 +15,7 @@
 - **Weapon builder (`/builds`)** — pick a gun, fit parts that go on it, and see what each one changes before you fit it. Your builds are kept in your browser.
 - **Ammo (`/ammo`)** — pick a gun and the armor you're up against, and see the best round you can buy now and what to work toward.
 - **Quests (`/quests`)** — add the quests you have, pick a map, and see what to do there, what to take and what to keep if you find it.
+- **Hideout (`/hideout`)** — set your station levels, and see what to build next, which items to get for it and what to craft while you're away.
 - **Your profile (`/profile`)** — set your level and traders once, and every page shows what you can buy.
 - **Auto build** — say what the gun must have, what to spend and which parts to keep or leave out, and see the best builds from least recoil to most ergonomics.
 - **Buy list and Gunsmith quests** — see everything left to buy for a build and who sells it, and check a build against a quest or have one found that passes.

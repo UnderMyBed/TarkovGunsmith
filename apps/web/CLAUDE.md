@@ -72,6 +72,8 @@ Each folder's own comments explain how it works. This is where things are, and t
 | Compare, `/builder/compare`  | `builder/compare/`              | Read-only.                                                                                                              |
 | Ammo, `/ammo`                | `ammo/`                         | The `.ts` files hold the rules. `use-ammo-board.ts` simulates only when the armor or profile changes.                   |
 | Quests, `/quests`            | `quests/`                       | The `.ts` files hold the rules. A change is made from what is stored at that moment, and can be undone.                 |
+| Hideout, `/hideout`          | `hideout/`                      | The `.ts` files hold the rules. Rows keep their order while the player counts items, and when prices arrive.            |
+| Lists and details            | `lists/`                        | Rows, counters and messages that Quests and Hideout share.                                                              |
 | Profile, `/profile`          | `profile/`                      | With none set, everything counts as unlocked and pages say so. Nothing loaded replaces the player's quests unasked.     |
 
 ## E2E tests (Playwright)
