@@ -2,6 +2,16 @@ import type { ConsoleMessage, Locator, Page } from "@playwright/test";
 import { LL2_PROFILE } from "../src/test/m4a1-24.js";
 import { test, expect } from "./upstream.js";
 import { ROUTES } from "./routes.js";
+import {
+  aimFor,
+  hideoutList,
+  hideoutMessage,
+  hideoutRow,
+  hideoutSearch,
+  hideoutView,
+  openHideout,
+  tile,
+} from "./hideout-helpers.js";
 import { addedQuests, openQuests, questRow, whatChanged } from "./quest-helpers.js";
 import {
   autoPanel,
@@ -304,6 +314,97 @@ test.describe("phone width", () => {
     expect(errors, `Console errors on Quests:\n${errors.join("\n")}`).toEqual([]);
   });
 
+  test("Hideout opens things in place, keeps what is pressed there, and fits", async ({ page }) => {
+    const errors = captureConsoleErrors(page);
+    await openHideout(page);
+    await expect(page.getByText(/^Prices as of/)).toBeVisible();
+    await expectFits(page, "Hideout");
+    await expect(page.getByRole("complementary")).toHaveCount(0);
+    /** What a thumb presses is 44 px or taller; for an item to tick, that is its label. */
+    const expectPressable = async (where: string) => {
+      const pressed = page.locator(
+        "main button:visible, main select:visible, main input:not([type=checkbox]):visible, main label:visible, main section a:visible, main [role=region] a:visible",
+      );
+      for (const control of await pressed.all()) {
+        const which = await control.evaluate((el) => el.outerHTML.slice(0, 120));
+        expect(Math.round((await box(control)).height), `${where}: ${which}`).toBeGreaterThan(43);
+      }
+    };
+
+    // Another row opens without moving, though the one above it closes.
+    const lavatory = hideoutRow(page, "upgrade-lavatory-3");
+    const vents = hideoutRow(page, "upgrade-vents-3");
+    await lavatory.tap();
+    await expect(lavatory).toHaveAttribute("aria-expanded", "true");
+    // Away from the last tap, or the two are one double tap.
+    await vents.evaluate((el) => el.scrollIntoView({ block: "end" }));
+    const before = (await box(vents)).y;
+    await vents.tap();
+    await expect(lavatory).toHaveAttribute("aria-expanded", "false");
+    expect(Math.abs((await box(vents)).y - before)).toBeLessThanOrEqual(2);
+    await expectFits(page, "Hideout with an upgrade open");
+    await expectPressable("an upgrade");
+
+    // So does an item that is ticked, though it leaves what is above the list.
+    const battery = page.locator("label").filter({ hasText: "Car battery" });
+    await battery.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const at = (await box(battery)).y;
+    await battery.tap();
+    await expect(battery.getByRole("checkbox")).toBeChecked();
+    await expect(tile(page, "Find in raid", "Car battery")).toHaveCount(0);
+    expect(Math.abs((await box(battery)).y - at)).toBeLessThanOrEqual(2);
+
+    // An iPhone zooms in on a box whose text is under 16 px.
+    for (const field of [hideoutSearch(page), page.getByRole("textbox").first()]) {
+      await expect(field).toHaveCSS("font-size", "16px");
+    }
+
+    // A level picked there says what it did, in view, with focus where it was.
+    const two = page.getByRole("button", { name: "Vents level 0" });
+    await two.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await two.tap();
+    await expect(hideoutMessage(page)).toBeInViewport({ ratio: 1 });
+    await expectFits(page, "a message on Hideout");
+    await hideoutMessage(page).getByRole("button", { name: "Undo" }).tap();
+    await expect(vents).toBeFocused();
+    await expect(vents).toBeInViewport();
+
+    // A double tap builds one level, and presses nothing of what takes its place.
+    const rest = hideoutRow(page, "upgrade-rest-space-3");
+    await rest.tap();
+    const build = await box(page.getByRole("button", { name: "Mark level 3 built" }));
+    for (let i = 0; i < 2; i++) await page.touchscreen.tap(build.x + 20, build.y + 20);
+    await expect(hideoutMessage(page)).toContainText("Rest Space is now level 3.");
+    await hideoutMessage(page).getByRole("button", { name: "Undo" }).tap();
+    await expect(rest).toBeFocused();
+
+    // A station a link leads to that isn't on the way to the goal is above everything.
+    await aimFor(page).selectOption("vents 3");
+    await vents.tap();
+    await page.getByRole("button", { name: "Generator 3" }).tap();
+    const loose = page.getByRole("region", { name: "Chosen station" });
+    await expect(loose).toBeFocused();
+    await expect(loose).toBeInViewport();
+    await expectFits(page, "a station off the way");
+    await loose.getByRole("button", { name: "Close" }).tap();
+
+    await hideoutView(page, "Crafts").tap();
+    await hideoutList(page, "Crafts").locator("[id^=hideout-craft-]").nth(1).tap();
+    await expect(page.getByRole("heading", { name: "What goes in" })).toBeVisible();
+    await expectFits(page, "a craft");
+    await expectPressable("a craft");
+    await hideoutView(page, "Your levels").tap();
+    await expect(page.getByRole("region", { name: "Your levels" })).toBeVisible();
+    await expectFits(page, "your levels");
+    await expectPressable("your levels");
+    await hideoutSearch(page).fill("wires");
+    await expect(
+      hideoutList(page).getByRole("button", { name: /^Bundle of wires/ }),
+    ).toBeInViewport({ ratio: 1 });
+    await expectFits(page, "a search on Hideout");
+    expect(errors, `Console errors on Hideout:\n${errors.join("\n")}`).toEqual([]);
+  });
+
   for (const width of [390, 768]) {
     test(`Undo on Quests scrolls only to a row off screen, and no further, at ${width} px`, async ({
       page,
@@ -414,10 +515,14 @@ test.describe("other narrow widths", () => {
     [320, mixed],
     [360, null],
     [360, mixed],
+    [390, mixed],
+    [412, mixed],
     [640, null],
     [640, mixed],
+    [768, null],
+    [768, mixed],
   ] as const) {
-    test(`the header, the Ammo page and the Quests page fit ${width} px ${profile ? "with a" : "without a"} profile`, async ({
+    test(`the header, Ammo, Quests and Hideout fit ${width} px ${profile ? "with a" : "without a"} profile`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 800 });
@@ -444,6 +549,13 @@ test.describe("other narrow widths", () => {
       }
       await pages.getByRole("link", { name: "Quests" }).click();
       await expect(page.getByRole("button", { name: /^Could start/ })).toBeVisible();
+      expect(await contentWidth(page)).toBeLessThanOrEqual(width);
+      await pages.getByRole("link", { name: "Hideout" }).click();
+      await expect(page.getByRole("region", { name: "Set what you have built" })).toBeVisible();
+      expect(await contentWidth(page)).toBeLessThanOrEqual(width);
+      await page.getByRole("button", { name: "Show my upgrades" }).click();
+      await expect(hideoutList(page)).toBeVisible();
+      await hideoutRow(page, "upgrade-security-1").click();
       expect(await contentWidth(page)).toBeLessThanOrEqual(width);
     });
   }
