@@ -49,13 +49,16 @@ function raidRow(
 export interface RaidPlan {
   /** The ones with a place to go first, numbered in that order. */
   readonly rows: readonly RaidRow[];
-  /** Where the numbered ones are done. */
+  /** Where the numbered ones are done. An optional step is not listed, and has none. */
   readonly places: readonly RaidPlace[];
 }
 
-export function raidPlan(view: QuestView, maps: MapData, slug: string): RaidPlan {
-  const map = maps.maps.find((one) => one.slug === slug);
-  const plan = map && mapPlan(view, maps, map, holdMap(view, slug), new Set());
+export function raidPlan(view: QuestView, maps: MapData | null, slug: string): RaidPlan {
+  const map = maps?.maps.find((one) => one.slug === slug);
+  const plan =
+    maps === null || map === undefined
+      ? undefined
+      : mapPlan(view, maps, map, holdMap(view, slug), new Set());
   const placed = new Set(
     (plan ? planSteps(plan) : []).filter(({ places }) => places.length > 0).map(({ key }) => key),
   );
@@ -84,8 +87,8 @@ export function raidPlan(view: QuestView, maps: MapData, slug: string): RaidPlan
         u,
         v,
         quests: numbered
-          .filter(({ quest }) =>
-            quest.steps.some((step) => steps.includes(mapStepKey(quest, step))),
+          .filter(({ quest, steps: left }) =>
+            left.some((step) => steps.includes(mapStepKey(quest, step))),
           )
           .map(({ quest }) => numberOf.get(quest)!),
       }))

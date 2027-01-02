@@ -9,7 +9,7 @@ import { useSavedBuilds } from "../builds/saved-builds.js";
 import { useKeptFocus } from "../profile/use-kept-focus.js";
 import { GunsmithQuests } from "./builds-quests.js";
 import { BuildRow } from "./builds-row.js";
-import { Trouble } from "./builds-trouble.js";
+import { Trouble } from "./trouble.js";
 import { PANEL_LINK, Panel } from "./panel.js";
 import { bestRounds } from "./rounds-best.js";
 

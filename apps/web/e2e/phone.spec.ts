@@ -1,5 +1,8 @@
 import type { ConsoleMessage, Locator, Page } from "@playwright/test";
-import { LL2_PROFILE } from "../src/test/m4a1-24.js";
+import { LL2_PROFILE, M4A1, M4A1_24 } from "../src/test/m4a1-24.js";
+import { DESIGN_LOG } from "../src/features/hideout/testing.js";
+import { DESIGN_QUEST_LOG } from "../src/test/quest-player.js";
+import { homeBlock, homeTitle, openHome } from "./home-helpers.js";
 import { test, expect } from "./upstream.js";
 import { ROUTES } from "./routes.js";
 import {
@@ -51,6 +54,13 @@ import {
  */
 
 const PHONE_WIDTH = 390;
+
+const FULL_PLAYER = {
+  profile: LL2_PROFILE,
+  quests: DESIGN_QUEST_LOG,
+  hideout: DESIGN_LOG,
+  builds: [{ weaponId: M4A1, attachments: { ...M4A1_24 } }],
+};
 
 function captureConsoleErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -108,6 +118,8 @@ async function overflowing(page: Page): Promise<string[]> {
       if (
         el instanceof HTMLElement &&
         clipsX(style) &&
+        // A picture that shows a part of a bigger one.
+        !el.hasAttribute("data-crop") &&
         el.clientWidth > 1 &&
         el.scrollWidth > el.clientWidth + 1 &&
         style.textOverflow !== "ellipsis" &&
@@ -146,6 +158,39 @@ test.describe("phone width", () => {
       expect(errors, `Console errors on ${route.path}:\n${errors.join("\n")}`).toEqual([]);
     });
   }
+
+  for (const [what, player, title] of [
+    ["everything", FULL_PLAYER, "Next raid: Customs"],
+    ["quests only", { profile: LL2_PROFILE, quests: DESIGN_QUEST_LOG }, "Next raid: Customs"],
+    ["nothing, on a first visit", null, "Know what to do next in Tarkov"],
+  ] as const) {
+    test(`Home fits a player with ${what}`, async ({ page }) => {
+      const errors = captureConsoleErrors(page);
+      // The boundary has set a profile, which a first visit has not.
+      if (player === null) await page.addInitScript(() => window.localStorage.clear());
+      await openHome(page, player ?? {});
+      await expect(homeTitle(page)).toHaveText(title);
+      await expectFits(page, "Home");
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("Home says what to do and take before the map, which a link goes to", async ({ page }) => {
+    await openHome(page, FULL_PLAYER);
+    const main = page.getByRole("main");
+    const map = main.getByRole("link", { name: /^Customs map/ });
+    const doHere = await box(main.getByRole("heading", { name: "Do here" }));
+    const take = await box(main.getByRole("heading", { name: "Take with you" }));
+    expect(doHere.y).toBeLessThan(take.y);
+    expect(take.y).toBeLessThan((await box(map)).y);
+    await main.getByRole("link", { name: "See the map" }).tap();
+    await expect(map).toBeInViewport();
+    const keep = homeBlock(page, "Keep these if you find them");
+    await expect(keep.getByRole("link").filter({ visible: true })).toHaveCount(6);
+    await keep.getByRole("button", { name: /^Show all/ }).tap();
+    expect(await keep.getByRole("link").filter({ visible: true }).count()).toBeGreaterThan(12);
+    await expectFits(page, "Home with the whole list");
+  });
 
   test("a clashing swap, its undo and its refit work by touch, and everything fits", async ({
     page,

@@ -72,6 +72,11 @@ describe("text", () => {
     expect(stepLine(real, cargo, "customs")).toBe("Locate and obtain the hidden valuable cargo");
     expect(stepLine(real, cargo)).toBe(cargo.text);
     expect(stepLine(real, cargo, "woods")).toBe(cargo.text);
+    const many = makeStep("many", {
+      text: "Eliminate Scavs on Customs, Woods, or Reserve",
+      maps: ["customs", "woods", "reserve"],
+    });
+    expect(stepLine(real, many, "customs")).toBe(many.text);
   });
 
   it("says when Factory counts at one time of day only", () => {

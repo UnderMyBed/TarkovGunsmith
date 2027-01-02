@@ -14,8 +14,9 @@ import { PAGE } from "../nav/page.js";
 import { questBook } from "../quests/book.js";
 import { failExcluded } from "../quests/changes.js";
 import { stepsLeft } from "../quests/steps.js";
-import { questView } from "../quests/view.js";
-import { Block } from "./block.js";
+import { questMaps } from "../quests/maps.js";
+import { questView, type QuestView } from "../quests/view.js";
+import { Block, type BlockQuery } from "./block.js";
 import { HomeBuilds } from "./builds.js";
 import { HomeHideout } from "./hideout-panel.js";
 import { homeHideout } from "./hideout-view.js";
@@ -25,6 +26,7 @@ import { HomeMaps } from "./map-links.js";
 import { HomePrompts, type Prompt } from "./prompts.js";
 import { HomeRaid } from "./raid-panel.js";
 import { HOME_TITLE } from "./title.js";
+import { Trouble } from "./trouble.js";
 import { HomeRounds } from "./rounds.js";
 import { HomeWelcome } from "./welcome.js";
 
@@ -44,7 +46,7 @@ function FirstVisit() {
   return (
     <div className={PAGE}>
       <HomeWelcome site={site.data} />
-      {site.data !== undefined && <HomeMaps maps={site.data.maps} />}
+      <Maps />
     </div>
   );
 }
@@ -92,12 +94,15 @@ function Companion({ takesFocus }: { takesFocus: boolean }) {
     ...(hasLog ? [] : (["hideout"] as const)),
     ...(hasBuilds ? [] : (["builds"] as const)),
   ];
-  // Either can still bring in a list to keep, except one that failed.
-  const waits = [quests, hideout].filter(({ isLoading }) => isLoading);
-  const showsKeep = keep.length > 0 || (waits.length > 0 && (hasQuests || hasLog));
+  const isWaiting = (asksQuests && quests.isLoading) || (hasLog && hideout.isLoading);
+  const showsKeep = keep.length > 0 || isWaiting;
   return (
     <div className={PAGE}>
-      {hasQuests ? <Raid view={view} quests={quests} /> : <Start takesFocus={takesFocus} />}
+      {hasQuests ? (
+        <Raid view={view} quests={quests} asked={log.active.length} />
+      ) : (
+        <Start takesFocus={takesFocus} hasLog={hasLog} />
+      )}
       {wants.length > 0 && <HomePrompts wants={wants} />}
       {(showsKeep || hasLog) && (
         <div className="grid grid-cols-2 items-stretch gap-4 max-[53.75rem]:grid-cols-1">
@@ -105,27 +110,22 @@ function Companion({ takesFocus }: { takesFocus: boolean }) {
             <Block
               title="Keep these if you find them"
               rows={6}
-              queries={waits}
+              queries={[]}
+              extras={[quests, hideout]}
               className={hasLog ? undefined : "col-span-full"}
             >
-              {() => <HomeKeep rows={keep} className={hasLog ? undefined : "col-span-full"} />}
+              {() => <HomeKeep rows={keep} className="h-full" />}
             </Block>
           )}
           {hasLog && (
             <Block
               title="Hideout"
               rows={6}
-              queries={[hideout, ...(quests.isLoading ? [quests] : [])]}
+              queries={[hideout]}
+              extras={[quests]}
               className={showsKeep ? undefined : "col-span-full"}
             >
-              {() =>
-                hideoutView !== null && (
-                  <HomeHideout
-                    view={hideoutView}
-                    className={showsKeep ? undefined : "col-span-full"}
-                  />
-                )
-              }
+              {() => hideoutView !== null && <HomeHideout view={hideoutView} className="h-full" />}
             </Block>
           )}
         </div>
@@ -137,7 +137,7 @@ function Companion({ takesFocus }: { takesFocus: boolean }) {
   );
 }
 
-function Start({ takesFocus }: { takesFocus: boolean }) {
+function Start({ takesFocus, hasLog }: { takesFocus: boolean; hasLog: boolean }) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (takesFocus) title.current?.focus();
@@ -148,30 +148,55 @@ function Start({ takesFocus }: { takesFocus: boolean }) {
         What are you working on?
       </h1>
       <p className="mt-1 text-[var(--color-foreground-2)]">
-        Add your quests and hideout, and this page says what to do, take and keep next.
+        {hasLog
+          ? "Add your quests, and this page says what to do, take and keep next."
+          : "Add your quests and hideout, and this page says what to do, take and keep next."}
       </p>
     </div>
   );
 }
 
+/** About as high as the raid of a player with this many quests, so that little moves. */
+const raidHeight = (quests: number): string =>
+  quests > 5
+    ? "min-h-[36rem] max-[73.75rem]:min-h-[52rem] max-sm:min-h-[90rem]"
+    : "min-h-[18rem] max-[53.75rem]:min-h-[60rem] max-sm:min-h-[44rem]";
+
 function Raid({
   view,
   quests,
+  asked,
 }: {
-  view: ReturnType<typeof questView> | null;
-  quests: ReturnType<typeof useQuestData>;
+  view: QuestView | null;
+  quests: BlockQuery;
+  /** How many quests the player has, which is known before what they are. */
+  asked: number;
 }) {
   const maps = useMapData();
-  if (view !== null && maps.data !== undefined) {
-    return <HomeRaid maps={maps.data} view={view} />;
-  }
+  const isOnMap = view === null || questMaps(view).length > 0;
   return (
-    <>
-      <h1 className={HOME_TITLE}>Next raid</h1>
-      <Block title="Your quests" rows={8} queries={[quests, maps]}>
-        {() => null}
-      </Block>
-    </>
+    <Block
+      title="Your quests"
+      rows={8}
+      queries={[quests]}
+      extras={isOnMap ? [maps] : []}
+      above={<h1 className={`${HOME_TITLE} mb-3.5 max-[73.75rem]:mb-[4.5rem]`}>Next raid</h1>}
+      panelClassName={raidHeight(asked)}
+    >
+      {(askAgain) =>
+        view !== null && (
+          <HomeRaid
+            maps={maps.data ?? null}
+            trouble={
+              maps.error !== null && (
+                <Trouble what="The map" error={maps.error} onRetry={askAgain} />
+              )
+            }
+            view={view}
+          />
+        )
+      }
+    </Block>
   );
 }
 
@@ -181,8 +206,9 @@ function Rounds() {
   return (
     <Block
       title={gate === null ? "Best rounds traders sell" : "Best rounds you can buy now"}
-      rows={4}
+      rows={6}
       queries={[ammo]}
+      panelClassName="max-[53.75rem]:min-h-[24rem] max-sm:min-h-[44rem]"
     >
       {() => ammo.data !== undefined && <HomeRounds data={ammo.data} gate={gate} />}
     </Block>
@@ -190,6 +216,10 @@ function Rounds() {
 }
 
 function Maps() {
-  const { data } = useSiteData();
-  return data !== undefined && <HomeMaps maps={data.maps} />;
+  const site = useSiteData();
+  return (
+    <Block title="Open a map" rows={2} queries={[site]}>
+      {() => site.data !== undefined && <HomeMaps maps={site.data.maps} />}
+    </Block>
+  );
 }

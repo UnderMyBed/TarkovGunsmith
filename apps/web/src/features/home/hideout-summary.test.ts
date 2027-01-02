@@ -50,6 +50,21 @@ describe("the hideout in short", () => {
     expect(note).toBe("");
   });
 
+  it("has a player with no level set check the traders", () => {
+    const station = DATA.stations.find(({ slug }) => slug === "weapon-rack")!;
+    const [first] = station.levels;
+    const log = logOf(
+      built({ "weapon-rack": 0 }),
+      Object.fromEntries(
+        first!.items.map(({ item, count, foundInRaid }) => [itemKey(item, foundInRaid), count]),
+      ),
+    );
+    const { ready } = summaryOf(log, null);
+    expect(ready.find(({ name }) => name.startsWith("Weapon Rack"))!.text).toMatch(
+      /Check you have Mechanic LL2$/,
+    );
+  });
+
   it("names three missing items and counts the others", () => {
     const { missing } = summaryOf(logOf(DESIGN_LEVELS));
     const long = missing.filter(({ text }) => text.includes(" more"));

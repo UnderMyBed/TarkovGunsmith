@@ -117,14 +117,8 @@ test.describe("smoke — design system", () => {
 
   test("Azeret Mono numeric font actually loads", async ({ page }) => {
     await gotoAndAwaitFonts(page);
-    const loaded = await page.evaluate(() => document.fonts.check('1em "Azeret Mono"'));
+    const loaded = await page.evaluate(() => document.fonts.check('500 1em "Azeret Mono"'));
     expect(loaded).toBe(true);
-  });
-
-  test("landing says what the site does", async ({ page }) => {
-    await page.goto("/", { waitUntil: "networkidle" });
-    await expect(page.getByRole("region", { name: "Auto build" })).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByRole("heading", { name: "What it does" })).toBeVisible();
   });
 });
 
@@ -347,13 +341,6 @@ test.describe("smoke — header", () => {
       .click();
     await expect(page).toHaveURL(/\/profile$/);
     expect(errors, `Console errors on nav:\n${errors.join("\n")}`).toEqual([]);
-  });
-
-  test("the landing page opens your builds, and offers no simulator link", async ({ page }) => {
-    await page.goto("/", { waitUntil: "networkidle" });
-    await expect(page.locator('a[href="/sim"]')).toHaveCount(0);
-    await page.getByRole("link", { name: "Open the Builder" }).click();
-    await expect(page).toHaveURL(/\/builds$/);
   });
 });
 

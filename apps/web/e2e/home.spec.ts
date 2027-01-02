@@ -109,4 +109,31 @@ test("one file that doesn't load leaves the other blocks", async ({ page }) => {
   fails = false;
   await hideout.getByRole("button", { name: "Try again" }).click();
   await expect(hideout).toContainText("Ready to build");
+  // The button is gone, and the focus is still at what it brought.
+  await expect(page.locator(":focus")).toContainText("Ready to build");
+});
+
+test("quests and what to take show without the maps", async ({ page }) => {
+  let fails = true;
+  await page.route("**/data/maps*.json", (route) => (fails ? route.abort() : route.fallback()));
+  await openHome(page, FULL);
+  const main = page.getByRole("main");
+  await expect(main.getByText("The map didn’t load.")).toBeVisible({ timeout: 15_000 });
+  await expect(homeTitle(page)).toHaveText("Next raid: Customs");
+  await expect(main.getByRole("link", { name: /The Extortionist/ }).first()).toBeVisible();
+  await expect(main.getByText("MS2000 Marker", { exact: true })).toBeVisible();
+  fails = false;
+  await main.getByRole("button", { name: "Try again" }).click();
+  await expect(main.getByRole("link", { name: /^Customs map, with/ })).toBeVisible();
+  await expect(page.locator(":focus")).toContainText("Next raid: Customs");
+});
+
+test("with only quests that need no raid, says so, maps or not", async ({ page }) => {
+  await page.route("**/data/maps*.json", (route) => route.abort());
+  await openHome(page, {
+    profile: LL2_PROFILE,
+    quests: { ...DESIGN_QUEST_LOG, active: ["gunsmith-mp-133"] },
+  });
+  await expect(homeTitle(page)).toHaveText("Your quests");
+  await expect(page.getByText("The map didn’t load.")).toHaveCount(0);
 });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useBuilderData, type BuilderDataSource, type MapData } from "@tarkov/data";
 import { cn } from "@tarkov/ui";
 import { SELECT } from "../ammo/select.js";
@@ -15,7 +15,17 @@ import { whyText } from "./raid-view.js";
 const kept = new WeakMap<BuilderDataSource, string>();
 
 /** Where to go next and what to do there. `view` has at least one quest of the player's. */
-export function HomeRaid({ maps, view }: { maps: MapData; view: QuestView }) {
+export function HomeRaid({
+  maps,
+  trouble,
+  view,
+}: {
+  /** `null` when they didn't load: what to do and take is known without them. */
+  maps: MapData | null;
+  /** Says so, and offers to ask again. */
+  trouble?: ReactNode;
+  view: QuestView;
+}) {
   const visit = useBuilderData();
   const [choice, setChoice] = useState(() => kept.get(visit) ?? null);
   useEffect(() => {
@@ -67,7 +77,7 @@ export function HomeRaid({ maps, view }: { maps: MapData; view: QuestView }) {
           </>
         )}
       </div>
-      <RaidOnMap key={map.slug} view={view} maps={maps} map={map} />
+      <RaidOnMap key={map.slug} view={view} maps={maps} map={map} trouble={trouble} />
     </div>
   );
 }

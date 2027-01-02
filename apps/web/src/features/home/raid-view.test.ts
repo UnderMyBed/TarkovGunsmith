@@ -41,7 +41,7 @@ describe("raidPlan", () => {
 
   it("has the places of numbered quests, by their numbers", () => {
     const { places } = raidPlan(player(), maps, "customs");
-    expect(places).toHaveLength(15);
+    expect(places).toHaveLength(13);
     expect(places.at(0)!.quests).toEqual([1]);
     expect(places.at(-1)!.quests).toEqual([5]);
   });

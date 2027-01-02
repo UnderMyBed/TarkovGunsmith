@@ -34,7 +34,17 @@ export function CellHeading({ title, children }: { title: string; children?: Rea
 }
 
 /** One map: where its quests are, what to do for them, and what to bring. */
-export function RaidOnMap({ view, maps, map }: { view: QuestView; maps: MapData; map: QuestMap }) {
+export function RaidOnMap({
+  view,
+  maps,
+  map,
+  trouble,
+}: {
+  view: QuestView;
+  maps: MapData | null;
+  map: QuestMap;
+  trouble?: ReactNode;
+}) {
   const { slug, name } = map;
   const isPhone = useMediaQuery(PHONE_QUERY);
   const [hasFailed, setHasFailed] = useState(false);
@@ -44,8 +54,8 @@ export function RaidOnMap({ view, maps, map }: { view: QuestView; maps: MapData;
   const loose = useMemo(() => looseRows(view, "anyMap"), [view]);
   const { shown, button } = useCut(rows);
 
-  const gameMap = maps.maps.find((one) => one.slug === slug);
-  const mode = maps.gameModes.includes(keptMode) ? keptMode : "pvp";
+  const gameMap = maps?.maps.find((one) => one.slug === slug);
+  const mode = maps?.gameModes.includes(keptMode) === true ? keptMode : "pvp";
   const bosses = gameMap === undefined ? [] : raidBosses(gameMap, mode);
   const drawing = gameMap?.drawing ?? null;
   const image = drawing?.floors[0]?.image ?? null;
@@ -60,6 +70,7 @@ export function RaidOnMap({ view, maps, map }: { view: QuestView; maps: MapData;
       tabIndex={-1}
       className={cn(CELL, "outline-none", isPhone && UNDER)}
     >
+      <h2 className="sr-only">Map</h2>
       <RaidPicture
         slug={slug}
         name={name}
@@ -126,6 +137,7 @@ export function RaidOnMap({ view, maps, map }: { view: QuestView; maps: MapData;
         <TakeLinks tiles={take} map={slug} isWide={hasPicture} />
       </div>
       {isPhone && picture}
+      {Boolean(trouble) && <div className={cn("col-span-full px-4 py-2.5", UNDER)}>{trouble}</div>}
       {!hasPicture && gameMap !== undefined && (
         <BossLine slug={slug} bosses={bosses} className={cn("col-span-full px-4 py-2.5", UNDER)} />
       )}

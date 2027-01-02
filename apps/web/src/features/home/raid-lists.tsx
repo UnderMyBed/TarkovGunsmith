@@ -13,9 +13,11 @@ export const MOST_ROWS = 8;
 /** Whether all rows show, for a list that can be cut. */
 export function useCut(rows: readonly RaidRow[]) {
   const [showsAll, setShowsAll] = useState(false);
+  // The button takes about the room of one more row.
+  const isLong = rows.length > MOST_ROWS + 1;
   return {
-    shown: showsAll ? rows : rows.slice(0, MOST_ROWS),
-    button: rows.length > MOST_ROWS && (
+    shown: showsAll || !isLong ? rows : rows.slice(0, MOST_ROWS),
+    button: isLong && (
       <button
         type="button"
         aria-expanded={showsAll}
@@ -98,11 +100,7 @@ export function TakeLinks({
   isWide: boolean;
 }) {
   if (tiles.length === 0) {
-    return (
-      <p className="text-[var(--color-muted-foreground)]">
-        Nothing. None of these quests need you to bring anything.
-      </p>
-    );
+    return <p className="text-[var(--color-muted-foreground)]">Nothing that we know of.</p>;
   }
   return (
     <ul

@@ -61,7 +61,7 @@ describe("the next raid", () => {
       "8 of your 20 quests are here, more than on any other map.",
     );
     expect(numbers(container)).toEqual(["1", "2", "3", "4", "5"]);
-    expect(pins(container).sort()).toEqual(["1, 2", "1, 5", "2", "2, 4", "3", "3", "5"]);
+    expect(pins(container).sort()).toEqual(["1", "2", "2", "2, 4", "3", "5"]);
     expect(panel().getByRole("heading", { name: "Anywhere on this map" })).toBeVisible();
     expect(
       panel().getByText("On any map: Chemical - Part 1, Semiconductor Crisis, Special Equipment"),
@@ -70,6 +70,25 @@ describe("the next raid", () => {
     expect(panel().getByText("Dorms, New Gas Station or Stronghold")).toBeVisible();
     expect(panel().getByText("WI-FI Camera ×2")).toBeVisible();
     expect(screen.queryByText(/Gunsmith|Santa/)).toBeNull();
+  });
+
+  it("says what is missing without the maps, and keeps no room for it with them", async () => {
+    const view = player();
+    const { container } = await renderPage(
+      <HomeRaid maps={null} trouble={<p>No map</p>} view={view} />,
+      { builderData: newVisit() },
+    );
+    expect(title()).toBe("Next raid: Customs");
+    expect(panel().getByText("The Extortionist", { selector: "b" })).toBeVisible();
+    expect(panel().getByText("No map")).toBeVisible();
+    expect(numbers(container)).toEqual([]);
+    cleanup();
+    await renderPage(<HomeRaid maps={maps} trouble={false} view={view} />, {
+      builderData: newVisit(),
+    });
+    for (const cell of screen.getByRole("region", { name: "Next raid" }).children) {
+      expect(cell).not.toBeEmptyDOMElement();
+    }
   });
 
   it("opens what each row names", async () => {
@@ -83,7 +102,7 @@ describe("the next raid", () => {
       "/quests?quest=pharmacist&map=customs",
     );
     expect(panel().getByRole("link", { name: "All 20 quests" })).toHaveAttribute("href", "/quests");
-    for (const name of ["Open the map", "Customs map, with 15 places to go"]) {
+    for (const name of ["Open the map", "Customs map, with 6 places to go"]) {
       expect(panel().getByRole("link", { name })).toHaveAttribute("href", "/maps?map=customs");
     }
   });
@@ -124,7 +143,7 @@ describe("the next raid", () => {
     expect(
       panel().getByText("Bosses: Tagilla 35% (60% at night), Cultist Priest 8% at night"),
     ).toBeVisible();
-    expect(panel().getByText(/Nothing\. None of these quests need/)).toBeVisible();
+    expect(panel().getByText("Nothing that we know of.")).toBeVisible();
     expect(panel().queryByText("Anywhere on this map")).toBeNull();
     expect(screen.getByText("Your only quest is here.")).toBeVisible();
   });

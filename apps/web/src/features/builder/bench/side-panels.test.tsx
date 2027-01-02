@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { staticBuilderDataSource, type BuilderDataSource } from "@tarkov/data";
 import { fittedParts, statOf } from "../../../test/build-page.js";
@@ -222,6 +222,19 @@ describe("the Quest check", () => {
     } finally {
       media.restore();
     }
+  });
+
+  it("shows the build on the way back from Auto build, not the link's quest again", async () => {
+    const { router } = await renderRoute("/builds/mine?quest=gunsmith-master-part-9", {
+      builderData,
+    });
+    await screen.findByRole("tab", { name: "Quest", selected: true });
+    await act(() =>
+      router.navigate({ to: "/builds/$id", params: { id: "mine" }, search: { view: "auto" } }),
+    );
+    await waitFor(() => expect(screen.queryByRole("tab", { name: "Quest" })).toBeNull());
+    act(() => router.history.back());
+    expect(await screen.findByRole("tab", { name: "Swap part", selected: true })).toBeVisible();
   });
 
   it("opens as usual from a link whose quest doesn't ask for this gun", async () => {

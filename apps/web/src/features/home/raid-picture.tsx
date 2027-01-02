@@ -37,7 +37,8 @@ export function RaidPicture({
       <Link
         to="/maps"
         search={{ map: slug }}
-        aria-label={`${name} map, with ${plural(places.length, "place")} to go`}
+        data-crop=""
+        aria-label={`${name} map, with ${plural(pins.length, "place")} to go`}
         className={cn(
           "relative block overflow-hidden rounded-[var(--radius)] bg-[var(--color-background)]",
           focusRing,

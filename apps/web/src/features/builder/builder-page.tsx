@@ -262,6 +262,9 @@ function Views({
 }: Omit<AutoPageProps, "auto"> & { id: string; auto: boolean; quest: string | undefined }) {
   const { builder, bench, spec, onNewBuild } = props;
   const state = useAutoOptions(builder, bench, auto, id);
+  // Back from Auto build, the build is what the player wants to see.
+  const [hasBeenAuto, setHasBeenAuto] = useState(auto);
+  if (auto && !hasBeenAuto) setHasBeenAuto(true);
   return (
     <>
       {/* Here before Auto build opens, so its first line is a change a screen reader says. */}
@@ -275,7 +278,7 @@ function Views({
           builder={builder}
           bench={bench}
           spec={spec}
-          startQuest={quest}
+          startQuest={hasBeenAuto ? undefined : quest}
           onNewBuild={onNewBuild}
         />
       )}

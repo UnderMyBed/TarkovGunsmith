@@ -69,7 +69,12 @@ const firstThree = (names: readonly string[]): string =>
 function readyText(view: HideoutView, upgrade: Upgrade): string {
   const { items, data } = upgrade;
   const cash = data.cash.map(({ item, count }) => moneyText(view, item, count));
-  const checks = unchecked(view, upgrade);
+  // With no level set every trader counts as unlocked, which is not to say the player has them.
+  const traders =
+    view.gate === null
+      ? data.traders.map(({ trader, level }) => `${traderName(view.book, trader)} LL${level}`)
+      : [];
+  const checks = [...unchecked(view, upgrade), ...traders];
   if (items.length > 0 && cash.length === 0 && checks.length === 0) {
     return "You have everything for it";
   }

@@ -29,7 +29,7 @@ export function Panel({
 }) {
   return (
     <Card role="region" aria-label={title} className={cn("p-4 max-sm:py-3.5", className)}>
-      <div className="-mt-2.5 mb-0.5 flex min-h-11 items-center justify-between gap-3">
+      <div className="-mt-2.5 mb-0.5 flex min-h-11 flex-wrap items-center justify-between gap-x-3">
         <h2 className="text-lg font-semibold leading-tight">{title}</h2>
         {aside}
       </div>
