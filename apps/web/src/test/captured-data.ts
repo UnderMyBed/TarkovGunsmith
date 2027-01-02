@@ -48,5 +48,6 @@ export async function capturedQuestData(): Promise<QuestData> {
 
 /** The hideout data the fixture deploy serves, generated the same way. */
 export async function capturedHideoutData(): Promise<HideoutData> {
-  return buildHideoutData(await fetchAmmoDocuments(capturedClient()), "fixtures");
+  const docs = await fetchQuestDocuments(capturedClient());
+  return buildHideoutData(docs, buildQuestData(docs, "fixtures").quests, "fixtures");
 }

@@ -10,7 +10,7 @@ import {
 } from "../snapshot/records.js";
 import type { SnapshotSource } from "../snapshot/types.js";
 import { HIDEOUT_FLOORS } from "./limits.js";
-import { nameReader, type Names } from "./names.js";
+import { nameReader, type Names, type QuestNames } from "./names.js";
 import { hideoutCraftSchema, stationRecordSchema, type RawLevel, type RawStation } from "./read.js";
 import {
   HIDEOUT_DATA_SCHEMA,
@@ -158,7 +158,8 @@ function readCrafts(
 }
 
 /**
- * Build the Hideout page's data from the upstream documents, which are the ammo data's.
+ * Build the Hideout page's data from the upstream documents, which are the ammo data's. `quests` are
+ * the quest data's, so that both pages call a quest the same.
  *
  * Strict like the other game data: every station, level and craft must parse, and every id they
  * name must resolve. Problems are collected into one `SnapshotDriftError`. Built from `upstream`,
@@ -166,6 +167,7 @@ function readCrafts(
  */
 export function buildHideoutData(
   docs: AmmoDocuments,
+  quests: QuestNames,
   source: SnapshotSource,
   warn: (text: string) => void = () => undefined,
 ): HideoutData {
@@ -181,7 +183,7 @@ export function buildHideoutData(
   const raws = readStations(docs, fail);
   const stationName = stationNames(docs.hideout, fail);
   const slugAt = stationAt(docs, raws, fail);
-  const names = nameReader(docs, fail);
+  const names = nameReader(docs, quests, fail);
   for (const id of Object.keys(CURRENCIES)) names.item(id, "money");
 
   const stations = [...raws.values()]
@@ -194,7 +196,7 @@ export function buildHideoutData(
       levels: raw.levels.map((level) => readLevel(level, raw, names, slugAt, warn)),
     }));
   const crafts = readCrafts(docs, names, slugAt, fail);
-  const { items, traders, quests } = names;
+  const { items, traders } = names;
   if (source === "upstream") {
     floorProblems(hideoutCounts({ stations, crafts, items }), HIDEOUT_FLOORS).forEach(fail);
   }
@@ -208,7 +210,7 @@ export function buildHideoutData(
     crafts,
     items,
     traders,
-    quests,
+    quests: names.quests,
   };
 }
 

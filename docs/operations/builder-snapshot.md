@@ -224,6 +224,7 @@ and packs it like the snapshot; `parseHideoutData` returns it unpacked.
 - The flea market sells nothing below level 15, whatever level an item names.
 - A level's money is listed apart from its items. A station's need of its own earlier level is left
   out, since it always holds.
+- Quests have the names `quests.json` gives them.
 
 Strict for every station, level and craft, and each id they name. Built from upstream, the file must
 also meet the floors and size budget in

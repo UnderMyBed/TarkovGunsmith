@@ -60,6 +60,7 @@ import {
 import { QUEST_BUDGET } from "../packages/tarkov-data/src/quest-data/limits.js";
 import { parseQuestData } from "../packages/tarkov-data/src/quest-data/load.js";
 import { packQuestData } from "../packages/tarkov-data/src/quest-data/packed.js";
+import type { QuestData } from "../packages/tarkov-data/src/quest-data/types.js";
 import type { QuestDocuments } from "../packages/tarkov-data/src/quest-data/read.js";
 import { buildBuilderSnapshot } from "../packages/tarkov-data/src/snapshot/generate.js";
 import {
@@ -423,8 +424,8 @@ async function main(): Promise<void> {
   const client = createTarkovClient(API_BASE, undefined, undefined, { requireTranslations: true });
   const documents = await fetchQuestDocuments(client);
   checkAmmoData(documents, checkBuilderSnapshot(documents));
-  checkQuestData(documents);
-  checkHideoutData(documents);
+  const quests = checkQuestData(documents);
+  if (quests !== null) checkHideoutData(documents, quests);
 
   report();
 }
@@ -537,16 +538,16 @@ function checkSize(
 /**
  * `quests.json` still generates from the live documents, above its floors (`QUEST_FLOORS`), and
  * still fits its budget: the same generator and limits the release deploy runs. What only costs
- * some wording is noted.
+ * some wording is noted. Returns the data, or `null` when it does not generate.
  */
-function checkQuestData(documents: QuestDocuments): void {
+function checkQuestData(documents: QuestDocuments): QuestData | null {
   let data: ReturnType<typeof buildQuestData>;
   try {
     data = buildQuestData(documents, "upstream", (text) => notes.push(`quests: ${text}`));
   } catch (error) {
     if (!(error instanceof SnapshotDriftError)) throw error;
     for (const problem of error.problems) check("quests", false, problem);
-    return;
+    return null;
   }
   const text = JSON.stringify(packQuestData(data));
   check(
@@ -560,6 +561,7 @@ function checkQuestData(documents: QuestDocuments): void {
     `quest data: ${data.quests.length} quests, ${steps.length} steps, ` +
       `${Object.keys(data.items).length} items; ${checkSize("quests", text, QUEST_BUDGET)}`,
   );
+  return data;
 }
 
 /**
@@ -567,10 +569,12 @@ function checkQuestData(documents: QuestDocuments): void {
  * and still fits its budget: the same generator and limits the release deploy runs. A bonus
  * without words is noted.
  */
-function checkHideoutData(documents: AmmoDocuments): void {
+function checkHideoutData(documents: AmmoDocuments, { quests }: QuestData): void {
   let data: ReturnType<typeof buildHideoutData>;
   try {
-    data = buildHideoutData(documents, "upstream", (text) => notes.push(`hideout: ${text}`));
+    data = buildHideoutData(documents, quests, "upstream", (text) =>
+      notes.push(`hideout: ${text}`),
+    );
   } catch (error) {
     if (!(error instanceof SnapshotDriftError)) throw error;
     for (const problem of error.problems) check("hideout", false, problem);

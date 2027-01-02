@@ -48,7 +48,8 @@ export async function fixtureQuestData(
 export async function fixtureHideoutData(
   client: TarkovJsonClient = fixtureClient(),
 ): Promise<HideoutData> {
-  return buildHideoutData(await fetchAmmoDocuments(client), "fixtures");
+  const docs = await fetchQuestDocuments(client);
+  return buildHideoutData(docs, buildQuestData(docs, "fixtures").quests, "fixtures");
 }
 
 /** What the captures say every item of the hideout data costs. */

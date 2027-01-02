@@ -120,7 +120,7 @@ async function main(): Promise<void> {
   const warnOf = (what: string) => (text: string) =>
     void process.stderr.write(`  warning: ${what}: ${text}\n`);
   const quests = buildQuestData(documents, source, warnOf("quests"));
-  const hideout = buildHideoutData(documents, source, warnOf("hideout"));
+  const hideout = buildHideoutData(documents, quests.quests, source, warnOf("hideout"));
   mkdirSync(OUT_DIR, { recursive: true });
   const snapshotSize = write("builder-snapshot.json", packSnapshot(snapshot));
   write("builder-prices.json", prices);

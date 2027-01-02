@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { fixtureClient } from "../__fixtures__/client.js";
-import { fetchAmmoDocuments } from "../ammo-data/generate.js";
 import type { AmmoDocuments } from "../ammo-data/read.js";
 import { extractPrices } from "../prices/table.js";
+import { buildQuestData, fetchQuestDocuments } from "../quest-data/generate.js";
 import { SnapshotDriftError } from "../snapshot/records.js";
 import { buildHideoutData } from "./generate.js";
 import { HIDEOUT_FLOORS } from "./limits.js";
@@ -35,7 +35,7 @@ interface RawCraft extends Record<string, unknown> {
 
 /** The captured documents, and typed ways into them for tests that change one. */
 async function captured() {
-  const docs = await fetchAmmoDocuments(fixtureClient());
+  const docs = await fetchQuestDocuments(fixtureClient());
   const stations = docs.hideout as Record<string, RawStation>;
   const crafts = docs.crafts as RawCraft[];
   return {
@@ -49,7 +49,8 @@ async function captured() {
 }
 type Captured = Awaited<ReturnType<typeof captured>>;
 
-const build = (docs: AmmoDocuments) => buildHideoutData(docs, "fixtures");
+const { quests } = buildQuestData(await fetchQuestDocuments(fixtureClient()), "fixtures");
+const build = (docs: AmmoDocuments) => buildHideoutData(docs, quests, "fixtures");
 const stationIn = (data: HideoutData, slug: string) => data.stations.find((s) => s.slug === slug)!;
 const craftIn = (data: HideoutData, id: string) => data.crafts.find((c) => c.id === id)!;
 
@@ -153,6 +154,30 @@ describe("buildHideoutData over the captured documents", () => {
     expect(craftIn(data, "690a89f3f986495a06051d5b").questItem).toBe(true);
   });
 
+  it("tells quests that share a name apart as the Quests page does", async () => {
+    const { docs } = await captured();
+    const tasks = docs.tasks.tasks as Record<string, Record<string, unknown>>;
+    const [id, task] = Object.entries(tasks).find(
+      ([, { normalizedName }]) => normalizedName === "chemical-part-2",
+    )!;
+    const steps = task.objectives as { id: string }[];
+    tasks["the-other"] = {
+      ...task,
+      id: "the-other",
+      factionName: "USEC",
+      normalizedName: "chemical-part-2-usec",
+      objectives: steps.map((step) => ({ ...step, id: `${step.id}-usec` })),
+    };
+    tasks[id] = { ...task, factionName: "BEAR", normalizedName: "chemical-part-2-bear" };
+    expect(driftOf(() => buildHideoutData(docs, quests, "fixtures"))).toEqual([
+      "crafts/6002eec9cc73cd34ac64188a: quest chemical-part-2-bear is not in the quest data",
+    ]);
+    const both = buildQuestData(docs, "fixtures").quests;
+    expect(buildHideoutData(docs, both, "fixtures").quests["chemical-part-2-bear"]).toBe(
+      "Chemical - Part 2 (BEAR)",
+    );
+  });
+
   it("holds every item, trader and quest it names, and no others", async () => {
     const data = build((await captured()).docs);
     const levels = data.stations.flatMap((s) => s.levels);
@@ -226,7 +251,7 @@ describe("what upstream can change without stopping a release", () => {
   it("is a bonus without words, which is left out", async () => {
     const { docs, station } = await captured();
     const warnings: string[] = [];
-    const run = () => buildHideoutData(docs, "fixtures", (text) => warnings.push(text));
+    const run = () => buildHideoutData(docs, quests, "fixtures", (text) => warnings.push(text));
     run();
     expect(warnings).toEqual([]);
     const level = station("stash").levels[0]!;
@@ -361,7 +386,7 @@ describe("buildHideoutData from upstream", () => {
   const upstream = async (change: (raw: Captured) => void) => {
     const raw = await captured();
     change(raw);
-    return driftOf(() => buildHideoutData(raw.docs, "upstream"));
+    return driftOf(() => buildHideoutData(raw.docs, quests, "upstream"));
   };
   const shortOf = (problems: readonly string[]) =>
     problems.flatMap((p) => /^floors: (\w+) /.exec(p)?.[1] ?? []);

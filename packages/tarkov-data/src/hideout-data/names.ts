@@ -1,6 +1,7 @@
 import { once, read, type AmmoDocuments } from "../ammo-data/read.js";
 import { extractPrices } from "../prices/table.js";
 import { createOfferCollector } from "../queries/shared/buy-for.js";
+import type { Quest } from "../quest-data/types.js";
 import { checkItemNames, readTasks, readTraders, type Fail } from "../snapshot/records.js";
 import { hideoutItemSchema } from "./read.js";
 import type { HideoutItem } from "./types.js";
@@ -8,8 +9,11 @@ import type { HideoutItem } from "./types.js";
 /** The flea market opens at this level, whatever an item asks for. */
 const FLEA_LEVEL = 15;
 
+/** The quest data's quests, whose names tell ones that share a name apart. */
+export type QuestNames = readonly Pick<Quest, "slug" | "name">[];
+
 /** Follows every item, trader and quest the hideout names, and collects what it finds. */
-export function nameReader(docs: AmmoDocuments, fail: Fail) {
+export function nameReader(docs: AmmoDocuments, questNames: QuestNames, fail: Fail) {
   const items: Record<string, HideoutItem> = {};
   const traders: Record<string, string> = {};
   const quests: Record<string, string> = {};
@@ -17,6 +21,7 @@ export function nameReader(docs: AmmoDocuments, fail: Fail) {
   const allTraders = readTraders(docs.traders, fail);
   const traderById = new Map(allTraders.map((t) => [t.id, t]));
   const nameBySlug = new Map(allTraders.map((t) => [t.normalizedName, t.name]));
+  const questName = new Map(questNames.map(({ slug, name }) => [slug, name]));
   const taskById = readTasks(
     docs.tasks.tasks,
     new Map(allTraders.map((t) => [t.id, t.normalizedName])),
@@ -51,8 +56,11 @@ export function nameReader(docs: AmmoDocuments, fail: Fail) {
       fail(`${at}: taskUnlock ${id} is not in the tasks document`);
       return null;
     }
-    quests[task.normalizedName] = task.name;
-    return task.normalizedName;
+    const { normalizedName: slug } = task;
+    const name = questName.get(slug);
+    if (name === undefined) fail(`${at}: quest ${slug} is not in the quest data`);
+    else quests[slug] = name;
+    return slug;
   };
 
   const readItem = once((id): void => {
