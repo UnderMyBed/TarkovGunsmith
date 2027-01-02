@@ -37,16 +37,21 @@ function costNeed({ item, count }: NonNullable<MapExit["cost"]>): Need {
   return { text: `Needs ${what}`, tag, bring: [what] };
 }
 
+/** Two are a power lever and the button it gives power to. */
+function switchText(count: number): string {
+  if (count === 1) return "Turn on its switch first";
+  return count === 2
+    ? "Pull the power lever, then press the button"
+    : `Use its ${count} switches in order`;
+}
+
 function needsOf(exit: MapExit): readonly Need[] {
   const { cost, switches, note, flare, coop, name } = exit;
   const needs: Need[] = [];
   if (cost !== null) needs.push(costNeed(cost));
   if (switches.length > 0 && note?.saysSwitch !== true) {
     needs.push({
-      text:
-        switches.length > 1
-          ? "Pull the power lever, then press the button"
-          : "Turn on its switch first",
+      text: switchText(switches.length),
       tag: "switch",
     });
   }
@@ -59,10 +64,12 @@ function needsOf(exit: MapExit): readonly Need[] {
   return needs;
 }
 
-function switchLabel(exit: MapExit, index: number): string {
-  if (exit.note?.saysSwitch === true) return "Button, last";
-  if (exit.switches.length === 1) return `Switch for ${exit.name}`;
-  return index === 0 ? "1. Power lever" : `${index + 1}. Button`;
+function switchLabel({ name, note, switches }: MapExit, index: number): string {
+  const saysSwitch = note?.saysSwitch === true;
+  if (switches.length === 1) return saysSwitch ? "Button, last" : `Switch for ${name}`;
+  const isPair = switches.length === 2 && !saysSwitch;
+  const what = isPair ? (index === 0 ? "Power lever" : "Button") : "Switch";
+  return `${index + 1}. ${what}`;
 }
 
 function exitRow(exit: MapExit): ExitRow {

@@ -94,6 +94,17 @@ describe("what it opens on", () => {
     expect(kept("tg:maps")).toMatchObject({ map: "woods", mode: "pve", side: "scav" });
   });
 
+  it("is PvP once the mode kept isn't played any more", async () => {
+    localStorage.setItem("tg:maps", JSON.stringify({ mode: "season" }));
+    const maps = () => Promise.resolve({ ...data, gameModes: ["pvp", "pve"] as const });
+    await renderRoute("/maps", { builderData: { ...source, maps } });
+    expect(await screen.findByRole("button", { name: "PvP" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.queryByRole("button", { name: "Season" })).toBeNull();
+  });
+
   it("works with a browser that keeps nothing", async () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("full");

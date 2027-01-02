@@ -53,6 +53,15 @@ describe("what a way out needs", () => {
     const labels = (over: Partial<MapExit>) => rowOf("D-2", over).switches.map((s) => s.label);
     expect(labels({ switches: [spot(0, 0)] })).toEqual(["Switch for D-2"]);
     expect(labels({ switches: [spot(0, 0), spot(1, 1)] })).toEqual(["1. Power lever", "2. Button"]);
+    const three = { switches: [spot(0, 0), spot(1, 1), spot(0, 1)] };
+    expect(labels(three)).toEqual(["1. Switch", "2. Switch", "3. Switch"]);
+    expect(rowOf("Lift", three).need).toBe("Use its 3 switches in order");
+    const note = { text: "Do it", tag: "power", bring: [], saysSwitch: true };
+    expect(labels({ switches: [spot(0, 0)], note })).toEqual(["Button, last"]);
+    expect(labels({ switches: [spot(0, 0), spot(1, 1)], note })).toEqual([
+      "1. Switch",
+      "2. Switch",
+    ]);
   });
 });
 

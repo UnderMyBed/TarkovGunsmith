@@ -1,4 +1,5 @@
 import type { RefObject } from "react";
+import type { GameMode } from "@tarkov/data";
 import { cn } from "@tarkov/ui";
 import { SELECT } from "../ammo/select.js";
 import { Segments } from "../hideout/segments.js";
@@ -82,6 +83,12 @@ function OtherMaps({
   );
 }
 
+const MODE_NAMES: Readonly<Record<GameMode, string>> = {
+  pvp: "PvP",
+  pve: "PvE",
+  season: "Season",
+};
+
 const SEGMENTS = "max-[43.8125rem]:basis-full";
 
 /** Which map this is and what to know before going, and how the player plays it. */
@@ -110,11 +117,7 @@ export function MapHeading({ board }: { board: MapBoardState }) {
         )}
         <Segments
           label="Game mode"
-          segments={[
-            { value: "pvp", label: "PvP" },
-            { value: "pve", label: "PvE" },
-            { value: "season", label: "Season" },
-          ]}
+          segments={board.modes.map((value) => ({ value, label: MODE_NAMES[value] }))}
           value={mode}
           className={SEGMENTS}
           onPick={board.pickMode}

@@ -80,7 +80,9 @@ export function useMapBoard(data: MapData, questData: QuestData) {
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const [isBig, setIsBig] = useState(false);
 
-  const { mode, side, layers } = kept;
+  const { side, layers } = kept;
+  // The season is only there while upstream has it.
+  const mode = data.gameModes.includes(kept.mode) ? kept.mode : "pvp";
   const { isNight, floor, selection } = look;
   const plan = useMemo(
     () => mapPlan(view, data, map, holds[slug]!, unfolded),
@@ -193,6 +195,7 @@ export function useMapBoard(data: MapData, questData: QuestData) {
     book,
     map,
     mode,
+    modes: data.gameModes,
     side,
     layers,
     isNight,
