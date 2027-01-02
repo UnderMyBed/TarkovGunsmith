@@ -51,7 +51,7 @@ export function ExitList({ board }: { board: MapBoardState }) {
           onPick={board.pickSide}
         />
       </div>
-      {mode === "season" && (
+      {mode === "season" && exits.length > 0 && (
         <ListNote isWarning>
           Co-op ways out are closed this season, and some others have season rules we can’t see.
           Check in raid.
