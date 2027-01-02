@@ -3,6 +3,14 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { LivePrices } from "../prices/fetch.js";
 import { useBuilderData } from "../provider.js";
 
+/** How every hook that reads live prices keeps them. {@link useLivePrices} says why. */
+export const LIVE_PRICE_OPTIONS = {
+  staleTime: 3_600_000,
+  retry: 1,
+  retryOnMount: false,
+  structuralSharing: false,
+} as const;
+
 /**
  * Live prices for the Builder, and their age. Cached under `["livePrices"]` and fresh for an
  * hour. After that they are fetched again when the window regains focus or a reader mounts,
@@ -20,9 +28,6 @@ export function useLivePrices(): UseQueryResult<LivePrices, Error> {
   return useQuery({
     queryKey: ["livePrices"],
     queryFn: () => source.prices(),
-    staleTime: 3_600_000,
-    retry: 1,
-    retryOnMount: false,
-    structuralSharing: false,
+    ...LIVE_PRICE_OPTIONS,
   });
 }

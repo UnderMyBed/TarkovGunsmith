@@ -147,6 +147,22 @@ export { packQuestData } from "./quest-data/packed.js";
 export { parseQuestData } from "./quest-data/load.js";
 export { useQuestData } from "./hooks/useQuestData.js";
 
+// Hideout data (build-time game data)
+export type {
+  HideoutCraft,
+  HideoutData,
+  HideoutItem,
+  HideoutLevel,
+  HideoutNeed,
+  HideoutStation,
+} from "./hideout-data/types.js";
+export { buildHideoutData } from "./hideout-data/generate.js";
+export { HIDEOUT_BUDGET, HIDEOUT_FLOORS } from "./hideout-data/limits.js";
+export { packHideoutData } from "./hideout-data/packed.js";
+export { parseHideoutData } from "./hideout-data/load.js";
+export { useHideoutData } from "./hooks/useHideoutData.js";
+export { useHideoutPrices } from "./hooks/useHideoutPrices.js";
+
 // Builder snapshot (build-time game data)
 export { BUILDER_SNAPSHOT_SCHEMA } from "./snapshot/types.js";
 export type {
