@@ -126,6 +126,50 @@ describe("the items of an import", () => {
     expect(fresh(built(`${GENERATOR}-3`), parts).items).toEqual({});
   });
 
+  describe("for a level it builds", () => {
+    /** Generator 2 took 15 bundles of wires and a motor. */
+    const collected = [
+      { id: `${GENERATOR}-2-3`, complete: true },
+      { id: `${GENERATOR}-2-4`, complete: true },
+      { id: `${VENTS}-3-2`, complete: false, count: 3 },
+    ];
+    const has = (items: Record<string, number>, levels: Record<string, number> = {}) => ({
+      ...EMPTY_HIDEOUT_LOG,
+      levels: { security: 1, vents: 1, ...levels },
+      items,
+    });
+    const modules = built(`${GENERATOR}-2`);
+
+    it("come off the player's counts, and what they had beside them stays", () => {
+      const merged = merge(has({ [WIRES]: 20, [itemKey(MOTOR, true)]: 2 }), modules, collected);
+      expect(merged.items).toEqual({ [WIRES]: 5, [itemKey(MOTOR, true)]: 2 });
+    });
+
+    it("never take a count below none, or below what there is for other levels", () => {
+      const merged = merge(has({ [WIRES]: 16, [MOTOR]: 1 }), modules, collected);
+      expect(merged.items).toEqual({ [WIRES]: 3 });
+      expect(merge(has({ [WIRES]: 4 }), modules, collected).items).toEqual({ [WIRES]: 3 });
+    });
+
+    it("come off once, however often it is imported", () => {
+      const once = merge(has({ [WIRES]: 20, [MOTOR]: 3 }), modules, collected);
+      expect(once.items).toEqual({ [WIRES]: 5, [MOTOR]: 2 });
+      expect(merge(once, modules, collected)).toEqual(once);
+    });
+
+    it("stay when the player had built it here already", () => {
+      const own = has({ [WIRES]: 20 }, { generator: 2 });
+      expect(merge(own, modules, collected)).toEqual(own);
+    });
+
+    it("come off only as far as they were collected, also for a level another one needs", () => {
+      // Generator 3 needs Vents 3, which TarkovTracker has 3 of 14 bundles of wires for.
+      const merged = merge(has({ [WIRES]: 20 }), built(`${GENERATOR}-3`), collected);
+      expect(merged.levels).toMatchObject({ vents: 3 });
+      expect(merged.items).toEqual({ [WIRES]: 2 });
+    });
+  });
+
   it("keep the larger of the two counts", () => {
     const parts = (count: number) => [{ id: `${GENERATOR}-2-4`, complete: false, count }];
     expect(merge(mine, [], parts(6)).items).toEqual(mine.items);

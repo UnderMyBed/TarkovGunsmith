@@ -1,4 +1,4 @@
-import type { HideoutStation } from "../hideout-data/types.js";
+import type { HideoutNeed, HideoutStation } from "../hideout-data/types.js";
 import { raiseStation, stationLevel } from "../hideout-log/levels.js";
 import { ITEM_COUNT_CAP, itemKey, type HideoutLog } from "../hideout-log/log.js";
 import type { RawProgression } from "./types.js";
@@ -43,10 +43,23 @@ export function mapHideout(
   return { stations, levels, parts };
 }
 
+/** What was collected for these upgrades, by item key. */
+function collected(
+  needs: readonly HideoutNeed[],
+  parts: ImportedHideout["parts"],
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const { id, item, foundInRaid } of needs) {
+    const key = itemKey(item, foundInRaid);
+    counts.set(key, (counts.get(key) ?? 0) + (parts[id] ?? 0));
+  }
+  return counts;
+}
+
 /**
- * The player's hideout with an import added. It takes nothing away: of two levels the higher stays,
- * with everything it needs, and of two counts the larger. Items for levels already built are used
- * up, so they don't count.
+ * The player's hideout with an import added. Of two levels the higher stays, with everything it
+ * needs. What was collected for a level the import builds is used up, so it comes off the player's
+ * count; then the larger stays of that and what there is for the levels still to build.
  */
 export function mergeHideout(mine: HideoutLog, theirs: ImportedHideout): HideoutLog {
   const { stations, parts } = theirs;
@@ -57,19 +70,21 @@ export function mergeHideout(mine: HideoutLog, theirs: ImportedHideout): Hideout
     const higher = Math.max(level, stationLevel(station, levels));
     levels = raiseStation(stations, levels, station.slug, higher).levels;
   }
-  const put: Record<string, number> = {};
-  for (const station of stations) {
-    for (const need of station.levels
-      .slice(stationLevel(station, levels))
-      .flatMap((l) => l.items)) {
-      const got = parts[need.id];
-      const key = itemKey(need.item, need.foundInRaid);
-      if (got !== undefined) put[key] = (put[key] ?? 0) + got;
-    }
-  }
+  const between = (from: (station: HideoutStation) => number, to?: typeof from) =>
+    stations.flatMap((s) => s.levels.slice(from(s), to?.(s)).flatMap((level) => level.items));
+  const before = (station: HideoutStation) => stationLevel(station, mine.levels);
+  const after = (station: HideoutStation) => stationLevel(station, levels);
+
   const items = { ...mine.items };
-  for (const [key, count] of Object.entries(put)) {
+  for (const [key, used] of collected(between(before, after), parts)) {
+    items[key] = Math.max(0, (items[key] ?? 0) - used);
+  }
+  for (const [key, count] of collected(between(after), parts)) {
     items[key] = Math.min(ITEM_COUNT_CAP, Math.max(count, items[key] ?? 0));
   }
-  return { version: 1, levels, items };
+  return {
+    version: 1,
+    levels,
+    items: Object.fromEntries(Object.entries(items).filter(([, count]) => count > 0)),
+  };
 }
