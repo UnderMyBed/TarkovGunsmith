@@ -21,6 +21,8 @@ export interface UpgradeRow {
   readonly text: string;
   /** "₽314,000", or "" when it costs nothing or prices aren't there. */
   readonly cost: string;
+  /** Whether there is a cost, known or not. */
+  readonly hasCost: boolean;
   /** What follows the cost: " to go", " + 1 to find". A phone leaves it out unless `isShort`. */
   readonly more: string;
   /** Whether `more` says what the cost leaves out. */
@@ -70,7 +72,16 @@ export function upgradeRow(view: HideoutView, upgrade: Upgrade): UpgradeRow {
   const state = upgradeState(view, upgrade);
   const text = upgradeText(view, upgrade, state);
   if (state === "done") {
-    return { level: "", state, text, cost: "", more: "", isShort: false, progress: "" };
+    return {
+      level: "",
+      state,
+      text,
+      cost: "",
+      hasCost: false,
+      more: "",
+      isShort: false,
+      progress: "",
+    };
   }
   const { priceRUB, toFind, unpriced } = upgradeCost(view, upgrade);
   const cost = view.prices === null || priceRUB === 0 ? "" : shortRub(priceRUB);
@@ -85,6 +96,7 @@ export function upgradeRow(view: HideoutView, upgrade: Upgrade): UpgradeRow {
     state,
     text,
     cost,
+    hasCost: priceRUB > 0 || unpriced > 0,
     more: out === "" ? (cost === "" ? "" : " to go") : (cost === "" ? "" : " + ") + out,
     isShort: out !== "",
     progress: state === "ready" ? "Ready" : asked > 0 ? `${held} of ${asked}` : "",

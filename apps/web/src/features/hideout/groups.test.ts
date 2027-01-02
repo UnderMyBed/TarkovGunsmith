@@ -100,6 +100,16 @@ describe("a row", () => {
     );
   });
 
+  it("knows there is a cost before prices do", () => {
+    const has = (name: string, prices: typeof PRICES | null) =>
+      upgradeRow(see({ prices }), upgrade(name)).hasCost;
+    for (const prices of [PRICES, null]) {
+      expect(
+        ["Lavatory 3", "Christmas Tree 1", "Vents 2"].map((name) => has(name, prices)),
+      ).toEqual([true, false, false]);
+    }
+  });
+
   it("gives no cost without prices, and says when one is missing", () => {
     expect(line(see({ prices: null }), "Medstation 3")).toMatch(/\| 2 to find \| 0 of 3$/);
     expect(line(see({ prices: null }), "Lavatory 3")).toMatch(/\| {2}\| 2 of 4$/);

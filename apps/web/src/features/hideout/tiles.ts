@@ -23,6 +23,8 @@ export interface ItemTiles {
   readonly buy: readonly ItemTile[];
   /** What the ones to buy cost, and what that leaves out. */
   readonly costText: string;
+  /** As long as `costText` is likely to be, to keep its place while prices load. */
+  readonly costRoom: string;
 }
 
 /** How many tiles to show before the player asks for all. */
@@ -85,6 +87,21 @@ function costText(view: HideoutView, needs: readonly Need[], upgrades: readonly 
   return `${parts.filter(Boolean).join(". ")}.`;
 }
 
+function costRoom(view: HideoutView, needs: readonly Need[], upgrades: readonly Upgrade[]) {
+  const states = needs
+    .filter(({ have, count }) => have < count)
+    .map(({ item }) => purchase(view, item).state);
+  const unbuyable = states.filter((state) => state === "none").length;
+  const parts = [
+    unbuyable < states.length
+      ? "At least ₽0.0 million for what you can buy now"
+      : "Nothing you can buy now",
+    unbuyable > 0 ? `${plural(unbuyable, "item")} you can’t buy yet` : "",
+    cashOf(upgrades).size > 0 ? "Plus ₽0.0 million in cash to build" : "",
+  ];
+  return `${parts.filter(Boolean).join(". ")}.`;
+}
+
 /**
  * The items some upgrades still need. `kept` is the chosen one's key, which stays when the player
  * has them all. Only the order of `buy` depends on prices.
@@ -116,5 +133,6 @@ export function itemTiles(
     find: find.map((need) => tile(view, need)),
     buy: buy.map((need) => tile(view, need)),
     costText: costText(view, buy, upgrades),
+    costRoom: costRoom(view, buy, upgrades),
   };
 }

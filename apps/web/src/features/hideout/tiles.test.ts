@@ -110,3 +110,14 @@ describe("what they cost", () => {
     );
   });
 });
+
+it("leaves room for the cost while prices load, about as long as it will be", () => {
+  const upgrades = scopeUpgrades(see(), "next");
+  const loaded = itemTiles(see(), upgrades);
+  const loading = itemTiles(see({ prices: null }), upgrades);
+  expect(loading.costRoom).toBe(
+    "At least ₽0.0 million for what you can buy now. 1 item you can’t buy yet. Plus ₽0.0 million in cash to build.",
+  );
+  expect(Math.abs(loading.costRoom.length - loaded.costText.length)).toBeLessThan(5);
+  expect(itemTiles(see({ prices: null }), []).costRoom).toBe("Nothing you can buy now.");
+});
