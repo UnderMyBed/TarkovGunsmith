@@ -98,16 +98,16 @@ export function upgradeGroups(view: HideoutPlayer, scope: Scope): readonly ListG
   ]);
 }
 
-/** The station's name and the level in a search for one upgrade: "vents 3" or "vents level 3". */
+/** The station's name and the level in a search for one upgrade: "vents 3", "vents level 3", "vents lvl 3". */
 function askedLevel(query: string) {
-  const [, name = "", level] = /^(.+?) ?(?:level)? ?(\d+)$/.exec(fold(query)) ?? [];
+  const [, name = "", level] = /^(.+?) ?(?:level|lvl|lv)? ?(\d+)$/.exec(fold(query)) ?? [];
   const search = textSearch(name);
   return search === null ? null : { search, level: Number(level) };
 }
 
 /**
- * What a search finds on the Upgrades view: stations at their next level or the one it asks for, and
- * items.
+ * What a search finds on the Upgrades view: stations at the level it asks for, or their next one
+ * where it asks for none there is, and items.
  */
 export function searchGroups(view: HideoutView, query: string): readonly ListGroup[] {
   const search = textSearch(query);
@@ -128,9 +128,8 @@ export function searchGroups(view: HideoutView, query: string): readonly ListGro
       book.data.stations.flatMap((station) => {
         const name = fold(station.name);
         const isAsked = asked !== null && asked.search.holds(name);
-        const upgrade = isAsked
-          ? book.upgrades.get(upgradeKey(station.slug, asked.level))
-          : search.holds(name) && next.get(station);
+        const named = isAsked && book.upgrades.get(upgradeKey(station.slug, asked.level));
+        const upgrade = named || ((isAsked || search.holds(name)) && next.get(station));
         return upgrade ? [upgradeEntry(upgrade)] : [];
       }),
     ),

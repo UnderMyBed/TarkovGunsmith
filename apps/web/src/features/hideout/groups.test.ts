@@ -137,12 +137,22 @@ describe("a search", () => {
 
   it("finds the level asked for, as upgrades are named here and in the game", () => {
     expect(found("bitcoin farm 3")).toEqual([["Stations", "bitcoin-farm 3"]]);
-    for (const query of ["vents 3", "Vents level 3", "vents3"]) {
+    for (const query of [
+      "vents 3",
+      "Vents level 3",
+      "vents3",
+      "vents lvl 3",
+      "Vents lv 3",
+      "vents lvl3",
+    ]) {
       expect(found(query), query).toEqual([["Stations", "vents 3"]]);
     }
-    // Built already, and one there isn't.
+    // Built already.
     expect(found("vents 1")).toEqual([["Stations", "vents 1"]]);
-    expect(found("vents 7")).toEqual([]);
+    // The next one, as for the name alone, when there is no such level.
+    for (const query of ["vents 9", "vents lvl 0"]) {
+      expect(found(query), query).toEqual([["Stations", "vents 3"]]);
+    }
     expect(found("level 3")).toEqual([]);
   });
 
