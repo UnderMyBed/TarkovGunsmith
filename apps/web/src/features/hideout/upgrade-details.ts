@@ -1,3 +1,4 @@
+import { STATION } from "@tarkov/data";
 import { traderName, upgradeName, isEventStation, type Upgrade } from "./book.js";
 import { cashLines, itemLine, type CashLine, type ItemLine } from "./item-line.js";
 import { itemName, type HideoutView } from "./needs.js";
@@ -48,7 +49,7 @@ const USES: Readonly<Record<string, string>> = {
   "shooting-range": "Try out your guns",
   illumination: "Better light",
   "cultist-circle": "Trade items for a random reward",
-  "bitcoin-farm": "Makes bitcoins from graphics cards",
+  [STATION.bitcoinFarm]: "Makes bitcoins from graphics cards",
 };
 
 function needsOf(view: HideoutView, upgrade: Upgrade): UpgradeNeed[] {
@@ -107,7 +108,8 @@ export function upgradeDetails(view: HideoutView, upgrade: Upgrade, scope: Scope
     if (scope === upgrade) return "stop";
     return pathTo(view, upgrade).length > 1 ? "start" : null;
   };
-  const isCostly = station.slug === "defective-wall" && level > 1 && level < station.levels.length;
+  const isCostly =
+    station.slug === STATION.defectiveWall && level > 1 && level < station.levels.length;
   return {
     state,
     about: mine > 0 ? `Yours is level ${mine} of ${station.levels.length}` : "Not built yet",

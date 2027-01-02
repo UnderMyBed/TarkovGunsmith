@@ -87,6 +87,8 @@ describe("an upgrade's details", () => {
     expect(of("Scav Case 1").gives).toEqual(["Send Scavs out for loot"]);
     expect(of("Water Collector 2").gives.at(-1)).toBe("A craft for Emergency Water Ration");
     expect(of("Workbench 1").gives.at(-1)).toBe("7 crafts");
+    expect(of("Defective Wall 1").givesTitle).toBe("What level 1 gives you");
+    expect(of("Defective Wall 5").givesTitle).toBe("Until level 6 the wall costs you");
     expect(of("Defective Wall 2").givesTitle).toBe("Until level 6 the wall costs you");
     expect(of("Defective Wall 6").givesTitle).toBe("What level 6 gives you");
     expect(of("Vents 1", see({ log: logOf() })).time).toBe("Builds at once.");

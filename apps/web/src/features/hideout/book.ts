@@ -1,5 +1,6 @@
 import {
   itemKey,
+  STATION,
   type HideoutCraft,
   type HideoutData,
   type HideoutLevel,
@@ -40,10 +41,8 @@ export interface HideoutBook {
   readonly rank: ReadonlyMap<string, number>;
 }
 
-const EVENT_STATION = "christmas-tree";
-
 /** Whether a station can only be built during an event, so that it counts towards nothing. */
-export const isEventStation = ({ slug }: HideoutStation): boolean => slug === EVENT_STATION;
+export const isEventStation = ({ slug }: HideoutStation): boolean => slug === STATION.christmasTree;
 
 export const upgradeKey = (slug: string, level: number): string => `${slug} ${level}`;
 
@@ -51,7 +50,7 @@ export const upgradeKey = (slug: string, level: number): string => `${slug} ${le
 export const upgradeName = ({ station, level }: Upgrade): string => `${station.name} ${level}`;
 
 /** The same items on one line each, in the order they first come. */
-export function addUp(counts: Iterable<ItemCount>): ItemCount[] {
+function addUp(counts: Iterable<ItemCount>): ItemCount[] {
   const found = new Map<string, ItemCount>();
   for (const one of counts) {
     const count = one.count + (found.get(one.key)?.count ?? 0);
