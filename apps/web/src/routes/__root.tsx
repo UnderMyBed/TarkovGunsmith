@@ -40,7 +40,7 @@ function RootLayout() {
           <Link
             to="/"
             className={cn(
-              "flex min-h-11 items-center rounded-[var(--radius)] font-display text-base leading-none sm:text-lg",
+              "flex min-h-11 items-center rounded-[var(--radius)] font-display text-base leading-none max-[15rem]:text-[min(1rem,7.8vw)] sm:text-lg",
               focusRing,
             )}
           >
@@ -113,7 +113,7 @@ function PageLink({
       activeOptions={{ exact: true }}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-full min-w-11 items-center justify-center border-b-2 px-3 text-15 max-[15rem]:px-2",
+        "flex h-full min-w-11 items-center justify-center border-b-2 px-3 text-15 max-[15rem]:min-w-0 max-[15rem]:flex-1 max-[15rem]:px-1",
         active
           ? "border-[var(--color-primary)] font-semibold"
           : "border-transparent text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]",

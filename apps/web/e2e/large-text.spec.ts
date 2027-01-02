@@ -1,4 +1,4 @@
-import { hideoutRow, hideoutView, openHideout } from "./hideout-helpers.js";
+import { aimFor, hideoutRow, hideoutView, openHideout } from "./hideout-helpers.js";
 import { isCut, overlaps, UPGRADES } from "./overlaps.js";
 import { openQuests, questRow } from "./quest-helpers.js";
 import { test, expect } from "./upstream.js";
@@ -10,6 +10,51 @@ test.use({
   // What the setting changes, media queries too. A font size on the page would leave those.
   launchOptions: { args: ["--blink-settings=defaultFontSize=32"] },
 });
+
+test("names in the item panels and the choice of a station are whole on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await openHideout(page);
+  const names = page.locator("button[id^=hideout-tile-] > span > span:first-child");
+  expect(await names.count()).toBeGreaterThan(6);
+  for (const name of await names.all()) {
+    if (await name.isVisible()) expect(await isCut(name), (await name.textContent())!).toBe(false);
+  }
+  // The text of a select has no box of its own to ask for.
+  expect(
+    await aimFor(page).evaluate((el) => {
+      const copy = document.createElement("span");
+      copy.textContent = "Aim for one station";
+      const { font, paddingLeft } = getComputedStyle(el);
+      Object.assign(copy.style, { font, position: "absolute", whiteSpace: "normal" });
+      copy.style.width = `${el.clientWidth - 2 * parseFloat(paddingLeft) - 20}px`;
+      document.body.append(copy);
+      const needed = copy.offsetHeight;
+      copy.remove();
+      return needed - el.clientHeight;
+    }),
+  ).toBeLessThanOrEqual(0);
+});
+
+for (const path of ["/", "/builds", "/ammo", "/quests", "/hideout", "/profile"]) {
+  test(`the header of ${path} fits a narrow phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(path, { waitUntil: "networkidle" });
+    const links = page.locator("header a");
+    for (const link of await links.all()) {
+      const { left, right } = await link.evaluate((el) => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        return text.getBoundingClientRect();
+      });
+      expect(left, path).toBeGreaterThanOrEqual(0);
+      expect(right, path).toBeLessThanOrEqual(320);
+      expect(await isCut(link)).toBe(false);
+    }
+    expect(await isCut(page.locator("header"))).toBe(false);
+  });
+}
 
 for (const width of [390, 1440]) {
   test.describe(`with text twice as large, at ${width} px`, () => {

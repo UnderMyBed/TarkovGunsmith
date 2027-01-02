@@ -50,6 +50,8 @@ export function ScopePicker({
           className={cn(
             SELECT,
             "w-[18.75rem] max-w-full max-[43.8125rem]:w-full",
+            // With large text on a phone its choices are longer than the screen is wide.
+            "max-[15rem]:h-[4.25rem] max-[15rem]:whitespace-normal max-[15rem]:leading-[1.2]",
             goal !== null &&
               "border-[var(--color-primary)] bg-[var(--color-selected)] text-[var(--color-primary-text)]",
           )}

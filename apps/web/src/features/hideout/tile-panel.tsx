@@ -127,14 +127,16 @@ function Tile({
       onClick={(e) => onPress(tile, e.currentTarget)}
       className={cn(
         "group flex min-h-[52px] w-full min-w-0 items-center gap-2.5 rounded-[var(--radius)] py-1.5 text-left max-[43.8125rem]:min-h-11 max-[43.8125rem]:py-[3px]",
+        // With large text on a phone a whole name fits only without the count beside it.
+        "max-[15rem]:flex-wrap",
         focusRing,
       )}
     >
       <ItemPicture item={tile.need.item} className="max-[43.8125rem]:size-9" />
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 max-[15rem]:basis-[5rem]">
         <span
           className={cn(
-            "line-clamp-2 text-sm font-semibold leading-[1.25] group-hover:text-[var(--color-primary-text)]",
+            "line-clamp-2 break-words text-sm font-semibold leading-[1.25] max-[15rem]:line-clamp-none group-hover:text-[var(--color-primary-text)]",
             isOn && "text-[var(--color-primary-text)]",
           )}
         >
@@ -147,7 +149,7 @@ function Tile({
           {tile.text}
         </span>
       </span>{" "}
-      <span className="whitespace-nowrap font-mono text-sm">{tile.progress}</span>
+      <span className="ml-auto whitespace-nowrap font-mono text-sm">{tile.progress}</span>
     </button>
   );
 }
