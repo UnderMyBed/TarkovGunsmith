@@ -90,7 +90,7 @@ describe("what they cost", () => {
     const wires = itemId("Bundle of wires");
     const { [wires]: _, ...items } = PRICES.items;
     const { buy, costText } = next(see({ prices: { ...PRICES, items } }));
-    expect(costText).toContain("for what you can buy now. 1 item with no price right now. 1 item");
+    expect(costText).toMatch(/^At least ₽[\d.]+ million, and 1 item has no price\. 1 item you/);
     expect(buy.at(-1)?.name).toBe("Bundle of wires");
   });
 
@@ -111,13 +111,21 @@ describe("what they cost", () => {
   });
 });
 
-it("leaves room for the cost while prices load, about as long as it will be", () => {
+it("leaves room for the cost while prices load, whatever it will be", () => {
   const upgrades = scopeUpgrades(see(), "next");
-  const loaded = itemTiles(see(), upgrades);
   const loading = itemTiles(see({ prices: null }), upgrades);
-  expect(loading.costRoom).toBe(
-    "At least ₽0.0 million for what you can buy now. 1 item you can’t buy yet. Plus ₽0.0 million in cash to build.",
-  );
-  expect(Math.abs(loading.costRoom.length - loaded.costText.length)).toBeLessThan(5);
-  expect(itemTiles(see({ prices: null }), []).costRoom).toBe("Nothing you can buy now.");
+  expect(loading.costRoom).toEqual([
+    "At least ₽888.8 million for what you can buy now. 20 items you can’t buy yet. Plus ₽888.8 million in cash to build.",
+    "At least ₽888.8 million, and 20 items have no price. 20 items you can’t buy yet. Plus ₽888.8 million in cash to build.",
+  ]);
+  const { [itemId("Bundle of wires")]: _, ...some } = PRICES.items;
+  for (const prices of [PRICES, { ...PRICES, items: some }, { items: {}, trader: {} }]) {
+    const { costText, costRoom } = itemTiles(see({ prices }), upgrades);
+    expect(costRoom).toEqual(loading.costRoom);
+    expect(
+      costRoom.some((room) => room.length >= costText.length),
+      costText,
+    ).toBe(true);
+  }
+  expect(itemTiles(see({ prices: null }), []).costRoom).toEqual(["Nothing you can buy now."]);
 });

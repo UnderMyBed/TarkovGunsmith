@@ -16,6 +16,7 @@ import {
   tile,
 } from "./hideout-helpers.js";
 import { test, expect } from "./upstream.js";
+import { upstreamFixtureBody } from "./upstream-fixtures.js";
 
 /**
  * The Hideout page: what to build, what it takes and what to craft, and keeping the levels and
@@ -196,14 +197,41 @@ test("lists everything without prices when they don't load, and asks again", asy
   await expect(page.locator("body")).not.toBeFocused();
 });
 
-for (const width of [390, 768, 1100, 1440]) {
-  test(`nothing moves when prices arrive, at ${width} px`, async ({ page }) => {
+/** The day's prices, each times `factor`, or none. */
+const priced = (factor: number | null) =>
+  JSON.stringify(
+    JSON.parse(upstreamFixtureBody("items")!, (key, value: unknown) =>
+      typeof value === "number" && ["lastLowPrice", "avg24hPrice", "priceRUB"].includes(key)
+        ? factor && Math.max(1, Math.round(value * factor))
+        : value,
+    ),
+  );
+
+for (const [width, factor, total] of [
+  [390, 1, /At least ₽5\.\d million for/],
+  [390, 5 / 5.3, /At least ₽5 million for/],
+  [390, 0.1, /At least ₽5\d\d,000 for/],
+  [390, null, /^Nothing you can buy now\. 20 items/],
+  [360, 5 / 5.3, /At least ₽5 million for/],
+  [430, 5 / 5.3, /At least ₽5 million for/],
+  [768, 1, /At least ₽5\.\d million for/],
+  [768, null, /^Nothing you can buy now\. 20 items/],
+  [1100, 1, /At least ₽5\.\d million for/],
+  [1100, null, /^Nothing you can buy now\. 20 items/],
+  [1440, 1, /At least ₽5\.\d million for/],
+  [1440, 0.1, /At least ₽5\d\d,000 for/],
+] as const) {
+  test(`nothing moves when prices arrive, at ${width} px, ${String(total)}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     let arrive = () => {};
     const held = new Promise<void>((resolve) => (arrive = resolve));
     await page.route(ITEMS_URL, async (route) => {
       await held;
-      await route.fallback();
+      await route.fulfill({
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: priced(factor),
+      });
     });
     await openHideout(page);
     // An upgrade that takes dollars, whose worth in roubles is only known with prices.
@@ -222,8 +250,13 @@ for (const width of [390, 768, 1100, 1440]) {
     expect(before.length).toBeGreaterThan(30);
     arrive();
     await pricesReady(page);
-    await expect(tile(page, "Buy or find", "Bundle of wires")).toBeVisible();
-    expect(await places()).toEqual(before);
+    await expect(
+      page.getByRole("region", { name: "Buy or find" }).locator("p:not([aria-hidden])"),
+    ).toHaveText(total);
+    // With nothing for sale the rows say so themselves, each on lines of its own.
+    const upTo =
+      factor === null ? before.findIndex((one) => one.startsWith("hideout-")) + 1 : undefined;
+    expect((await places()).slice(0, upTo)).toEqual(before.slice(0, upTo));
   });
 }
 

@@ -29,13 +29,7 @@ export function ItemTilePanels({
       onOpen({ kind: "item", key: need.item, need: need.key }, button),
   };
   const cost = {
-    loading: (
-      <p aria-label="Loading prices">
-        <span aria-hidden className="invisible">
-          {tiles.costRoom}
-        </span>
-      </p>
-    ),
+    loading: <p aria-label="Loading prices" />,
     ready: <p>{tiles.costText}</p>,
     error: <NoPrices onRetry={onRetry}>{tiles.costText}</NoPrices>,
   }[status.state];
@@ -54,7 +48,17 @@ export function ItemTilePanels({
       <TilePanel
         key={`buy ${board.scopeKey}`}
         title="Buy or find"
-        note={cost}
+        note={
+          // Everything in one place, which is as tall as the tallest.
+          <div className="grid *:[grid-area:1/1]">
+            {tiles.costRoom.map((room) => (
+              <p key={room} aria-hidden className="invisible">
+                {room}
+              </p>
+            ))}
+            {cost}
+          </div>
+        }
         none="Nothing. You have all the other items."
         tiles={tiles.buy}
         isWaiting={status.state === "loading"}

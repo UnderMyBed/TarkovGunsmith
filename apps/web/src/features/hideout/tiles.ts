@@ -23,8 +23,8 @@ export interface ItemTiles {
   readonly buy: readonly ItemTile[];
   /** What the ones to buy cost, and what that leaves out. */
   readonly costText: string;
-  /** As long as `costText` is likely to be, to keep its place while prices load. */
-  readonly costRoom: string;
+  /** One of these is at least as long as `costText` with any prices, to keep its place. */
+  readonly costRoom: readonly string[];
 }
 
 /** How many tiles to show before the player asks for all. */
@@ -53,6 +53,11 @@ function tile(view: HideoutView, need: Need): ItemTile {
   };
 }
 
+const atLeast = (total: string, unpriced: number): string =>
+  unpriced === 0
+    ? `At least ${total} for what you can buy now`
+    : `At least ${total}, and ${unpriced === 1 ? "1 item has" : `${unpriced} items have`} no price`;
+
 function costText(view: HideoutView, needs: readonly Need[], upgrades: readonly Upgrade[]) {
   let total = 0;
   let unbuyable = 0;
@@ -72,13 +77,13 @@ function costText(view: HideoutView, needs: readonly Need[], upgrades: readonly 
     ...inRoubles.unpriced.map((item) => moneyText(view, item, cash.get(item) ?? 0)),
   ];
   const start = () => {
-    if (total > 0) return `At least ${shortRub(total)} for what you can buy now`;
+    if (total > 0) return atLeast(shortRub(total), unpriced);
     if (view.prices === null && unpriced > 0) return "No prices right now, so the cost isn’t known";
     return unpriced > 0 ? "" : "Nothing you can buy now";
   };
   const parts = [
     start(),
-    unpriced > 0 && view.prices !== null
+    unpriced > 0 && total === 0 && view.prices !== null
       ? `${plural(unpriced, "item")} with no price right now`
       : "",
     unbuyable > 0 ? `${plural(unbuyable, "item")} you can’t buy yet` : "",
@@ -87,19 +92,17 @@ function costText(view: HideoutView, needs: readonly Need[], upgrades: readonly 
   return `${parts.filter(Boolean).join(". ")}.`;
 }
 
-function costRoom(view: HideoutView, needs: readonly Need[], upgrades: readonly Upgrade[]) {
-  const states = needs
-    .filter(({ have, count }) => have < count)
-    .map(({ item }) => purchase(view, item).state);
-  const unbuyable = states.filter((state) => state === "none").length;
-  const parts = [
-    unbuyable < states.length
-      ? "At least ₽0.0 million for what you can buy now"
-      : "Nothing you can buy now",
-    unbuyable > 0 ? `${plural(unbuyable, "item")} you can’t buy yet` : "",
-    cashOf(upgrades).size > 0 ? "Plus ₽0.0 million in cash to build" : "",
-  ];
-  return `${parts.filter(Boolean).join(". ")}.`;
+/** More than anything costs, in the widest digits. */
+const MOST = "₽888.8 million";
+
+function costRoom(needs: readonly Need[], upgrades: readonly Upgrade[]): string[] {
+  const missing = needs.filter(({ have, count }) => have < count).length;
+  const cash = cashOf(upgrades).size > 0 ? [`Plus ${MOST} in cash to build`] : [];
+  const starts =
+    missing === 0 ? ["Nothing you can buy now"] : [0, missing].map((n) => atLeast(MOST, n));
+  // Which of them can be bought depends on the day's listings.
+  const rest = missing === 0 ? [] : [`${plural(missing, "item")} you can’t buy yet`];
+  return starts.map((start) => `${[start, ...rest, ...cash].join(". ")}.`);
 }
 
 /**
@@ -133,6 +136,6 @@ export function itemTiles(
     find: find.map((need) => tile(view, need)),
     buy: buy.map((need) => tile(view, need)),
     costText: costText(view, buy, upgrades),
-    costRoom: costRoom(view, buy, upgrades),
+    costRoom: costRoom(buy, upgrades),
   };
 }
