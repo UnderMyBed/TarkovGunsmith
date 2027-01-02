@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.34.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.33.0...v1.34.0) (2027-01-02)
+
+
+### Features
+
+* add the Hideout page, what to build, collect and craft next ([#355](https://github.com/UnderMyBed/TarkovGunsmith/issues/355)) ([fad8e87](https://github.com/UnderMyBed/TarkovGunsmith/commit/fad8e8788c657032b3b0223cb5b8e153224fe34f))
+
 ## [1.33.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.32.0...v1.33.0) (2027-01-01)
 
 
