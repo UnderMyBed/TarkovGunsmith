@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.35.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.34.0...v1.35.0) (2027-01-02)
+
+
+### Features
+
+* add the Maps page, where quests, ways out and bosses are ([#358](https://github.com/UnderMyBed/TarkovGunsmith/issues/358)) ([9dcd77b](https://github.com/UnderMyBed/TarkovGunsmith/commit/9dcd77b517f209a84726e50b8ccbdd428eb0b6fd))
+
 ## [1.34.0](https://github.com/UnderMyBed/TarkovGunsmith/compare/v1.33.0...v1.34.0) (2027-01-02)
 
 
