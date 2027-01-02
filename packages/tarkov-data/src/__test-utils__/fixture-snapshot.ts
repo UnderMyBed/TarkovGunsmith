@@ -69,7 +69,7 @@ export const fixtureMapData = fromFixtures(async (client): Promise<MapData> =>
 );
 
 /** The site data counted from the captures' other files. */
-export async function fixtureSiteData(): Promise<SiteData> {
+export const fixtureSiteData = fromFixtures(async (): Promise<SiteData> => {
   const files = {
     snapshot: (await fixtureSnapshot()).snapshot,
     ammo: await fixtureAmmoData(),
@@ -78,7 +78,7 @@ export async function fixtureSiteData(): Promise<SiteData> {
     maps: await fixtureMapData(),
   };
   return buildSiteData(files, (_, name) => name);
-}
+});
 
 /** What the captures say every item of the hideout data costs. */
 export async function fixtureHideoutPrices(): Promise<LivePrices> {
