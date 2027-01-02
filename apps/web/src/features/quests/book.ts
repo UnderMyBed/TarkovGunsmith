@@ -100,9 +100,12 @@ export const shortItemName = ({ data }: Names, id: string): string =>
 export const mapName = ({ data }: Names, slug: string): string =>
   data.maps.find((map) => map.slug === slug)?.name ?? slug;
 
-/** What a chip or a narrow column calls a map. */
+/** What a chip or a narrow column calls a map of that slug and name. */
+export const shortName = (slug: string, name: string): string =>
+  slug === "streets-of-tarkov" ? "Streets" : name;
+
 export const shortMapName = (book: Names, slug: string): string =>
-  slug === "streets-of-tarkov" ? "Streets" : mapName(book, slug);
+  shortName(slug, mapName(book, slug));
 
 const TRADER_ORDER = [
   ...Object.keys(DEFAULT_PROFILE.traders),

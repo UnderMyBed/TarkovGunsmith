@@ -12,6 +12,19 @@ import {
   openHideout,
   tile,
 } from "./hideout-helpers.js";
+import {
+  layer,
+  cancelledSwipe,
+  mapButton,
+  mapFrame,
+  mapMarks,
+  mapRow,
+  mapSize,
+  mapTab,
+  mapsCard,
+  openMaps,
+  swipe,
+} from "./maps-helpers.js";
 import { addedQuests, openQuests, questRow, whatChanged } from "./quest-helpers.js";
 import {
   autoPanel,
@@ -405,6 +418,84 @@ test.describe("phone width", () => {
     expect(errors, `Console errors on Hideout:\n${errors.join("\n")}`).toEqual([]);
   });
 
+  test("Maps shows what is picked above its card, and everything fits and can be pressed", async ({
+    page,
+  }) => {
+    const errors = captureConsoleErrors(page);
+    await openMaps(page);
+    await expectFits(page, "Maps");
+    await mapTab(page, "Ways out").tap();
+    await expectFits(page, "the ways out");
+    await mapRow(page, /^ZB-1013/).tap();
+    const frame = await box(mapFrame(page));
+    const card = await box(mapsCard(page));
+    expect(card.y).toBeGreaterThanOrEqual(frame.y + frame.height - 1);
+    // The map stays in view over the list, with the way out and its switch on it.
+    expect(frame.y).toBeGreaterThanOrEqual(0);
+    const exit = mapMarks(page, "exit").and(page.locator('[aria-pressed="true"]'));
+    for (const mark of [exit, mapMarks(page, "switch")]) {
+      const { x, y } = await box(mark);
+      expect(x).toBeGreaterThan(0);
+      expect(x).toBeLessThan(PHONE_WIDTH);
+      expect(y).toBeGreaterThan(frame.y);
+      expect(y).toBeLessThan(frame.y + frame.height);
+    }
+    await expectFits(page, "a chosen way out");
+    // All but the marks, which are as near each other as the places are.
+    const controls = page
+      .getByRole("main")
+      .locator("button:not([data-mark]), select, label:has(input)");
+    for (const control of await controls.all()) {
+      if (!(await control.isVisible())) continue;
+      const { width, height } = await box(control);
+      const name = (await control.getAttribute("aria-label")) ?? (await control.textContent())!;
+      expect(Math.round(Math.min(width, height)), name).toBeGreaterThan(43);
+    }
+    await mapTab(page, "Bosses").tap();
+    await expectFits(page, "the bosses");
+    await mapTab(page, "Take").tap();
+    await expectFits(page, "what to take");
+    expect(errors, `Console errors on Maps:\n${errors.join("\n")}`).toEqual([]);
+  });
+
+  test("one finger scrolls past the whole map, and moves one that is zoomed in", async ({
+    page,
+  }) => {
+    await openMaps(page);
+    const whole = await mapSize(page);
+    await swipe(page, 0, -150);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(60);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await cancelledSwipe(page);
+    expect(await mapSize(page)).toEqual(whole);
+    await mapButton(page, "Zoom in").tap();
+    await mapButton(page, "Zoom in").tap();
+    const before = await mapSize(page);
+    await swipe(page, 0, -90);
+    await expect.poll(async () => (await mapSize(page)).top).toBeLessThan(before.top - 40);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    // A press counts that comes without a finger, as a screen reader's does.
+    await page.waitForTimeout(100);
+    await mapMarks(page, "exit")
+      .first()
+      .evaluate((mark: HTMLElement) => mark.click());
+    await expect(mapsCard(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    // The first tap after a drag counts.
+    await layer(page, "Bosses").tap();
+    await expect(layer(page, "Bosses")).toHaveAttribute("aria-pressed", "false");
+    await mapButton(page, "Make the map bigger").tap();
+    await expect(page.getByRole("dialog", { name: "Map of Customs" })).toBeVisible();
+    await expectFits(page, "the big map");
+  });
+
+  test("two fingers zoom the map", async ({ page }) => {
+    await openMaps(page);
+    const before = await mapSize(page);
+    await swipe(page, 0, 0, 70);
+    await expect.poll(async () => (await mapSize(page)).width).toBeGreaterThan(before.width * 1.5);
+  });
+
   for (const width of [390, 768]) {
     test(`Undo on Quests scrolls only to a row off screen, and no further, at ${width} px`, async ({
       page,
@@ -522,7 +613,7 @@ test.describe("other narrow widths", () => {
     [768, null],
     [768, mixed],
   ] as const) {
-    test(`the header, Ammo, Quests and Hideout fit ${width} px ${profile ? "with a" : "without a"} profile`, async ({
+    test(`the header, Ammo, Quests, Hideout and Maps fit ${width} px ${profile ? "with a" : "without a"} profile`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 800 });
@@ -556,6 +647,9 @@ test.describe("other narrow widths", () => {
       await page.getByRole("button", { name: "Show my upgrades" }).click();
       await expect(hideoutList(page)).toBeVisible();
       await hideoutRow(page, "upgrade-security-1").click();
+      expect(await contentWidth(page)).toBeLessThanOrEqual(width);
+      await pages.getByRole("link", { name: "Maps" }).click();
+      await expect(mapFrame(page)).toBeVisible();
       expect(await contentWidth(page)).toBeLessThanOrEqual(width);
     });
   }

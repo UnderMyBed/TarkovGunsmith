@@ -5,6 +5,7 @@ export function Chip({
   id,
   name,
   count,
+  unit,
   isOn,
   className,
   onPress,
@@ -12,6 +13,8 @@ export function Chip({
   id?: string;
   name: string;
   count?: number;
+  /** What it counts, for where there is room to say so. */
+  unit?: string;
   isOn: boolean;
   className?: string;
   onPress: () => void;
@@ -42,6 +45,12 @@ export function Chip({
             )}
           >
             {count}
+            {unit !== undefined && (
+              <>
+                {" "}
+                <span className="max-[90rem]:sr-only">{unit}</span>
+              </>
+            )}
           </span>
         </>
       )}

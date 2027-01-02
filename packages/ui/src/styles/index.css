@@ -57,6 +57,11 @@
   --color-warning-link: #ffc9a3;
   --color-ask: #2a2320;
 
+  /* Behind a map's drawing, and around the marks on it. */
+  --color-map: #16181b;
+  /* Locked doors on a map. */
+  --color-door: #e3d9a3;
+
   /* Strokes + inputs */
   --color-border: #34383f;
   --color-border-strong: #454a53;

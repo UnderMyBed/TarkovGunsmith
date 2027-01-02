@@ -7,8 +7,8 @@
  *     request `https://json.tarkov.dev/regular/...` (`apps/web/src/tarkov-client.ts`), so the
  *     request is intercepted rather than reconfigured, and the artifact under test stays
  *     byte-identical to the one that deploys.
- *   - `scripts/builder-snapshot.ts`, which generates the Builder snapshot and the ammo, quest and
- *     hideout data from these bodies on every build that is not the release deploy. The OG card
+ *   - `scripts/builder-snapshot.ts`, which generates the Builder snapshot and the ammo, quest,
+ *     hideout and map data from these bodies on every build that is not the release deploy. The OG card
  *     Functions read that snapshot from the deploy's own assets, so they make no upstream request
  *     of their own.
  *
@@ -53,14 +53,21 @@ interface CapturedFixture {
   readonly lang: Record<string, string>;
 }
 
-const captures = new Map<UpstreamResource, CapturedFixture>();
+/** The captures of the game's other modes, which are of their maps only, by upstream's path. */
+const OTHER_MODES: Readonly<Record<string, string>> = {
+  "pve/maps": "maps-pve",
+  "pvp-season/maps": "maps-season",
+};
 
-function capture(resource: UpstreamResource): CapturedFixture {
-  const hit = captures.get(resource);
+const captures = new Map<string, CapturedFixture>();
+
+/** One capture, by the name of its file without `-sample.json`. */
+function capture(name: string): CapturedFixture {
+  const hit = captures.get(name);
   if (hit !== undefined) return hit;
-  const path = join(FIXTURE_DIR, `${resource}-sample.json`);
+  const path = join(FIXTURE_DIR, `${name}-sample.json`);
   const parsed = JSON.parse(readFileSync(path, "utf8")) as CapturedFixture;
-  captures.set(resource, parsed);
+  captures.set(name, parsed);
   return parsed;
 }
 
@@ -69,17 +76,18 @@ function isUpstreamResource(name: string): name is UpstreamResource {
 }
 
 /**
- * The JSON body upstream would answer with for one resource path segment
- * (`items`, `items_en`, `tasks`, …), or `null` when nothing is captured for it.
+ * The JSON body upstream would answer with for one path (`/regular/items`, `/pve/maps_en`), or for
+ * one resource of the regular mode (`items`, `items_en`, `tasks`, …), or `null` when nothing is captured for it.
  *
  * A `null` is deliberately not papered over with an empty document: a resource the app asks
  * for and the fixtures don't carry is a gap in the fixtures, and it has to be visible as one.
  */
-export function upstreamFixtureBody(segment: string): string | null {
-  const isTranslation = segment.endsWith("_en");
-  const resource = isTranslation ? segment.slice(0, -"_en".length) : segment;
-  if (!isUpstreamResource(resource)) return null;
-  const fixture = capture(resource);
+export function upstreamFixtureBody(path: string): string | null {
+  const isTranslation = path.endsWith("_en");
+  const resource = path.replace(/^\/?(regular\/)?/, "").replace(/_en$/, "");
+  const name = OTHER_MODES[resource] ?? resource;
+  if (name === resource && !isUpstreamResource(name)) return null;
+  const fixture = capture(name);
   return JSON.stringify(isTranslation ? { data: fixture.lang } : fixture.document);
 }
 

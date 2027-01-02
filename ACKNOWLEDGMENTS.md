@@ -34,6 +34,7 @@ All four fonts are licensed under the SIL Open Font License (OFL). The site load
 ## Assets
 
 - **Favicon (`favicon.svg`) and Apple Touch Icon (`apple-touch-icon.png`)** — first-party, original artwork in the Graphite palette (a teal cartridge on a dark grey ground). No third-party artwork involved.
+- **Map drawings (`apps/web/public/maps/`)** — by Shebuka for [the-hideout/tarkov-dev-svg-maps](https://github.com/the-hideout/tarkov-dev-svg-maps), under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) and not this repository's MIT license; recoloured, and split by floor. See the folder's [`LICENSE.md`](./apps/web/public/maps/LICENSE.md). How they line up with the game's coordinates comes from [tarkov.dev](https://github.com/the-hideout/tarkov-dev) (MIT).
 - **Weapon silhouettes** — not bundled in this repository. Fetched at runtime from `assets.tarkov.dev`, a CDN operated by [the-hideout](https://github.com/the-hideout). These images are EFT game assets processed by [tarkov-dev-image-generator](https://github.com/the-hideout/tarkov-dev-image-generator). Displayed as monochrome decorative backdrops in the Builder UI; attribution for the underlying asset processing goes to the-hideout community.
 - **In-app item icons** — also fetched at runtime from `assets.tarkov.dev` (same CDN, same attribution as above). No icons are bundled in this repository.
 

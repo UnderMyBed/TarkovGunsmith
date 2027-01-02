@@ -2,24 +2,29 @@ import {
   buildAmmoData,
   buildBuilderSnapshot,
   buildHideoutData,
+  buildMapData,
   buildQuestData,
   createTarkovClient,
   fetchAmmoDocuments,
+  fetchMapDocuments,
   fetchQuestDocuments,
   fetchSnapshotDocuments,
+  MODE_PATHS,
   type AmmoData,
   type BuilderPrices,
   type BuilderSnapshot,
+  type GameMode,
   type HideoutData,
+  type MapData,
   type QuestData,
 } from "@tarkov/data";
 import { upstreamFixtureBody } from "../../e2e/upstream-fixtures.js";
 
 /** A client that answers from the committed captures (`packages/tarkov-data/src/__fixtures__/`). */
-function capturedClient() {
-  return createTarkovClient("https://json.tarkov.dev/regular/", (input) => {
+function capturedClient(mode: GameMode = "pvp") {
+  return createTarkovClient(`https://json.tarkov.dev/${MODE_PATHS[mode]}/`, (input) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    const body = upstreamFixtureBody(new URL(url).pathname.split("/").pop() ?? "");
+    const body = upstreamFixtureBody(new URL(url).pathname);
     return Promise.resolve(new Response(body, { status: body === null ? 404 : 200 }));
   });
 }
@@ -50,4 +55,13 @@ export async function capturedQuestData(): Promise<QuestData> {
 export async function capturedHideoutData(): Promise<HideoutData> {
   const docs = await fetchQuestDocuments(capturedClient());
   return buildHideoutData(docs, buildQuestData(docs, "fixtures").quests, "fixtures");
+}
+
+/** The map data the fixture deploy serves, generated the same way. */
+export async function capturedMapData(): Promise<MapData> {
+  return buildMapData(
+    await fetchQuestDocuments(capturedClient()),
+    await fetchMapDocuments(capturedClient),
+    "fixtures",
+  );
 }

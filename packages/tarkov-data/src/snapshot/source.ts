@@ -9,6 +9,8 @@ import { parseAmmoData } from "../ammo-data/load.js";
 import type { AmmoData } from "../ammo-data/types.js";
 import { parseHideoutData } from "../hideout-data/load.js";
 import type { HideoutData } from "../hideout-data/types.js";
+import { parseMapData } from "../map-data/load.js";
+import type { MapData } from "../map-data/types.js";
 import { parseQuestData } from "../quest-data/load.js";
 import type { QuestData } from "../quest-data/types.js";
 import { parseBuilderSnapshot } from "./load.js";
@@ -29,6 +31,8 @@ export interface BuilderDataSource {
   hideout(): Promise<HideoutData>;
   /** Live prices for every item of the hideout data, and their age. */
   hideoutPrices(): Promise<LivePrices>;
+  /** The Maps page's data. Loaded once per page, when first asked for. */
+  maps(): Promise<MapData>;
 }
 
 /** The part of a `Worker` the price transport uses; a real `Worker` is one. */
@@ -63,6 +67,8 @@ export interface BuilderDataSourceOptions {
   readonly questsUrl: string;
   /** Where the hideout data is served, e.g. `/data/hideout.json`. */
   readonly hideoutUrl: string;
+  /** Where the map data is served, e.g. `/data/maps.json`. */
+  readonly mapsUrl: string;
   /** The raw upstream items document prices are read from. */
   readonly itemsUrl: string;
   readonly fetchImpl?: typeof fetch;
@@ -141,7 +147,7 @@ function loadOnce<T>(
 /**
  * The SPA's data source.
  *
- * The snapshot and the ammo, quest and hideout data come from the site itself. Prices come from
+ * The snapshot and the ammo, quest, hideout and map data come from the site itself. Prices come from
  * upstream's `items` document, fetched without its `_en` translations — no price field is
  * translated — and reduced to a price table for the ids of the snapshot, or of the hideout data:
  * in a Web Worker when one is given, so the 17 MB parse never runs on the main thread.
@@ -155,6 +161,7 @@ export function createBuilderDataSource(options: BuilderDataSourceOptions): Buil
     ammoUrl,
     questsUrl,
     hideoutUrl,
+    mapsUrl,
     itemsUrl,
     fetchImpl,
     priceTtlMs = 3_600_000,
@@ -168,6 +175,7 @@ export function createBuilderDataSource(options: BuilderDataSourceOptions): Buil
   const ammo = loadOnce(ammoUrl, doFetch, parseAmmoData);
   const quests = loadOnce(questsUrl, doFetch, parseQuestData);
   const hideout = loadOnce(hideoutUrl, doFetch, parseHideoutData);
+  const maps = loadOnce(mapsUrl, doFetch, parseMapData);
 
   /** One price table, for the ids it is asked about, reused until its time is up. */
   const pricesFor = (idsOf: () => Promise<readonly string[]>): (() => Promise<LivePrices>) => {
@@ -201,7 +209,7 @@ export function createBuilderDataSource(options: BuilderDataSourceOptions): Buil
   const prices = pricesFor(async () => snapshotPriceIds(await snapshot()));
   const hideoutPrices = pricesFor(async () => Object.keys((await hideout()).items).sort());
 
-  return { snapshot, prices, ammo, quests, hideout, hideoutPrices };
+  return { snapshot, prices, ammo, quests, hideout, hideoutPrices, maps };
 }
 
 /** A data source over values already in hand, for tests. Asking for one it was not given fails. */
@@ -212,6 +220,7 @@ export function staticBuilderDataSource(
   quests?: QuestData,
   hideout?: HideoutData,
   hideoutPrices?: LivePrices,
+  maps?: MapData,
 ): BuilderDataSource {
   const live: LivePrices = {
     table: prices.prices,
@@ -231,5 +240,6 @@ export function staticBuilderDataSource(
     quests: given(quests, "quest data"),
     hideout: given(hideout, "hideout data"),
     hideoutPrices: given(hideoutPrices, "hideout prices"),
+    maps: given(maps, "map data"),
   };
 }

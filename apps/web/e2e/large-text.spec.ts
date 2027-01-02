@@ -1,9 +1,10 @@
 import { aimFor, hideoutRow, hideoutView, openHideout } from "./hideout-helpers.js";
+import { mapButton, mapFrame, mapRow, mapTab, mapsCard, openMaps } from "./maps-helpers.js";
 import { isCut, overlaps, UPGRADES } from "./overlaps.js";
 import { openQuests, questRow } from "./quest-helpers.js";
 import { test, expect } from "./upstream.js";
 
-/** The Hideout and Quests in a browser whose own text size is set to twice the usual. */
+/** The Hideout, Quests and Maps in a browser whose own text size is set to twice the usual. */
 
 test.use({
   playerProfile: "fresh",
@@ -37,7 +38,7 @@ test("names in the item panels and the choice of a station are whole on a phone"
   ).toBeLessThanOrEqual(0);
 });
 
-for (const path of ["/", "/builds", "/ammo", "/quests", "/hideout", "/profile"]) {
+for (const path of ["/", "/builds", "/ammo", "/quests", "/hideout", "/maps", "/profile"]) {
   test(`the header of ${path} fits a narrow phone`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto(path, { waitUntil: "networkidle" });
@@ -91,6 +92,29 @@ for (const width of [390, 1440]) {
       await questRow(page, "Shooter Born in Heaven").click();
       await expect(page.getByRole("button", { name: "One more" }).first()).toBeVisible();
       expect(await overlaps(page)).toEqual([]);
+    });
+
+    test("nothing on Maps is cut off, and its buttons can be reached", async ({ page }) => {
+      await openMaps(page);
+      const fits = async () =>
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await fits();
+      for (const name of ["Quests", "Ways out", "Bosses", "Take"]) {
+        const tab = mapTab(page, name);
+        expect(await isCut(tab), name).toBe(false);
+        await tab.click();
+        await fits();
+      }
+      for (const name of ["PvP", "PvE", "Season", "Zoom in", "Make the map bigger"]) {
+        expect(await isCut(mapButton(page, name)), name).toBe(false);
+      }
+      const frame = (await mapFrame(page).boundingBox())!;
+      const last = (await mapButton(page, "Make the map bigger").boundingBox())!;
+      expect(last.y + last.height).toBeLessThanOrEqual(frame.y + frame.height);
+      await mapTab(page, "Ways out").click();
+      await mapRow(page, /^ZB-1013/).click();
+      await expect(mapsCard(page)).toBeVisible();
+      await fits();
     });
   });
 }

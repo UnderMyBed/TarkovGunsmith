@@ -6,20 +6,21 @@
 
 A modern, AI-first rebuild of the defunct [TarkovGunsmith](https://github.com/Xerxes-17/TarkovGunsmith) — a community tool for Escape from Tarkov players to evaluate weapon builds, ammo-vs-armor matchups, and ballistic outcomes.
 
-> **Status: live.** 10 routes on the $0/mo Cloudflare free tier — Pages for the SPA, one Worker
+> **Status: live.** 11 routes on the $0/mo Cloudflare free tier — Pages for the SPA, one Worker
 > (`builds-api`) plus KV behind share URLs, and Pages Functions that render Open Graph cards:
 >
-> `/` `/builds` `/builds/:id` `/ammo` `/quests` `/hideout` `/profile` `/builder/:id` `/builder/compare` `/builder/compare/:pairId`
+> `/` `/builds` `/builds/:id` `/ammo` `/quests` `/hideout` `/maps` `/profile` `/builder/:id` `/builder/compare` `/builder/compare/:pairId`
 >
 > `/builds` lists the player's builds, kept in their browser, and starts new ones; `/builds/:id`
 > edits one, with a Buy list and a Gunsmith quest check that finds a build that passes, and gives
 > Auto build a page of its own at `?view=auto`; `/builder/:id` is a shared build to look at;
-> `/ammo` ranks the rounds of a gun by hits to kill through an armor and names the best one to
-> buy; `/quests` says what to do, take and keep on a map for the quests the player has; `/hideout`
-> says what to build, get and craft next; and `/profile` holds the level and traders every page
-> checks against. The calculator, simulator, armor, matrix, data and chart pages are parked: their
-> components live in `apps/web/src/features/`, and their old URLs (`/calc` `/sim` `/adc` `/aec`
-> `/matrix` `/data` `/charts` `/smoke`) redirect to `/builds`, as `/builder` does.
+> `/ammo` ranks the rounds of a gun by hits to kill through an armor and names the best one to buy;
+> `/quests` says what to do, take and keep on a map for the quests the player has; `/hideout` says
+> what to build, get and craft next; `/maps` shows where those quests, the ways out and the bosses
+> are; and `/profile` holds the level and traders every page checks against. The calculator,
+> simulator, armor, matrix, data and chart pages are parked: their components live in
+> `apps/web/src/features/`, and their old URLs (`/calc` `/sim` `/adc` `/aec` `/matrix` `/data`
+> `/charts` `/smoke`) redirect to `/builds`, as `/builder` does.
 >
 > Ballistics, the build optimizer, and `tarkov.dev` profile import all run client-side. The UI is
 > the Graphite palette — cool greys with a teal accent, blue for better and orange for worse — on the
@@ -39,7 +40,7 @@ A serverless, edge-hosted, free-to-host web app on the Cloudflare ecosystem. Bui
 
 - **Frontend:** Vite + React + TypeScript SPA → Cloudflare Pages
 - **Edge backend:** One Cloudflare Worker (`builds-api` for KV-backed share URLs)
-- **Data:** [`json.tarkov.dev`](https://json.tarkov.dev/endpoints) (community JSON API). The GraphQL API this project was built on went down in July 2026 ([the-hideout/tarkov-api#474](https://github.com/the-hideout/tarkov-api/issues/474)) and tarkov.dev itself now runs on the JSON API. The Builder, Ammo, Quests and Hideout read snapshots of it generated at build time ([ADR-0004](docs/adr/0004-builder-snapshot.md)).
+- **Data:** [`json.tarkov.dev`](https://json.tarkov.dev/endpoints) (community JSON API). The GraphQL API this project was built on went down in July 2026 ([the-hideout/tarkov-api#474](https://github.com/the-hideout/tarkov-api/issues/474)) and tarkov.dev itself now runs on the JSON API. The Builder, Ammo, Quests, Hideout and Maps read snapshots of it generated at build time ([ADR-0004](docs/adr/0004-builder-snapshot.md)).
 - **Math:** Pure-TS ballistics package, runs client-side
 - **UI:** Tailwind v4 + shadcn/ui, dark-first
 

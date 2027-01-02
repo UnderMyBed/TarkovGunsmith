@@ -36,12 +36,14 @@ import { useWeaponPresets } from "./useWeaponPresets.js";
 import { useAmmoData } from "./useAmmoData.js";
 import { useQuestData } from "./useQuestData.js";
 import { useHideoutData } from "./useHideoutData.js";
+import { useMapData } from "./useMapData.js";
 import { useHideoutPrices } from "./useHideoutPrices.js";
 import { useBuilderSnapshot } from "./useBuilderSnapshot.js";
 import {
   fixtureAmmoData,
   fixtureQuestData,
   fixtureHideoutData,
+  fixtureMapData,
   fixtureHideoutPrices,
   fixtureBuilderData,
   fixtureSnapshot,
@@ -167,6 +169,7 @@ const failingData: BuilderDataSource = {
   quests: () => Promise.reject(new Error("quest data down")),
   hideout: () => Promise.reject(new Error("hideout data down")),
   hideoutPrices: () => Promise.reject(new Error("prices down")),
+  maps: () => Promise.reject(new Error("map data down")),
 };
 
 /** Render a Builder hook over the fixture snapshot and wait for it to resolve. */
@@ -213,6 +216,16 @@ describe("Builder hooks", () => {
   it("useHideoutData returns the hideout data, and reports a failed load", async () => {
     expect(await resolveBuilderHook(() => useHideoutData())).toEqual(await fixtureHideoutData());
     expect(await rejectBuilderHook(() => useHideoutData())).toBe("hideout data down");
+  });
+
+  it("useMapData returns the map data, reports a failed load, and waits until enabled", async () => {
+    expect(await resolveBuilderHook(() => useMapData())).toEqual(await fixtureMapData());
+    expect(await rejectBuilderHook(() => useMapData())).toBe("map data down");
+    const maps = vi.fn(fixtureMapData);
+    renderHook(() => useMapData({ enabled: false }), {
+      wrapper: withTarkovProvider(fixtureClient(), { ...failingData, maps }),
+    });
+    expect(maps).not.toHaveBeenCalled();
   });
 
   it("useHideoutData fetches nothing until it is enabled", async () => {
