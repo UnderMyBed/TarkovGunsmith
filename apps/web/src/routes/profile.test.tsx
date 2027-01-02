@@ -241,6 +241,38 @@ describe("the profile", () => {
     expect(screen.getByText("Your profile, quests and hideout were removed.")).toBeInTheDocument();
   });
 
+  it.each([
+    ["a later version's hideout", "hideout", "tg:hideout", '{"version":2,"levels":{"vents":3}}'],
+    ["a broken hideout", "hideout", "tg:hideout", "{broken"],
+    ["a later version's quests", "quests", "tg:quest-log", '{"version":2,"active":["debut"]}'],
+  ])("names %s it can't read before removing it, with a profile or alone", async (_, ...entry) => {
+    const [what, key, text] = entry;
+    const unread = `This version of the site can’t read the ${what} stored here.`;
+    localStorage.setItem(key, text);
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: `Remove my ${what}` }));
+    expect(screen.getByRole("alert")).toHaveTextContent(unread);
+    expect(localStorage.getItem(key)).toBe(text);
+    await user.click(screen.getByRole("button", { name: `Remove my ${what}` }));
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Remove my/ })).not.toBeInTheDocument();
+
+    localStorage.setItem(key, text);
+    act(() => setPlayerProfile(LL2_PROFILE));
+    await user.click(screen.getByRole("button", { name: "Remove my profile" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(unread);
+  });
+
+  it("names both when neither the quests nor the hideout can be read", async () => {
+    localStorage.setItem("tg:hideout", "{broken");
+    localStorage.setItem("tg:quest-log", "{broken");
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "Remove my quests and hideout" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This version of the site can’t read the quests and hideout stored here. Your builds stay.",
+    );
+  });
+
   it("links to the hideout, and says how far it is", async () => {
     await open();
     expect(screen.getByRole("link", { name: "Set your station levels" })).toHaveAttribute(
@@ -700,6 +732,43 @@ describe("backup files", () => {
     expect(hideout()).toEqual(mine);
     await user.click(screen.getByRole("button", { name: "Use the file’s hideout" }));
     expect(hideout()).toEqual(HIDEOUT);
+  });
+
+  it("says the file has this page's changes when a later version's are stored", async () => {
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined }),
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    const keep = "Don’t clear this browser’s data if you want to keep it.";
+    localStorage.setItem("tg:hideout", '{"version":2}');
+    const user = await open();
+    const save = screen.getByRole("button", { name: "Save a backup file" });
+    act(() => setHideoutLog(HIDEOUT));
+    await user.click(save);
+    expect(
+      screen.getByText(
+        `Saved your hideout. The hideout in the file is only what you set on this page: the one stored here can’t be read by this version of the site. ${keep}`,
+      ),
+    ).toBeInTheDocument();
+
+    act(() => clearPlayerProfile());
+    localStorage.setItem("tg:quest-log", '{"version":2}');
+    act(() => setPlayerProfile({ ...LL2_PROFILE, completedQuests: ["debut"] }));
+    // The finished quests are the profile's, and none of the stored list is in the file.
+    await user.click(save);
+    expect(
+      screen.getByText(
+        `Saved your profile. Your quest list here can’t be read by this version of the site, so it isn’t in the file. ${keep}`,
+      ),
+    ).toBeInTheDocument();
+    act(() => setQuestProgress({ ...quests(), active: ["crisis"] }));
+    await user.click(save);
+    expect(
+      screen.getByText(
+        `Saved your profile and your quests. The quest list in the file is only what you set on this page: the one stored here can’t be read by this version of the site. ${keep}`,
+      ),
+    ).toBeInTheDocument();
   });
 
   it("says when a hideout can't be read, here or in a file", async () => {

@@ -12,6 +12,7 @@ import type { SnapshotSource } from "../snapshot/types.js";
 import { HIDEOUT_FLOORS } from "./limits.js";
 import { nameReader, type Names, type QuestNames } from "./names.js";
 import { hideoutCraftSchema, stationRecordSchema, type RawLevel, type RawStation } from "./read.js";
+import { STATION } from "./stations.js";
 import {
   HIDEOUT_DATA_SCHEMA,
   type HideoutCraft,
@@ -24,15 +25,25 @@ import { bonusText, skillText } from "./wording.js";
 /** The stations in the order the page lists them. One not named here goes last. */
 const ORDER: readonly string[] = [
   ...["generator", "workbench", "medstation", "nutrition-unit", "lavatory", "water-collector"],
-  ...["vents", "security", "heating", "illumination", "rest-space", "stash"],
-  ...["intelligence-center", "shooting-range", "defective-wall", "gym", "library", "scav-case"],
-  ...["bitcoin-farm", "air-filtering-unit", "booze-generator", "solar-power", "hall-of-fame"],
-  ...["weapon-rack", "gear-rack", "cultist-circle", "christmas-tree"],
+  ...["vents", "security", "heating", "illumination", "rest-space", STATION.stash],
+  ...[
+    STATION.intelligenceCenter,
+    "shooting-range",
+    STATION.defectiveWall,
+    "gym",
+    "library",
+    "scav-case",
+  ],
+  ...[STATION.bitcoinFarm, "air-filtering-unit", "booze-generator", "solar-power", "hall-of-fame"],
+  ...["weapon-rack", "gear-rack", "cultist-circle", STATION.christmasTree],
 ];
 const place = (slug: string): number => (ORDER.includes(slug) ? ORDER.indexOf(slug) : ORDER.length);
 
 /** Stations whose crafts are left out: one runs by itself, and one is there for the holidays. */
-const WITHOUT_CRAFTS: ReadonlySet<string> = new Set(["bitcoin-farm", "christmas-tree"]);
+const WITHOUT_CRAFTS: ReadonlySet<string> = new Set([STATION.bitcoinFarm, STATION.christmasTree]);
+
+/** A station's slug, whether or not the rest of it can be read. */
+const slugOf = (raw: unknown): unknown => (isRecord(raw) ? raw["normalizedName"] : undefined);
 
 type Stations = ReadonlyMap<string, RawStation>;
 
@@ -61,6 +72,10 @@ function readStations(docs: AmmoDocuments, fail: Fail): Stations {
       for (const need of level.itemRequirements) unique(need.id, `hideout/${level.id}`);
     }
     raws.set(id, station);
+  }
+  const slugs = new Set(Object.values(docs.hideout).map(slugOf));
+  for (const slug of Object.values(STATION)) {
+    if (!slugs.has(slug)) fail(`hideout: no station has the slug ${slug}`);
   }
   return raws;
 }
@@ -243,6 +258,7 @@ export function hideoutCounts({
     offers: offers.length,
     questOffers: offers.filter((offer) => offer.quest !== null).length,
     sells: items.filter((item) => item.sell !== null).length,
+    worth: items.filter((item) => item.basePrice > 0).length,
     onFlea: items.filter((item) => item.fleaLevel !== null).length,
     lateOnFlea: items.filter((item) => (item.fleaLevel ?? 0) > 15).length,
     neverOnFlea: items.filter((item) => item.fleaLevel === null).length,

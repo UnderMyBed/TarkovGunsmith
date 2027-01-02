@@ -57,8 +57,12 @@ export const unreadableText = (quests: boolean, hideout: boolean): string =>
     ...(hideout ? [" The hideout in the file can’t be read by this version of the site."] : []),
   ].join("");
 
-const leftOut = (what: string) =>
-  `${what} here can’t be read by this version of the site, so it isn’t in the file. Don’t clear this browser’s data if you want to keep it.`;
+/** The player's `what` that this version can't read. The file may hold what this page set instead. */
+const leftOut = (what: string, hasOther: boolean) =>
+  (hasOther
+    ? `The ${what} in the file is only what you set on this page: the one stored here can’t be read by this version of the site. `
+    : `Your ${what} here can’t be read by this version of the site, so it isn’t in the file. `) +
+  "Don’t clear this browser’s data if you want to keep it.";
 
 /** What is in a backup file, or is here and can't be. */
 export interface SavedParts {
@@ -84,8 +88,8 @@ export function savedText(
       ? "The file is empty: there’s no profile, quest, hideout or build here yet."
       : `Saved ${list(what)}.`,
   ];
-  if (unreadable.quests) lines.push(leftOut("Your quest list"));
-  if (unreadable.hideout) lines.push(leftOut("Your hideout"));
+  if (unreadable.quests) lines.push(leftOut("quest list", saved.quests));
+  if (unreadable.hideout) lines.push(leftOut("hideout", saved.hideout));
   if (unreadable.builds > 0) {
     lines.push(
       `${builds(unreadable.builds)} here can’t be read by this version of the site, so ${unreadable.builds === 1 ? "it isn’t" : "they aren’t"} in the file. Don’t clear this browser’s data if you want to keep ${unreadable.builds === 1 ? "it" : "them"}.`,
@@ -116,7 +120,7 @@ export function offerText({ profile, quests }: Offer, mine: QuestProgress): stri
 export const hideoutOfferText = (theirs: HideoutLog, mine: HideoutLog): string =>
   `The file also has a hideout: ${hideoutText(theirs)}. Yours has ${hideoutText(mine)}. Use the file’s hideout in place of yours?`;
 
-/** What removing would take. */
+/** What removing would take, whether or not this version can read it. */
 export interface Removable {
   readonly profile: boolean;
   readonly quests: boolean;
@@ -124,7 +128,10 @@ export interface Removable {
 }
 
 /** The words for removing everything but the builds, or `null` with nothing to remove. */
-export function removeText({ profile, quests, hideout }: Removable): {
+export function removeText(
+  { profile, quests, hideout }: Removable,
+  unreadable: Pick<Removable, "quests" | "hideout">,
+): {
   readonly button: string;
   readonly question: string;
   readonly keep: string;
@@ -142,9 +149,17 @@ export function removeText({ profile, quests, hideout }: Removable): {
     ...(withQuests ? ["your quest list, what you’ve finished and your step counts"] : []),
     ...(hideout ? ["your station levels and item counts"] : []),
   ];
+  const unread = [
+    ...(unreadable.quests ? ["quests"] : []),
+    ...(unreadable.hideout ? ["hideout"] : []),
+  ];
+  const warning =
+    unread.length === 0
+      ? ""
+      : ` This version of the site can’t read the ${list(unread)} stored here.`;
   return {
     button: `Remove my ${profile ? "profile" : list(parts)}`,
-    question: `Remove ${list(what)} from this browser? That’s ${about.join(", and ")}. Your builds stay.`,
+    question: `Remove ${list(what)} from this browser? That’s ${about.join(", and ")}.${warning} Your builds stay.`,
     keep: withQuests && !profile ? "Keep them" : "Keep it",
     done: `Your ${list([...(profile ? ["profile"] : []), ...parts])} ${withQuests ? "were" : "was"} removed.`,
   };

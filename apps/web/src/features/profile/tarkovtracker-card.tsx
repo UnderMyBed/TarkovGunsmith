@@ -57,24 +57,29 @@ function importedText(synced: Synced): string {
     failedCount === 0
       ? ` and ${startedCount} in progress`
       : `, ${startedCount} in progress and ${failedCount} failed`;
-  return `Imported: level ${playerLevel}, ${doneCount} of ${questCount} quests finished${rest}.${hideoutText(synced.hideout)}`;
+  const quests = `${doneCount} of ${questCount} quests finished${rest}`;
+  return `Imported: level ${playerLevel}, ${quests}.${hideoutText(synced.hideout)}`;
 }
 
 function hideoutText(hideout: Synced["hideout"]): string {
   if (hideout === "none") return "";
   if (hideout === "failed") {
-    return " Our hideout data didn’t load, so your hideout wasn’t imported. Reload the page and import again.";
+    return (
+      " Our hideout data didn’t load, so your hideout wasn’t imported. " +
+      "Reload the page and import again."
+    );
   }
   const { stations, items } = hideout;
   if (stations > 0) {
-    return ` Your hideout levels came in too: ${stations} ${stations === 1 ? "station" : "stations"} built.`;
+    const built = `${stations} ${stations === 1 ? "station" : "stations"} built`;
+    return ` Your hideout levels came in too: ${built}.`;
   }
   return items ? " Your hideout’s item counts came in too." : "";
 }
 
 /**
- * Brings the player's level, faction, quests and hideout over from TarkovTracker. Importing again catches
- * up with it, and keeps what the player has done here.
+ * Brings the player's level, faction, quests and hideout over from TarkovTracker. Importing
+ * again catches up with it, and keeps what the player has done here.
  */
 export function TarkovTrackerCard() {
   // Both are large files, so they're loaded beside the first import and not with the page.
@@ -102,8 +107,9 @@ export function TarkovTrackerCard() {
     <Panel title="Import from TarkovTracker">
       <p className="text-sm text-[var(--color-foreground-2)]">
         Paste a read-only token to bring in your level, faction, quests and hideout. Quests
-        you&apos;ve finished here stay finished, unless TarkovTracker has them failed, and nothing
-        in your hideout goes down. Trader levels aren&apos;t in it, so set those yourself.
+        you&apos;ve finished here stay finished, unless TarkovTracker has them failed. Station
+        levels only go up, and items collected for a level it brings in come off your counts. Trader
+        levels aren&apos;t in it, so set those yourself.
       </p>
       <div ref={rest} tabIndex={-1} className="flex flex-col gap-3 outline-none">
         {/* Always here, so what it comes to say is announced. */}

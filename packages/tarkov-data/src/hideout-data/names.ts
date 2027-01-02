@@ -3,11 +3,9 @@ import { extractPrices } from "../prices/table.js";
 import { createOfferCollector } from "../queries/shared/buy-for.js";
 import type { Quest } from "../quest-data/types.js";
 import { checkItemNames, readTasks, readTraders, type Fail } from "../snapshot/records.js";
+import { FLEA_LEVEL } from "./flea.js";
 import { hideoutItemSchema } from "./read.js";
 import type { HideoutItem } from "./types.js";
-
-/** The flea market opens at this level, whatever an item asks for. */
-const FLEA_LEVEL = 15;
 
 /** The quest data's quests, whose names tell ones that share a name apart. */
 export type QuestNames = readonly Pick<Quest, "slug" | "name">[];

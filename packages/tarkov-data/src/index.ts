@@ -156,6 +156,8 @@ export type {
   HideoutNeed,
   HideoutStation,
 } from "./hideout-data/types.js";
+export { FLEA_FEE_RATE, FLEA_LEVEL } from "./hideout-data/flea.js";
+export { STATION } from "./hideout-data/stations.js";
 export { buildHideoutData } from "./hideout-data/generate.js";
 export { HIDEOUT_BUDGET, HIDEOUT_FLOORS } from "./hideout-data/limits.js";
 export { packHideoutData } from "./hideout-data/packed.js";
@@ -284,7 +286,7 @@ export type { LoyaltyLevel, PlayerProfileState } from "./hooks/usePlayerProfile.
 
 // Quest log
 export { toQuestLog } from "./quest-log/log.js";
-export { unreadableQuestLog } from "./quest-log/store.js";
+export { isQuestLogHeld, unreadableQuestLog } from "./quest-log/store.js";
 export type { Faction, QuestLog } from "./quest-log/log.js";
 export { readQuestProgress, setQuestProgress, useQuestProgress } from "./hooks/useQuestProgress.js";
 export type { QuestProgress, QuestProgressState } from "./hooks/useQuestProgress.js";

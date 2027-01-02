@@ -25,6 +25,8 @@ export interface ItemsDocument {
    * embedded `{ id, name, normalizedName }`.
    */
   itemCategories?: Record<string, unknown>;
+  /** The flea market's own rules: when it opens, and its fee. */
+  fleaMarket?: unknown;
 }
 
 /** The upstream tasks document. */

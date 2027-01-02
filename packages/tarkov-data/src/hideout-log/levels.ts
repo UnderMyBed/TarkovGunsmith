@@ -1,3 +1,4 @@
+import { STATION } from "../hideout-data/stations.js";
 import type { HideoutStation } from "../hideout-data/types.js";
 
 type Levels = Readonly<Record<string, number>>;
@@ -10,7 +11,7 @@ export interface LevelChange {
 }
 
 /** Every player has the stash at level 1. */
-const lowest = (slug: string) => (slug === "stash" ? 1 : 0);
+const lowest = (slug: string) => (slug === STATION.stash ? 1 : 0);
 
 /** The level a station is at: 0 when it isn't built, and the last when more than that is stored. */
 export function stationLevel(station: HideoutStation, levels: Levels): number {

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { COMPLETED_QUESTS_CAP, DEFAULT_PROFILE, type PlayerProfile } from "../build-schema.js";
-import { unreadableQuestLog } from "../quest-log/store.js";
+import { isQuestLogHeld, unreadableQuestLog } from "../quest-log/store.js";
 import {
   clearPlayerProfile,
   loyaltyProfile,
@@ -173,10 +173,12 @@ describe("an entry that can't be read", () => {
   it("is never written over when a later version wrote it", () => {
     const later = JSON.stringify({ version: 2, active: ["debut"], more: true });
     localStorage.setItem(LOG_KEY, later);
+    expect(isQuestLogHeld()).toBe(false);
     change({ active: ["shortage"] });
     expect(now().active).toEqual(["shortage"]);
     expect(readQuestProgress().isStored).toBe(false);
     expect(localStorage.getItem(LOG_KEY)).toBe(later);
+    expect(isQuestLogHeld()).toBe(true);
   });
 
   it("still stores the profile, and what is set in it next, beside a later version's log", () => {
