@@ -6,6 +6,8 @@ export const plural = (count: number, word: string): string =>
 
 export const upperFirst = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
+export const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
+
 /** "A, B and C". Past `max`, the last ones are counted: "A, B and 4 more". */
 export function listed(words: readonly string[], max = Infinity, joint = "and"): string {
   const shown =

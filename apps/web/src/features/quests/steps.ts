@@ -79,6 +79,10 @@ export function stepLine(book: QuestBook, step: QuestStep, map: string | null = 
 export const anyOf = (names: readonly string[], others = "others"): string =>
   names.length <= 2 ? names.join(" or ") : `${names[0]} or ${names.length - 1} ${others}`;
 
+/** The keys a step needs, each with the ones that will do instead, or "". */
+export const keysText = ({ keys }: QuestStep, nameOf: (id: string) => string): string =>
+  listed([...new Set(keys.map((set) => anyOf(set.map(nameOf), "other keys")))], 3);
+
 /** What a step says in the quest's details: the item alone when that is enough. */
 export function stepTitle(book: QuestBook, step: QuestStep): string {
   const item = onlyItem(step);
@@ -105,12 +109,7 @@ export function stepNotes(book: QuestBook, step: QuestStep): string {
   const unnamed = unnamedItem(book, step);
   if (unnamed !== null) notes.push(unnamed);
   if (step.optional) notes.push("Optional");
-  const keys = step.keys.map((set) =>
-    anyOf(
-      set.map((id) => itemName(book, id)),
-      "other keys",
-    ),
-  );
-  if (keys.length > 0) notes.push(`Needs ${listed([...new Set(keys)], 3)}`);
+  const keys = keysText(step, (id) => itemName(book, id));
+  if (keys !== "") notes.push(`Needs ${keys}`);
   return notes.join(". ");
 }
