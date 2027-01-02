@@ -48,6 +48,15 @@ const GATES: [string, PriceGate][] = [
 ];
 const OBJECTIVES: Objective[] = ["min-recoil", "max-ergonomics", "min-weight", "max-accuracy"];
 
+/**
+ * The processor time spent since `start`. Elapsed time also counts waiting for the other tests,
+ * which on a busy CI machine is more than the work.
+ */
+function workedMs(start: NodeJS.CpuUsage): number {
+  const { user, system } = process.cpuUsage(start);
+  return (user + system) / 1000;
+}
+
 function run(
   name: string,
   objective: Objective | BlendObjective,
@@ -217,9 +226,9 @@ describe("goldens — real weapons", () => {
     for (const need of needs) expect(need.size).toBeGreaterThan(10);
     for (const recoilWeight of [0.0005, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.9995]) {
       const label = `weight ${recoilWeight}`;
-      const start = performance.now();
+      const start = process.cpuUsage();
       const outcome = run("Colt M4A1", { type: "blend", recoilWeight }, LL4, { needs });
-      const ms = performance.now() - start;
+      const ms = workedMs(start);
       const { placed } = valid(label, outcome, LL4);
       for (const need of needs)
         expect(
@@ -243,7 +252,7 @@ describe("goldens — real weapons", () => {
       for (let i = 1; i <= 14; i++) {
         const minErgonomics = steady.ergonomics + ((handy.ergonomics - steady.ergonomics) * i) / 15;
         const label = `${name} at ${minErgonomics}`;
-        const start = performance.now();
+        const start = process.cpuUsage();
         const result = leastRecoil({
           weapon: adaptWeapon(item),
           weaponItem: item,
@@ -254,7 +263,7 @@ describe("goldens — real weapons", () => {
           // As in `run`: the time is checked below.
           timeoutMs: 60_000,
         })(minErgonomics);
-        const ms = performance.now() - start;
+        const ms = workedMs(start);
         if (!result.ok) throw new Error(`${label}: ${result.reason}`);
         const resolved = resolveBuild(tree, result.build.attachments, byId);
         expect(resolved.conflicts, label).toEqual([]);

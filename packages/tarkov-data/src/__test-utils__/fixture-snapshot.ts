@@ -20,37 +20,39 @@ import type { BuilderPrices, BuilderSnapshot } from "../snapshot/types.js";
 import { snapshotPartCatalog, snapshotWeaponList, snapshotWeaponTree } from "../snapshot/views.js";
 
 /**
- * The Builder snapshot built from a client's documents — the committed captures by default —
- * through the real generator, exactly as `apps/web` builds it for e2e. Built fresh per call:
- * tests may not share a mutable object.
+ * What `build` makes of a client's documents. Of the committed captures, the default, it is built
+ * once per test file and copied for each call: tests may not share a mutable object.
  */
-export async function fixtureSnapshot(
-  client: TarkovJsonClient = fixtureClient(),
-): Promise<{ snapshot: BuilderSnapshot; prices: BuilderPrices }> {
-  return buildBuilderSnapshot(await fetchSnapshotDocuments(client), "fixtures");
+function fromFixtures<T>(build: (client: TarkovJsonClient) => Promise<T>) {
+  let captured: Promise<T> | undefined;
+  return async (client?: TarkovJsonClient): Promise<T> =>
+    client ? build(client) : structuredClone(await (captured ??= build(fixtureClient())));
 }
+
+/**
+ * The Builder snapshot built from a client's documents through the real generator, exactly as
+ * `apps/web` builds it for e2e.
+ */
+export const fixtureSnapshot = fromFixtures(
+  async (client): Promise<{ snapshot: BuilderSnapshot; prices: BuilderPrices }> =>
+    buildBuilderSnapshot(await fetchSnapshotDocuments(client), "fixtures"),
+);
 
 /** The ammo data built from a client's documents through the real generator. */
-export async function fixtureAmmoData(
-  client: TarkovJsonClient = fixtureClient(),
-): Promise<AmmoData> {
-  return buildAmmoData(await fetchAmmoDocuments(client), "fixtures");
-}
+export const fixtureAmmoData = fromFixtures(async (client): Promise<AmmoData> =>
+  buildAmmoData(await fetchAmmoDocuments(client), "fixtures"),
+);
 
 /** The quest data built from a client's documents through the real generator. */
-export async function fixtureQuestData(
-  client: TarkovJsonClient = fixtureClient(),
-): Promise<QuestData> {
-  return buildQuestData(await fetchQuestDocuments(client), "fixtures");
-}
+export const fixtureQuestData = fromFixtures(async (client): Promise<QuestData> =>
+  buildQuestData(await fetchQuestDocuments(client), "fixtures"),
+);
 
 /** The hideout data built from a client's documents through the real generator. */
-export async function fixtureHideoutData(
-  client: TarkovJsonClient = fixtureClient(),
-): Promise<HideoutData> {
+export const fixtureHideoutData = fromFixtures(async (client): Promise<HideoutData> => {
   const docs = await fetchQuestDocuments(client);
   return buildHideoutData(docs, buildQuestData(docs, "fixtures").quests, "fixtures");
-}
+});
 
 /** What the captures say every item of the hideout data costs. */
 export async function fixtureHideoutPrices(): Promise<LivePrices> {
@@ -68,9 +70,7 @@ export async function fixtureHideoutPrices(): Promise<LivePrices> {
  * A Builder data source over {@link fixtureSnapshot}, priced at the captures' prices, with their
  * ammo, quest and hideout data.
  */
-export async function fixtureBuilderData(
-  client: TarkovJsonClient = fixtureClient(),
-): Promise<BuilderDataSource> {
+export async function fixtureBuilderData(client?: TarkovJsonClient): Promise<BuilderDataSource> {
   const { snapshot, prices } = await fixtureSnapshot(client);
   return staticBuilderDataSource(
     snapshot,
@@ -83,17 +83,13 @@ export async function fixtureBuilderData(
 }
 
 /** The part catalog the Builder sees, priced at the captures' prices. */
-export async function fixturePartCatalog(
-  client: TarkovJsonClient = fixtureClient(),
-): Promise<AttachablePart[]> {
+export async function fixturePartCatalog(client?: TarkovJsonClient): Promise<AttachablePart[]> {
   const { snapshot, prices } = await fixtureSnapshot(client);
   return snapshotPartCatalog(snapshot, prices.prices);
 }
 
 /** The weapon list the Builder sees, priced at the captures' prices. */
-export async function fixtureWeaponList(
-  client: TarkovJsonClient = fixtureClient(),
-): Promise<WeaponListItem[]> {
+export async function fixtureWeaponList(client?: TarkovJsonClient): Promise<WeaponListItem[]> {
   const { snapshot, prices } = await fixtureSnapshot(client);
   return snapshotWeaponList(snapshot, prices.prices);
 }
