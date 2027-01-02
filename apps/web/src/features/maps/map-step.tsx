@@ -1,6 +1,6 @@
 import { cn } from "@tarkov/ui";
 import { TickBox } from "../lists/count.js";
-import type { MapStep } from "./places.js";
+import { isPlacePicked, type CardStep } from "./selection.js";
 import { stepText } from "./step-text.js";
 import type { MapBoardState } from "./use-map-board.js";
 
@@ -12,7 +12,7 @@ export function MapStepRow({
   showsQuest = false,
 }: {
   board: MapBoardState;
-  step: MapStep;
+  step: CardStep;
   isInCard?: boolean;
   /** For where the list around it doesn't say whose step it is. */
   showsQuest?: boolean;
@@ -24,11 +24,12 @@ export function MapStepRow({
     board.map.slug,
     board.map.drawing,
     step,
+    step.floor,
   );
   const isOn =
     !isInCard &&
     ((selection?.kind === "step" && selection.key === step.key) ||
-      (selection?.kind === "place" && places.some(({ number }) => number === selection.number)));
+      places.some((place) => isPlacePicked(selection, place)));
   const about = `${quest.name}: ${title}`;
   const content = (
     <>
@@ -77,11 +78,11 @@ export function MapStepRow({
         isOn && "bg-[var(--color-selected)]",
       )}
     >
-      {places.length > 0 && !isDone ? (
+      {places.length > 0 && !isDone && !isInCard ? (
         <button
           type="button"
           aria-label={`Show on the map: ${about}`}
-          aria-pressed={isOn || isInCard}
+          aria-pressed={isOn}
           onClick={() => board.pick({ kind: "step", key: step.key })}
           className={cn(
             line,

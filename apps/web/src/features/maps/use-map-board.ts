@@ -16,13 +16,20 @@ import { questMaps } from "../quests/maps.js";
 import { takeTiles } from "../quests/raid.js";
 import { setStepCount, stepCount } from "../quests/steps.js";
 import { questView } from "../quests/view.js";
-import { bossCardText, bossRows } from "./bosses.js";
+import { bossCardText, bossRows, markedPlaces } from "./bosses.js";
 import { drawnFloors, exitRows, transitRows } from "./exits.js";
 import { keepChoices, readChoices, type KeptChoices, type Layer, type Side } from "./kept.js";
 import type { MapThings } from "./marks.js";
 import { chipOrder, firstMap, mapChoices } from "./picker.js";
-import { hasStepOn, holdMap, mapPlan, openPlaces, planSteps, type MapHold } from "./places.js";
-import type { MapStep } from "./places.js";
+import {
+  hasStepOn,
+  mapPlan,
+  planSteps,
+  questsByKey,
+  syncHolds,
+  type MapHolds,
+  type MapStep,
+} from "./places.js";
 import { cardContent, isSelected, selectionSpots, type Selection } from "./selection.js";
 import { floorText, stepText } from "./step-text.js";
 import { useMapCamera } from "./use-map-camera.js";
@@ -42,13 +49,23 @@ interface Look {
   readonly isNight: boolean;
   /** 0 for all floors. */
   readonly floor: number;
+  /** The floor to go back to, when the one shown came with the selection. */
+  readonly floorBefore: number | null;
   readonly selection: Selection | null;
 }
-const FIRST_LOOK: Look = { isNight: false, floor: 0, selection: null };
+const FIRST_LOOK: Look = { isNight: false, floor: 0, floorBefore: null, selection: null };
+
+/** With nothing selected, and on the floor the player chose. */
+const closed = (look: Look): Look => ({
+  ...look,
+  floor: look.floorBefore ?? look.floor,
+  floorBefore: null,
+  selection: null,
+});
 
 /** The page's state, what it shows for it, and everything a press can change. */
 export function useMapBoard(data: MapData, questData: QuestData) {
-  const { gate } = usePlayerProfile();
+  const { gate, profile, hasProfile } = usePlayerProfile();
   const { progress: log } = useQuestProgress();
   const isPhone = useMediaQuery(PHONE_QUERY);
   const book = useMemo(() => questBook(questData), [questData]);
@@ -58,10 +75,9 @@ export function useMapBoard(data: MapData, questData: QuestData) {
   const hasQuests = view.yours.length > 0;
 
   const [kept, setKept] = useState(readChoices);
-  const keep = (change: Partial<KeptChoices>) => {
-    const next = { ...kept, ...change };
-    setKept(next);
-    keepChoices(next);
+  const keep = (change: (now: KeptChoices) => KeptChoices) => {
+    setKept(change);
+    keepChoices(change);
   };
   const [slug, setSlug] = useState(() => firstMap(data.maps, counts, kept.map));
   const [order] = useState(() => chipOrder(data.maps, counts));
@@ -73,10 +89,10 @@ export function useMapBoard(data: MapData, questData: QuestData) {
   /** Whether the page left the quests for a map without any, and goes back on one with some. */
   const [isAway, setIsAway] = useState(hasQuests && !hasStepsOn(slug));
   const [look, setLook] = useState(FIRST_LOOK);
-  const change = useCallback((to: Partial<Look>) => setLook((now) => ({ ...now, ...to })), []);
-  const [holds, setHolds] = useState<Readonly<Record<string, MapHold>>>(() => ({
-    [slug]: holdMap(view, slug),
-  }));
+  const close = useCallback(() => setLook(closed), []);
+  const [lastHolds, setHolds] = useState<MapHolds>({});
+  const holds = syncHolds(lastHolds, view, slug);
+  if (holds !== lastHolds) setHolds(holds);
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const [isBig, setIsBig] = useState(false);
 
@@ -106,11 +122,7 @@ export function useMapBoard(data: MapData, questData: QuestData) {
       bosses: bossRows(map, mode, isNight),
       locks: map.modes[mode].locks,
       stashes: map.stashes,
-      keyQuests: new Map(
-        steps
-          .filter(({ isDone }) => !isDone)
-          .flatMap(({ quest, step }) => step.keys.flat().map((key) => [key, quest.name] as const)),
-      ),
+      keyQuests: questsByKey(steps),
     };
   }, [plan, data, map, mode, side, isNight, book, slug, drawing]);
   const shown = useMemo(
@@ -125,11 +137,23 @@ export function useMapBoard(data: MapData, questData: QuestData) {
         : null,
     [drawing, selection, things],
   );
+  const { exits, transits, bosses } = things;
+  const homeSpots = useMemo(() => {
+    const others = [
+      ...exits,
+      ...transits.flatMap(({ spots }) => spots),
+      ...bosses.flatMap(markedPlaces),
+    ];
+    return [
+      ...plan.places.map(({ u, v }) => ({ u, v, weight: 2 })),
+      ...others.map(({ u, v }) => ({ u, v, weight: 1 })),
+    ];
+  }, [plan, exits, transits, bosses]);
   const camera = useMapCamera({
     drawing,
     isPhone,
-    hasFloors: floors.length > 1,
-    homeSpots: plan.places,
+    floors: floors.length,
+    homeSpots,
     shown,
     cardContent: card,
   });
@@ -137,19 +161,18 @@ export function useMapBoard(data: MapData, questData: QuestData) {
     if (!isBig && selection === null) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (selection !== null) change({ selection: null });
+      if (selection !== null) close();
       else setIsBig(false);
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [isBig, selection, change]);
+  }, [isBig, selection, close]);
 
   const { wish, goHome } = camera;
   const pickMap = (next: string) => {
     setSlug(next);
-    keep({ map: next });
+    keep((now) => ({ ...now, map: next }));
     setLook(FIRST_LOOK);
-    setHolds((now) => (now[next] ? now : { ...now, [next]: holdMap(view, next) }));
     goHome();
     const lacksBosses =
       tab === "bosses" && data.maps.find((one) => one.slug === next)?.drawing === null;
@@ -165,13 +188,18 @@ export function useMapBoard(data: MapData, questData: QuestData) {
   const pick = (next: Selection) => {
     if (drawing === null) return;
     if (isSelected(selection, next)) {
-      change({ selection: null });
+      close();
       return;
     }
     const spots = selectionSpots(next, things);
     const on = [...new Set(spots.map((spot) => spot.floor))];
     const only = on.length === 1 && floors.some(({ index }) => index === on[0]) ? on[0]! : 0;
-    change({ selection: next, floor: only });
+    setLook((now) => ({
+      ...now,
+      selection: next,
+      floor: only,
+      floorBefore: now.floorBefore ?? now.floor,
+    }));
     const near = isPhone ? NEAR_ON_PHONE : NEAR;
     wish({ spots, most: spots.length === 1 ? near : NEAREST_OF_SEVERAL });
   };
@@ -180,18 +208,17 @@ export function useMapBoard(data: MapData, questData: QuestData) {
     (next: Selection, spot: MapSpot, zoom: number) => {
       const spots = selectionSpots(next, things);
       const isAll = next.kind === "boss" || (next.kind === "exit" && spots.length > 1);
-      change({ selection: next });
+      setLook((now) => ({ ...now, selection: next }));
       wish(
         isAll
           ? { spots, most: next.kind === "boss" ? NEAREST_OF_SEVERAL : Math.max(NEAR, zoom) }
           : { nudge: spot },
       );
     },
-    [things, change, wish],
+    [things, wish],
   );
 
   return {
-    view,
     book,
     map,
     mode,
@@ -210,57 +237,54 @@ export function useMapBoard(data: MapData, questData: QuestData) {
     isPhone,
     isBig,
     hasQuests,
-    /** Whether the player has a quest to do here, or had when they came. */
+    /** The player's, or `null` with none set. */
+    level: hasProfile ? profile.level : null,
+    /** How many of the player's quests have a step left here. */
     questCount: counts.find((one) => one.slug === slug)?.count ?? 0,
-    openPlaces: openPlaces(plan).length,
     choices: useMemo(() => mapChoices(data.maps, counts, order), [data.maps, counts, order]),
     take: useMemo(() => takeTiles(view, slug), [view, slug]),
     pickMap,
     pickMode: (next: GameMode) => {
-      keep({ mode: next });
-      change({ selection: null });
+      keep((now) => ({ ...now, mode: next }));
+      close();
     },
     pickSide: (next: Side) => {
       // The ways out are what it changes, so they show.
-      keep({ side: next, layers: { ...layers, exits: true } });
-      change({ selection: null });
+      keep((now) => ({ ...now, side: next, layers: { ...now.layers, exits: true } }));
+      close();
     },
-    pickTime: (next: boolean) => change({ isNight: next, selection: null }),
-    pickFloor: (next: number) => change({ floor: next, selection: null }),
+    pickTime: (next: boolean) => setLook((now) => ({ ...closed(now), isNight: next })),
+    pickFloor: (next: number) => setLook((now) => ({ ...closed(now), floor: next })),
     pickTab: (next: MapTab) => {
       setTab(next);
       setIsAway(false);
     },
-    toggleLayer: (layer: Layer) => keep({ layers: { ...layers, [layer]: !layers[layer] } }),
+    toggleLayer: (layer: Layer) => {
+      const isOn = !layers[layer];
+      keep((now) => ({ ...now, layers: { ...now.layers, [layer]: isOn } }));
+    },
     toggleFold: (quest: string) => {
       const next = new Set(unfolded);
       if (!next.delete(quest)) next.add(quest);
       setUnfolded(next);
-      change({ selection: null });
+      close();
     },
     pick,
     pickMark,
-    close: () => change({ selection: null }),
+    close,
+    showWhole: () => {
+      goHome();
+      setLook((now) => ({ ...now, floor: 0, floorBefore: null }));
+    },
     toggleBig: () => setIsBig(!isBig),
     /** Ticks a step, or takes the tick back, from what is stored now. */
-    tick: ({ key, quest, step }: MapStep) => {
+    tick: ({ key, step }: MapStep) => {
       const { progress: now } = readQuestProgress();
       const isDone = stepCount(now, step) >= step.count;
-      if (isDone) {
-        // It has somewhere to go again, so it gets its number.
-        setHolds((all) => {
-          const hold = all[slug]!;
-          const done = new Set([...hold.done].filter((one) => one !== key));
-          return { ...all, [slug]: { ...hold, done } };
-        });
-      }
       const next = setStepCount(now, step, isDone ? 0 : step.count);
       setQuestProgress(next);
-      if (selection?.kind !== "place") return;
-      const ends = planSteps(plan)
-        .filter(({ places }) => places.some(({ number }) => number === selection.number))
-        .every((one) => (one.quest === quest && one.key === key ? !isDone : one.isDone));
-      if (ends) change({ selection: null });
+      if (selection?.kind !== "place" || card === null) return;
+      if (card.steps.every((one) => (one.key === key ? !isDone : one.isDone))) close();
     },
   };
 }

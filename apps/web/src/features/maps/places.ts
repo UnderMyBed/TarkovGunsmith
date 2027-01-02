@@ -12,6 +12,8 @@ export interface MapPlace extends MapSpot {
   readonly number: number;
   /** Keys of the steps. */
   readonly steps: readonly string[];
+  /** The steps' own spots that are here, as "key index": the place by them, whatever its number. */
+  readonly spots: readonly string[];
 }
 
 /** One step of the player's quests, as the page lists it. */
@@ -57,18 +59,60 @@ const isHere = (step: QuestStep, map: string) => step.maps.includes(map);
 export const hasStepOn = (view: QuestView, quest: Quest, map: string): boolean =>
   stepsLeft(view.progress, quest).some((step) => isHere(step, map));
 
+const isStepDone = (view: QuestView, step: QuestStep): boolean =>
+  stepCount(view.progress, step) >= step.count;
+
+/** Keys of the steps of some quests that are done, or that aren't. */
+const stepKeys = (view: QuestView, quests: readonly Quest[], isDone: boolean): string[] =>
+  quests.flatMap((quest) =>
+    quest.steps
+      .filter((step) => isStepDone(view, step) === isDone)
+      .map((step) => mapStepKey(quest, step)),
+  );
+
 export const holdMap = (view: QuestView, map: string): MapHold => ({
   quests: new Set(
     view.yours.filter((quest) => hasStepOn(view, quest, map)).map((quest) => quest.slug),
   ),
-  done: new Set(
-    view.yours.flatMap((quest) =>
-      quest.steps
-        .filter((step) => stepCount(view.progress, step) >= step.count)
-        .map((step) => mapStepKey(quest, step)),
-    ),
-  ),
+  done: new Set(stepKeys(view, view.yours, true)),
 });
+
+/** By the map's slug. */
+export type MapHolds = Readonly<Record<string, MapHold>>;
+
+/**
+ * The holds after the quest log changed, here or in another tab, with the player on `map`. A step
+ * that was undone gets its number on every map. A quest that was added is held like the others.
+ * The same object when there is nothing to change.
+ */
+export function syncHolds(holds: MapHolds, view: QuestView, map: string): MapHolds {
+  const held = holds[map];
+  if (held === undefined) return syncHolds({ ...holds, [map]: holdMap(view, map) }, view, map);
+  const undone = stepKeys(view, view.yours, false);
+  const added = view.yours.filter(
+    (quest) => !held.quests.has(quest.slug) && hasStepOn(view, quest, map),
+  );
+  const isSame =
+    added.length === 0 &&
+    Object.values(holds).every(({ done }) => !undone.some((key) => done.has(key)));
+  if (isSame) return holds;
+  const gone = new Set(undone);
+  return Object.fromEntries(
+    Object.entries(holds).map(([slug, { quests, done }]) => {
+      const came = slug === map ? added : [];
+      return [
+        slug,
+        {
+          quests: new Set([...quests, ...came.map((quest) => quest.slug)]),
+          done: new Set([
+            ...[...done].filter((key) => !gone.has(key)),
+            ...stepKeys(view, came, true),
+          ]),
+        },
+      ];
+    }),
+  );
+}
 
 /** How far apart two spots of a drawing are, in metres of the game. */
 export const metresBetween = (
@@ -112,12 +156,12 @@ function rowsOf(
 
 /** Numbers places in the order they are asked for, and gives a near one the number it has. */
 function numberer(drawing: MapDrawing | null) {
-  const places: (MapSpot & { number: number; steps: string[] })[] = [];
+  const places: (MapSpot & { number: number; steps: string[]; spots: string[] })[] = [];
   return {
     places,
     at: (key: string, spots: readonly MapSpot[]): MapPlace[] => [
       ...new Set(
-        spots.map((spot) => {
+        spots.map((spot, i) => {
           const near = places.find(
             (place) =>
               place.floor === spot.floor &&
@@ -125,9 +169,10 @@ function numberer(drawing: MapDrawing | null) {
               metresBetween(drawing, place, spot) < ONE_PLACE,
           );
           const { u, v, floor } = spot;
-          const place = near ?? { u, v, floor, number: places.length + 1, steps: [] };
+          const place = near ?? { u, v, floor, number: places.length + 1, steps: [], spots: [] };
           if (near === undefined) places.push(place);
           if (!place.steps.includes(key)) place.steps.push(key);
+          place.spots.push(`${key} ${i}`);
           return place;
         }),
       ),
@@ -165,8 +210,8 @@ export function mapPlan(
   const numbers = numberer(drawing);
   const at = new Map<string, readonly MapPlace[]>();
   const number = (rows: readonly Row[]) => {
-    for (const { key, spots } of rows) {
-      if (!hold.done.has(key)) at.set(key, numbers.at(key, spots));
+    for (const { key, step, spots } of rows) {
+      if (!(hold.done.has(key) && isStepDone(view, step))) at.set(key, numbers.at(key, spots));
     }
   };
   for (const { listed, foldable } of quests) {
@@ -198,6 +243,14 @@ export const planSteps = ({ quests, anywhere }: MapPlan): readonly MapStep[] => 
   ...quests.flatMap(({ steps }) => steps),
   ...anywhere,
 ];
+
+/** A quest with a step left that needs a key, by the key's id. */
+export const questsByKey = (steps: readonly MapStep[]): ReadonlyMap<string, string> =>
+  new Map(
+    steps
+      .filter(({ isDone }) => !isDone)
+      .flatMap(({ quest, step }) => step.keys.flat().map((key) => [key, quest.name] as const)),
+  );
 
 /** The places with something left to do. */
 export function openPlaces(plan: MapPlan): readonly MapPlace[] {

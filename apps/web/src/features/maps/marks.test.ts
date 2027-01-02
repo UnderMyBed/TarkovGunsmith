@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
+import type { MapSpot } from "@tarkov/data";
 import { makeQuest, makeStep } from "../quests/testing.js";
 import { bossRows } from "./bosses.js";
 import { toFrame, type Camera, type View } from "./camera.js";
 import { exitRows } from "./exits.js";
 import { FIRST_CHOICES, type Layer } from "./kept.js";
-import { coveredBoxes, layOutMarks, type PlacedMark } from "./mark-layout.js";
+import { coveredBoxes, layOutMarks, nearestMark, type PlacedMark } from "./mark-layout.js";
 import { mapMarks, type Mark, type MapThings } from "./marks.js";
 import { holdMap, mapPlan } from "./places.js";
 import type { Selection } from "./selection.js";
@@ -55,14 +56,16 @@ function marks({
   on = {},
   floor = 0,
   selection = null,
+  things = THINGS,
 }: {
   camera?: Camera;
   on?: Partial<Record<Layer, boolean>>;
   floor?: number;
   selection?: Selection | null;
+  things?: MapThings;
 } = {}): Mark[] {
   const layers = { ...FIRST_CHOICES.layers, ...on };
-  return mapMarks({ view: VIEW, camera, things: THINGS, layers, floor, selection });
+  return mapMarks({ view: VIEW, camera, things, layers, floor, selection });
 }
 const names = (all: readonly Mark[]) => all.map(({ name }) => name);
 const OFF = { quests: false, exits: false, bosses: false };
@@ -81,7 +84,7 @@ describe("mapMarks", () => {
 
   it.each<[Selection, string[]]>([
     [{ kind: "step", key: "a x" }, ["Place 1. a x"]],
-    [{ kind: "place", number: 3 }, ["Place 3. a z"]],
+    [{ kind: "place", spots: ["a z 0"] }, ["Place 3. a z"]],
     [{ kind: "exit", id: "Lift" }, ["Way out: Lift. Turn on its switch first", "Switch for Lift"]],
     [{ kind: "transit", to: "woods" }, ["To The Woods"]],
     [{ kind: "boss", name: "Killa", all: ["Killa"] }, ["Killa, 20%, Dorms"]],
@@ -104,8 +107,42 @@ describe("mapMarks", () => {
   });
 
   it("shows a picked place apart from its neighbours' number first", () => {
-    const on = marks({ selection: { kind: "place", number: 2 } }).find(({ isOn }) => isOn)!;
+    const on = marks({ selection: { kind: "place", spots: ["a y 0"] } }).find(({ isOn }) => isOn)!;
     expect(on).toMatchObject({ text: "1–2", spot: { u: 0.32 } });
+  });
+
+  // One over the other, and one a few metres aside that is apart only when near.
+  const stacked = (spots: readonly MapSpot[]): MapThings => {
+    const places = placesOf({ x: [spots[0]!], y: [spots[1]!], z: [spots[2]!] });
+    const plan = mapPlan(view, places, MAP, holdMap(view, "customs"), new Set());
+    return { ...THINGS, plan };
+  };
+  const onePillar = stacked([spot(0.3, 0.7), spot(0.3, 0.7, 1), spot(0.6, 0.7)]);
+
+  it("opens all of some places that no zoom takes apart", () => {
+    const [both] = marks({ things: onePillar }).filter(({ text }) => text === "1–2");
+    const press = { select: { kind: "place", spots: ["a x 0", "a y 0"] } } as const;
+    expect(both).toMatchObject({ press });
+    const picked = marks({ things: onePillar, selection: press.select });
+    expect(picked.filter(({ isOn }) => isOn).map(({ text }) => text)).toEqual(["1–2"]);
+  });
+
+  it("gives what is on the floor shown a mark of its own, over the others", () => {
+    const quests = marks({ things: onePillar, floor: 1 }).filter(({ kind }) => kind === "quest");
+    expect(quests.map(({ text, isDim }) => [text, isDim])).toEqual([
+      ["2", false],
+      ["1", true],
+      ["3", true],
+    ]);
+  });
+
+  it("names a boss once who has two places there", () => {
+    const places = [0.5, 0.501].map((u) => ({ ...spot(u, 0.2), name: "Dorms", chance: 20 }));
+    const map = makeMap("customs", {}, { bosses: [makeBoss("Killa", { places })] });
+    const [boss] = marks({ things: { ...THINGS, bosses: bossRows(map, "pvp", false) } }).filter(
+      ({ kind }) => kind === "boss",
+    );
+    expect(boss).toMatchObject({ name: "Killa, 20%, Dorms", label: "Killa 20%" });
   });
 
   it("names the bosses at one place, and goes on to the next with each press", () => {
@@ -151,6 +188,18 @@ const markAt = (key: string, x: number, y: number, over: Partial<Mark> = {}): Ma
 const lay = (all: readonly Mark[], covered = coveredBoxes(VIEW, { floors: 4, card: 0 })) =>
   new Map(layOutMarks(VIEW, all, covered).map((mark) => [mark.key, mark]));
 
+it("nearestMark goes by the edges of marks, and leaves out what can't be pressed", () => {
+  const placed = [
+    ...lay([
+      markAt("wide", 400, 300, { kind: "quest", canMove: false, radius: 27 }),
+      markAt("exit", 450, 300),
+      markAt("switch", 433, 300, { press: null, canMove: false }),
+    ]).values(),
+  ];
+  expect(nearestMark(placed, { x: 430, y: 300 })?.key).toBe("wide");
+  expect(nearestMark(placed, { x: 438, y: 300 })?.key).toBe("exit");
+});
+
 describe("layOutMarks", () => {
   it("moves the less important of two aside, with a line to the real spot", () => {
     const placed = lay([
@@ -170,6 +219,13 @@ describe("layOutMarks", () => {
     ]);
     expect(placed.get("1")).toMatchObject({ x: 400, y: 300, line: null });
     expect(placed.get("exit")!.line).not.toBeNull();
+  });
+
+  it("leaves what is above a wide mark there, and moves what is as near beside it", () => {
+    const wide = markAt("13–15", 400, 300, { kind: "quest", canMove: false, radius: 27 });
+    const placed = lay([wide, markAt("above", 400, 276), markAt("beside", 424, 300)]);
+    expect(placed.get("above")).toMatchObject({ y: 276, line: null });
+    expect(placed.get("beside")!.line).not.toBeNull();
   });
 
   const box = (mark: PlacedMark) => ({

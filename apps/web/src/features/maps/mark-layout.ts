@@ -13,6 +13,22 @@ export interface PlacedMark extends Mark {
 }
 
 const LABEL_HEIGHT = 20;
+/** Of a label's text, in pixels. */
+const LABEL_SIZE = 12.5;
+const LABEL_SIZE_ON_PHONE = 12;
+
+/** How wide characters of Chivo are, as a part of their size, in groups. No less than they are. */
+const WIDTHS: readonly (readonly [RegExp, number])[] = [
+  [/[ '’|,.:;!ijl]/, 0.29],
+  [/[()[\]ft-]/, 0.38],
+  [/["*Irz]/, 0.5],
+  [/[mw@%]/, 0.9],
+  [/[MW]/, 0.97],
+  [/[A-Z&#]/, 0.7],
+];
+const textWidth = (text: string, size: number): number =>
+  [...text].reduce((sum, one) => sum + (WIDTHS.find(([of]) => of.test(one))?.[1] ?? 0.62), 0) *
+  size;
 const DIRECTIONS = [-90, 90, 0, 180, -45, 45, 135, -135].map(
   (degrees) => (degrees * Math.PI) / 180,
 );
@@ -27,6 +43,27 @@ const around = ({ x, y, radius }: Pick<Mark, "x" | "y" | "radius">): Box => ({
   right: x + radius,
   bottom: y + radius,
 });
+
+/** The mark to press that is nearest to a point of the frame. */
+export function nearestMark(
+  marks: readonly PlacedMark[],
+  { x, y }: Pick<Mark, "x" | "y">,
+): PlacedMark | undefined {
+  const away = (mark: Mark) => {
+    // A mark with several numbers is wide and low.
+    const high = mark.kind === "quest" ? 13 : mark.radius;
+    return Math.hypot(
+      Math.max(0, Math.abs(mark.x - x) - mark.radius),
+      Math.max(0, Math.abs(mark.y - y) - high),
+    );
+  };
+  return marks
+    .filter(({ press }) => press !== null)
+    .reduce<PlacedMark | undefined>(
+      (best, mark) => (best === undefined || away(mark) < away(best) ? mark : best),
+      undefined,
+    );
+}
 
 /** The parts of the frame that the controls and the card are over. */
 export function coveredBoxes(
@@ -116,7 +153,8 @@ export function layOutMarks(
 
   const tryLabel = (mark: Moved, text: string, overMarks = false): boolean => {
     if (text === "") return false;
-    const long = text.length * (isPhone ? 6.4 : 6.8) + 12;
+    const bolder = mark.isOn ? 1.04 : 1;
+    const long = textWidth(text, isPhone ? LABEL_SIZE_ON_PHONE : LABEL_SIZE) * bolder + 12;
     const gap = mark.radius + 3;
     const at = [
       { x: gap, y: -LABEL_HEIGHT / 2 },

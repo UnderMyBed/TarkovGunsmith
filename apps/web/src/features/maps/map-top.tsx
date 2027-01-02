@@ -97,7 +97,7 @@ const SEGMENTS = "max-[43.8125rem]:basis-full";
 export function MapHeading({ board }: { board: MapBoardState }) {
   const { map, mode } = board;
   const access = accessText(map.modes[mode].access);
-  const version = versionText(map.slug, board.hasQuests);
+  const version = versionText(map.slug, board.level);
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 max-[43.8125rem]:gap-x-3">
       <h2 className="text-20 font-semibold">{map.name}</h2>

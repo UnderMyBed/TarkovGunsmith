@@ -30,14 +30,17 @@ export function stepText(
   map: string,
   drawing: MapDrawing | null,
   { step, places, count, isDone }: MapStep,
+  /** What to say of its floor, where that isn't only the one of its place. */
+  onFloor?: string,
 ): StepText {
   const keys = keysText(step, keyName(book));
   const [place, ...others] = places;
   // A kill is made from anywhere that sees the place.
-  const floor =
+  const ownFloor =
     place !== undefined && others.length === 0 && step.kind !== "shoot"
       ? floorText(drawing, place.floor)
       : "";
+  const floor = onFloor ?? ownFloor;
   return {
     title: stepLine(book, step, map),
     badge: isDone ? "✓" : numbersText(places.map(({ number }) => number)),

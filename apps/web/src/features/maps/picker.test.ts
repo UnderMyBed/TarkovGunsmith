@@ -58,9 +58,14 @@ describe("what is said of a map", () => {
     expect(accessText(access)).toBe(text);
   });
 
-  it("says which Ground Zero it is, and more to a new player", () => {
-    expect(versionText("customs", false)).toBe("");
-    expect(versionText("ground-zero", true)).toBe("This is the version for level 21 and up.");
-    expect(versionText("ground-zero", false)).toMatch(/Below that you play an easier one/);
+  it("says which Ground Zero it is, by the player's level", () => {
+    expect(versionText("customs", 5)).toBe("");
+    expect(versionText("ground-zero", 21)).toBe("This is the version for level 21 and up.");
+    expect(versionText("ground-zero", 20)).toBe(
+      "Below level 21 you play an easier version, with the same ways out. This shows the one for level 21 and up.",
+    );
+    expect(versionText("ground-zero", null)).toBe(
+      "This is the version for level 21 and up. Below that you play an easier one with the same ways out.",
+    );
   });
 });

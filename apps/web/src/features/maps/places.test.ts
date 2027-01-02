@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { MapSpot, Quest } from "@tarkov/data";
 import { makeQuest, makeStep } from "../quests/testing.js";
-import { holdMap, mapPlan, numbersText, openPlaces, type MapPlan } from "./places.js";
+import {
+  holdMap,
+  mapPlan,
+  numbersText,
+  openPlaces,
+  planSteps,
+  questsByKey,
+  syncHolds,
+  type MapPlan,
+} from "./places.js";
 import { makeMap, placesOf, spot, viewOf } from "./testing.js";
 
 const CUSTOMS = makeMap("customs");
@@ -77,6 +86,11 @@ describe("the numbers of places", () => {
     const plan = planOf([quest("a", here("o1", true), here("x"))], { x: spots.x, o1: spots.x });
     expect(listed(plan)).toEqual(["x 1"]);
   });
+
+  it("keep an optional step that has no place, which leads nowhere else", () => {
+    const plan = planOf([quest("a", here("x"), here("nowhere", true))], { x: spots.x });
+    expect(plan.anywhere.map(({ step }) => step.text)).toEqual(["nowhere"]);
+  });
 });
 
 describe("ticking", () => {
@@ -101,6 +115,52 @@ describe("ticking", () => {
     const plan = mapPlan(view, placesOf(spots), CUSTOMS, holdMap(view, "customs"), new Set());
     expect(listed(plan)).toEqual(["x ", "y 1"]);
   });
+
+  it("gives a step a number again that was done before the visit and then undone elsewhere", () => {
+    const hold = holdMap(viewOf(quests, { progress: { x: 1 } }), "customs");
+    const plan = mapPlan(viewOf(quests), placesOf(spots), CUSTOMS, hold, new Set());
+    expect(listed(plan)).toEqual(["x 1", "y 2", "z 3"]);
+  });
+});
+
+describe("syncHolds", () => {
+  const both = (id: string) => makeStep(id, { maps: ["customs", "woods"] });
+  const quests = [quest("a", both("x"), both("y"))];
+  const done = viewOf(quests, { progress: { x: 1 } });
+  const holds = syncHolds(syncHolds({}, done, "customs"), done, "woods");
+
+  it("holds each map as it was come to, and changes nothing without need", () => {
+    expect(Object.keys(holds)).toEqual(["customs", "woods"]);
+    expect(syncHolds(holds, done, "woods")).toBe(holds);
+  });
+
+  it("forgets on every map that an undone step was done", () => {
+    const after = syncHolds(holds, viewOf(quests), "woods");
+    expect(Object.values(after).map((hold) => hold.done.size)).toEqual([0, 0]);
+    // Done again during the visit, it keeps its number.
+    expect(syncHolds(after, done, "customs")).toBe(after);
+  });
+
+  it("keeps a quest that was added elsewhere once its last step is ticked", () => {
+    const added = [...quests, quest("b", here("z"))];
+    const now = syncHolds(holds, viewOf(added, { progress: { x: 1 } }), "customs");
+    const after = viewOf(added, { progress: { x: 1, z: 1 } });
+    const plan = mapPlan(
+      after,
+      placesOf({ z: [spot(0.5, 0.1)] }),
+      CUSTOMS,
+      now.customs!,
+      new Set(),
+    );
+    expect(plan.quests.map(({ quest: { slug } }) => slug)).toContain("b");
+  });
+});
+
+it("questsByKey leaves out the doors of steps that are done", () => {
+  const steps = ["x", "y"].map((id) => makeStep(id, { maps: ["customs"], keys: [[`key-${id}`]] }));
+  const view = viewOf([quest("a", ...steps)], { progress: { x: 1 } });
+  const plan = mapPlan(view, placesOf({}), CUSTOMS, holdMap(view, "customs"), new Set());
+  expect([...questsByKey(planSteps(plan)).keys()]).toEqual(["key-y"]);
 });
 
 describe("steps without a place", () => {

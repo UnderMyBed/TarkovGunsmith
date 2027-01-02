@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { FIRST_CHOICES, parseChoices } from "./kept.js";
+import { FIRST_CHOICES, keepChoices, parseChoices, readChoices } from "./kept.js";
 
 describe("parseChoices", () => {
   it("reads back what it was given", () => {
@@ -27,4 +28,11 @@ describe("parseChoices", () => {
       layers: { ...FIRST_CHOICES.layers, locks: true },
     });
   });
+});
+
+it("keepChoices changes what another tab has stored since", () => {
+  keepChoices((now) => ({ ...now, map: "woods" }));
+  keepChoices((now) => ({ ...now, side: "scav" }));
+  expect(readChoices()).toEqual({ ...FIRST_CHOICES, map: "woods", side: "scav" });
+  window.localStorage.clear();
 });

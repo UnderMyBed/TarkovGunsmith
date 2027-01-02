@@ -88,6 +88,12 @@ describe("exitRows", () => {
     expect(names("scav")).toEqual(["Both", "Scav road"]);
   });
 
+  it("has every one where there is no drawing to say which are at one spot", () => {
+    const exits = ["1", "2"].map((id) => makeExit("Alley", { id }));
+    const bare = makeMap("a", { drawing: null }, { exits });
+    expect(exitRows(bare, "pvp", "pmc")).toHaveLength(2);
+  });
+
   it("goes by the mode", () => {
     expect(exitRows(map, "season", "pmc")).toEqual([]);
   });

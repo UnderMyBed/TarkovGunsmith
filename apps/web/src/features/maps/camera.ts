@@ -103,17 +103,71 @@ export function zoomCamera(view: View, camera: Camera, times: number, at?: Point
   });
 }
 
-export const isFullyZoomed = ({ zoom }: Camera): boolean => zoom >= MOST_ZOOM - 0.5;
+/** The camera as near as it goes. */
+export const fullyZoomed = (camera: Camera): Camera => ({ ...camera, zoom: MOST_ZOOM });
+
+/** How wide the zoom buttons are with the room around them, in pixels. */
+const CONTROLS = 64;
+
+/** A spot to have in view at first. `weight` is how much it matters next to others. */
+export interface HomeSpot extends Spot {
+  readonly weight: number;
+}
+
+/** How far apart the places to look from are that are tried, in pixels. */
+const TRY = 8;
+const tries = (from: number, to: number): number[] => {
+  const first = Math.ceil(from / TRY);
+  return Array.from({ length: Math.floor(to / TRY) - first + 1 }, (_, i) => (first + i) * TRY);
+};
+/** What a mark needs around its middle to be seen and pressed, in pixels. */
+const MARK_ROOM = 12;
 
 /**
- * The whole map. On a phone a wide one is as high as the frame instead, around `spots`.
+ * The whole map. On a phone a wide one is as high as the frame instead, and both are moved to have
+ * the most of `spots` clear of the frame's edges and of `covered`, the controls.
  */
-export function homeCamera(view: View, spots: readonly Spot[]): Camera {
+export function homeCamera(
+  view: View,
+  spots: readonly HomeSpot[],
+  covered: readonly Box[],
+): Camera {
   const whole: Camera = { zoom: 1, u: 0.5, v: 0.5 };
   const { height } = drawnSize(view, 1);
-  if (!view.isPhone || height >= view.height * 0.8) return whole;
-  const u = spots.length === 0 ? 0.5 : spots.reduce((sum, spot) => sum + spot.u, 0) / spots.length;
-  return clampCamera(view, { zoom: Math.min(1.8, (view.height - 20) / height), u, v: 0.5 });
+  if (!view.isPhone) return whole;
+  const zoom = height >= view.height * 0.8 ? 1 : Math.min(1.8, (view.height - 20) / height);
+  const size = drawnSize(view, zoom);
+  const isClear = ({ x, y }: Point) =>
+    x > MARK_ROOM &&
+    y > MARK_ROOM &&
+    x < view.width - MARK_ROOM &&
+    y < view.height - MARK_ROOM &&
+    !covered.some(
+      ({ left, top, right, bottom }) =>
+        x > left - MARK_ROOM &&
+        x < right + MARK_ROOM &&
+        y > top - MARK_ROOM &&
+        y < bottom + MARK_ROOM,
+    );
+  const clear = (camera: Camera) =>
+    spots.reduce((sum, spot) => sum + (isClear(toFrame(view, camera, spot)) ? spot.weight : 0), 0);
+  // All of it stays in the frame, or for a wide one the frame stays full but for the controls' side.
+  const across = Math.abs(view.width - size.width) / 2;
+  const isWide = size.width > view.width;
+  const down = Math.max(0, (view.height - size.height) / 2 - 2);
+  let best = { camera: { ...whole, zoom }, clear: -1, moved: 0 };
+  const left = -across - (isWide ? CONTROLS : 0);
+  const right = across + (isWide ? MARK_ROOM : 0);
+  for (const x of tries(left, right)) {
+    for (const y of tries(-down, down)) {
+      const camera = { zoom, u: 0.5 - x / size.width, v: 0.5 - y / size.height };
+      const now = { camera, clear: clear(camera), moved: Math.hypot(x, y) };
+      if (now.clear > best.clear || (now.clear === best.clear && now.moved < best.moved)) {
+        best = now;
+      }
+    }
+  }
+  return best.camera;
 }
 
 /** The part of the frame with neither controls nor the card over it. */

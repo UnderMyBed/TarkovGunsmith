@@ -2,24 +2,25 @@ import type { MapSpot } from "@tarkov/data";
 import { markedPlaces, type BossRow } from "./bosses.js";
 import type { ExitRow, TransitRow } from "./exits.js";
 import type { MapThings } from "./marks.js";
-import { planSteps, type MapStep } from "./places.js";
+import { planSteps, type MapPlace, type MapStep } from "./places.js";
 
 /** What the player picked on the map or in a list. */
 export type Selection =
   | { readonly kind: "step"; readonly key: string }
-  | { readonly kind: "place"; readonly number: number }
+  /** Places drawn as one. `spots` has one of the spots of each, as their numbers can change. */
+  | { readonly kind: "place"; readonly spots: readonly string[] }
   | { readonly kind: "exit"; readonly id: string }
   | { readonly kind: "transit"; readonly to: string }
   /** `all`: the ones whose mark it is, when it was picked on the map. */
   | { readonly kind: "boss"; readonly name: string; readonly all: readonly string[] }
   | { readonly kind: "lock"; readonly item: string; readonly at: number };
 
-const idOf = (selection: Selection): string | number => {
+const idOf = (selection: Selection): string => {
   switch (selection.kind) {
     case "step":
       return selection.key;
     case "place":
-      return selection.number;
+      return selection.spots.join();
     case "exit":
       return selection.id;
     case "transit":
@@ -34,9 +35,20 @@ const idOf = (selection: Selection): string | number => {
 export const isSelected = (now: Selection | null, one: Selection): boolean =>
   now !== null && now.kind === one.kind && idOf(now) === idOf(one);
 
+/** Whether a place is part of what is picked. */
+export const isPlacePicked = (
+  selection: Selection | null,
+  { steps, spots }: Pick<MapPlace, "steps" | "spots">,
+): boolean =>
+  (selection?.kind === "step" && steps.includes(selection.key)) ||
+  (selection?.kind === "place" && selection.spots.some((spot) => spots.includes(spot)));
+
+/** A step on the card. `floor` is set where the card has steps on more than one. */
+export type CardStep = MapStep & { readonly floor?: string };
+
 /** What the card says about a selection: steps to tick, or a few lines. */
 export interface CardContent {
-  readonly steps: readonly MapStep[];
+  readonly steps: readonly CardStep[];
   readonly lines: readonly { readonly title: string; readonly text: string }[];
 }
 
@@ -45,6 +57,24 @@ const exitText = ({ need }: ExitRow, floor: string): string =>
 
 const transitText = ({ need }: TransitRow): string =>
   need || "Keep playing there with what you carry";
+
+/** The steps at some places. At ones above each other, each says at which of them it is. */
+function stepsAt(
+  selection: Selection,
+  steps: readonly MapStep[],
+  floorText: (floor: number) => string,
+): readonly CardStep[] {
+  const here = steps.flatMap((step) => {
+    const places = step.places.filter((place) => isPlacePicked(selection, place));
+    return places.length === 0 ? [] : [{ step, places }];
+  });
+  const floors = new Set(here.flatMap(({ places }) => places.map(({ floor }) => floor)));
+  if (floors.size < 2) return here.map(({ step }) => step);
+  return here.map(({ step, places }) => {
+    const names = new Set(places.map(({ floor }) => floorText(floor) || "Ground floor"));
+    return { ...step, places, floor: [...names].join(" and ") };
+  });
+}
 
 /** The card for a selection, or `null` once what it was about is gone. */
 export function cardContent(
@@ -57,11 +87,11 @@ export function cardContent(
   switch (selection.kind) {
     case "step":
     case "place": {
-      const steps = planSteps(things.plan).filter(({ key, places }) =>
+      const all = planSteps(things.plan);
+      const steps =
         selection.kind === "step"
-          ? key === selection.key
-          : places.some(({ number }) => number === selection.number),
-      );
+          ? all.filter(({ key }) => key === selection.key)
+          : stepsAt(selection, all, floorText);
       return steps.length === 0 ? null : { steps, lines: [] };
     }
     case "exit": {
@@ -101,7 +131,7 @@ export function selectionSpots(
     case "step":
       return planSteps(plan).find(({ key }) => key === selection.key)?.places ?? [];
     case "place":
-      return plan.places.filter(({ number }) => number === selection.number);
+      return plan.places.filter((place) => isPlacePicked(selection, place));
     case "exit": {
       const exit = exits.find(({ id }) => id === selection.id);
       return exit ? [exit, ...exit.switches] : [];

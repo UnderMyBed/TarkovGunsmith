@@ -1,10 +1,10 @@
 import type { MapDrawing, MapLock, MapSpot } from "@tarkov/data";
 import { markedPlaces, type BossRow } from "./bosses.js";
-import { isFullyZoomed, toFrame, type Camera, type View } from "./camera.js";
+import { fullyZoomed, toFrame, type Camera, type View } from "./camera.js";
 import type { ExitRow, TransitRow } from "./exits.js";
 import type { Layer } from "./kept.js";
 import { numbersText, openPlaces, type MapPlace, type MapPlan } from "./places.js";
-import type { Selection } from "./selection.js";
+import { isPlacePicked, type Selection } from "./selection.js";
 
 export type MarkKind = "quest" | "exit" | "transit" | "boss" | "lock" | "stash" | "switch";
 
@@ -247,17 +247,28 @@ const transitMarks = (
   });
 
 function placeMarks(input: MarkInput, isDim: (spot: MapSpot) => boolean): Draft[] {
-  const { view, camera, things, layers, selection } = input;
-  const isPicked = ({ number, steps }: MapPlace) =>
-    (selection?.kind === "place" && selection.number === number) ||
-    (selection?.kind === "step" && steps.includes(selection.key));
+  const { view, camera, things, layers, floor, selection } = input;
+  const nearest = fullyZoomed(camera);
   const all = openPlaces(things.plan)
-    .map((place) => ({ place, isOn: isPicked(place), ...toFrame(view, camera, place) }))
+    .map((place) => ({
+      place,
+      isOn: isPlacePicked(selection, place),
+      ...toFrame(view, camera, place),
+    }))
     .filter(({ isOn }) => layers.quests || isOn)
     // A group is drawn where its first one is.
     .sort((a, b) => Number(b.isOn) - Number(a.isOn) || a.place.number - b.place.number);
-  return gather(all, QUESTS_MEET).map(({ members }) => {
+  // What is on the floor shown has marks of its own.
+  const groups = [true, false].flatMap((isShown) =>
+    gather(
+      all.filter(({ place }) => (floor === 0 || place.floor === floor) === isShown),
+      QUESTS_MEET,
+    ),
+  );
+  return groups.map(({ members }) => {
     const first = members[0]!.place;
+    const atNearest = members.map(({ place }) => toFrame(view, nearest, place));
+    const comesApart = gather(atNearest, QUESTS_MEET).length > 1;
     const numbers = members.map(({ place }) => place.number).sort((a, b) => a - b);
     const text = numbersText(numbers);
     const isOne = members.length === 1;
@@ -272,10 +283,9 @@ function placeMarks(input: MarkInput, isDim: (spot: MapSpot) => boolean): Draft[
       name: isOne ? `Place ${text}. ${things.placeName(first)}` : `Places ${numbers.join(", ")}`,
       isOn: members.some(({ isOn }) => isOn),
       isDim: members.every(({ place }) => isDim(place)),
-      press:
-        isOne || isFullyZoomed(camera)
-          ? { select: { kind: "place", number: numbers[0]! } }
-          : { zoomTo: { u: middle("u"), v: middle("v"), floor: 0 } },
+      press: comesApart
+        ? { zoomTo: { u: middle("u"), v: middle("v"), floor: 0 } }
+        : { select: { kind: "place", spots: members.map(({ place }) => place.spots[0]!) } },
     };
   });
 }

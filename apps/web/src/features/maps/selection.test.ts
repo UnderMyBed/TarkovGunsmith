@@ -22,12 +22,16 @@ const MAP = makeMap(
   },
 );
 const view = viewOf([
-  makeQuest("a", { steps: ["x", "y"].map((id) => makeStep(id, { maps: ["customs"] })) }),
+  makeQuest("a", { steps: ["x", "y", "z"].map((id) => makeStep(id, { maps: ["customs"] })) }),
 ]);
 const things = {
   plan: mapPlan(
     view,
-    placesOf({ x: [spot(0.5, 0.5)], y: [spot(0.5, 0.5), spot(0.9, 0.5)] }),
+    placesOf({
+      x: [spot(0.5, 0.5)],
+      y: [spot(0.5, 0.5), spot(0.9, 0.5)],
+      z: [spot(0.9, 0.5, 1)],
+    }),
     MAP,
     holdMap(view, "customs"),
     new Set(),
@@ -45,9 +49,19 @@ const card = (selection: Selection) =>
 describe("the card", () => {
   it("has every step of a place, and one step from the list", () => {
     const keys = (selection: Selection) => card(selection)!.steps.map(({ key }) => key);
-    expect(keys({ kind: "place", number: 1 })).toEqual(["a x", "a y"]);
-    expect(keys({ kind: "place", number: 2 })).toEqual(["a y"]);
+    expect(keys({ kind: "place", spots: ["a x 0"] })).toEqual(["a x", "a y"]);
+    expect(keys({ kind: "place", spots: ["a y 1"] })).toEqual(["a y"]);
     expect(keys({ kind: "step", key: "a x" })).toEqual(["a x"]);
+  });
+
+  it("has the steps of places above each other, each with its own number and floor", () => {
+    const { steps } = card({ kind: "place", spots: ["a y 1", "a z 0"] })!;
+    expect(
+      steps.map(({ key, places, floor }) => [key, places.map(({ number }) => number), floor]),
+    ).toEqual([
+      ["a y", [2], "Ground floor"],
+      ["a z", [3], "2nd floor"],
+    ]);
   });
 
   it.each<[Selection, string, string]>([
@@ -70,7 +84,7 @@ describe("the card", () => {
 
   it("is gone with what it was about", () => {
     expect(card({ kind: "exit", id: "closed" })).toBeNull();
-    expect(card({ kind: "place", number: 9 })).toBeNull();
+    expect(card({ kind: "place", spots: ["a x 9"] })).toBeNull();
     expect(card({ kind: "boss", name: "Nobody", all: ["Nobody"] })).toBeNull();
   });
 });

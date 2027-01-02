@@ -23,7 +23,7 @@ const corners = [
 
 describe("the whole map", () => {
   it("fits the frame, clear of the zoom buttons' side", () => {
-    expect(homeCamera(DESK, [])).toEqual(WHOLE);
+    expect(homeCamera(DESK, [], [])).toEqual(WHOLE);
     const [from, to] = corners.map((corner) => toFrame(DESK, WHOLE, corner));
     expect(from!.x).toBeGreaterThanOrEqual(0);
     expect(from!.y).toBeGreaterThanOrEqual(0);
@@ -32,10 +32,24 @@ describe("the whole map", () => {
   });
 
   it("fills a phone's height when it is wide, around the player's places", () => {
-    const home = homeCamera(PHONE, [{ u: 0.3, v: 0.2 }]);
+    const home = homeCamera(PHONE, [{ u: 0.02, v: 0.5, weight: 1 }], []);
     expect(home.zoom).toBeGreaterThan(1);
     expect(home.u).toBeLessThan(0.5);
-    expect(homeCamera({ ...PHONE, aspect: 1 }, [])).toEqual(WHOLE);
+    expect(homeCamera({ ...PHONE, aspect: 1 }, [], [])).toEqual(WHOLE);
+  });
+
+  it("moves on a phone to have what is there clear of the controls", () => {
+    const covered = [{ left: 326, top: 0, right: 390, bottom: 192 }];
+    const spots = [
+      { u: 0.9, v: 0.2, weight: 2 },
+      { u: 0.5, v: 0.5, weight: 1 },
+    ];
+    const wide = { ...PHONE, aspect: 1.4 };
+    expect(toFrame(wide, WHOLE, spots[0]!).x).toBeGreaterThan(326);
+    const home = homeCamera(wide, spots, covered);
+    expect(toFrame(wide, home, spots[0]!).x).toBeLessThan(326);
+    // All of the map is still in the frame.
+    expect(toFrame(wide, home, { u: 0, v: 0 }).x).toBeGreaterThanOrEqual(0);
   });
 });
 

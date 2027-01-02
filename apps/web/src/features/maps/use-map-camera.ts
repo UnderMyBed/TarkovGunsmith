@@ -10,9 +10,11 @@ import {
   toFrame,
   zoomCamera,
   type Camera,
+  type HomeSpot,
   type Point,
   type View,
 } from "./camera.js";
+import { coveredBoxes } from "./mark-layout.js";
 
 /** The frame before it is measured, and where nothing can be. */
 const UNMEASURED = { width: 952, height: 620 };
@@ -28,16 +30,17 @@ type Wish =
 export function useMapCamera({
   drawing,
   isPhone,
-  hasFloors,
+  floors,
   homeSpots,
   shown,
   cardContent,
 }: {
   drawing: MapDrawing | null;
   isPhone: boolean;
-  hasFloors: boolean;
-  /** What to have in view on a phone, where the whole map doesn't fit. */
-  homeSpots: readonly MapSpot[];
+  /** How many floors there are to choose from. */
+  floors: number;
+  /** What to have in view at first on a phone, where there is little room. */
+  homeSpots: readonly HomeSpot[];
   /** Where the chosen thing is, which stays in view when the frame changes size. */
   shown: readonly MapSpot[];
   /** What the card says: its height goes by it. */
@@ -53,10 +56,11 @@ export function useMapCamera({
 
   const aspect = drawing === null ? 1 : drawing.width / drawing.height;
   const view = useMemo<View>(() => ({ aspect, isPhone, ...size }), [aspect, isPhone, size]);
-  const camera = useMemo(
-    () => (chosen === null ? homeCamera(view, homeSpots) : chosen),
-    [chosen, view, homeSpots],
+  const home = useMemo(
+    () => homeCamera(view, homeSpots, coveredBoxes(view, { floors, card: 0 })),
+    [view, homeSpots, floors],
   );
+  const camera = chosen ?? home;
 
   useLayoutEffect(() => {
     const element = frame.current;
@@ -81,19 +85,19 @@ export function useMapCamera({
     seen.current = view;
     setCardHeight(height);
     setWish(null);
-    const free = freeBox(view, { hasFloors, card: height });
+    const free = freeBox(view, { hasFloors: floors > 1, card: height });
     setChosen((now) => {
-      const from = now ?? homeCamera(view, homeSpots);
+      const from = now ?? home;
       if (wish !== null && "nudge" in wish) return nudgeTo(view, from, wish.nudge, free);
       if (wish !== null) return frameSpots(view, from, wish.spots, free, wish.most);
       const isLost = hasResized && shown.some((spot) => !isInside(toFrame(view, from, spot), free));
       return isLost ? frameSpots(view, from, shown, free, from.zoom) : now;
     });
-  }, [wish, view, hasFloors, homeSpots, shown, cardContent]);
+  }, [wish, view, floors, home, shown, cardContent]);
 
   const change = useCallback(
-    (to: (now: Camera) => Camera) => setChosen((now) => to(now ?? homeCamera(view, homeSpots))),
-    [view, homeSpots],
+    (to: (now: Camera) => Camera) => setChosen((now) => to(now ?? home)),
+    [home],
   );
   return {
     frame,

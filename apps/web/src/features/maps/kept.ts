@@ -68,10 +68,13 @@ export function readChoices(): KeptChoices {
   }
 }
 
-/** Keeps the choices. A browser that refuses only forgets them, which is no error. */
-export function keepChoices(choices: KeptChoices): void {
+/**
+ * Changes what is stored now, which another tab can have changed too. A browser that refuses only
+ * forgets it, which is no error.
+ */
+export function keepChoices(change: (now: KeptChoices) => KeptChoices): void {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(choices));
+    window.localStorage.setItem(KEY, JSON.stringify(change(readChoices())));
   } catch {
     // Storage is full or turned off.
   }

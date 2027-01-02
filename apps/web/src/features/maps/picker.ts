@@ -74,9 +74,18 @@ export function accessText(access: readonly string[]): string {
   return `You need ${named.join(" or ")} to get in.`;
 }
 
-/** Which version of a map this is, where the game has two. */
-export const versionText = (slug: string, hasQuests: boolean): string => {
+/** From this level a player gets the harder Ground Zero, which is the one the data has. */
+const HARDER_FROM = 21;
+
+/** Which version of a map this is, where the game has two. `null` for a level that isn't set. */
+export function versionText(slug: string, level: number | null): string {
   if (slug !== "ground-zero") return "";
-  const text = "This is the version for level 21 and up.";
-  return hasQuests ? text : `${text} Below that you play an easier one with the same ways out.`;
-};
+  const shown = `level ${HARDER_FROM} and up`;
+  const easier = "you play an easier";
+  if (level === null) {
+    return `This is the version for ${shown}. Below that ${easier} one with the same ways out.`;
+  }
+  return level < HARDER_FROM
+    ? `Below level ${HARDER_FROM} ${easier} version, with the same ways out. This shows the one for ${shown}.`
+    : `This is the version for ${shown}.`;
+}

@@ -38,8 +38,8 @@ export function MapCard({
         {card.steps.length > 1 && (
           <p className="sr-only">{plural(card.steps.length, "step")} here</p>
         )}
-        {card.steps.map((step) => (
-          <div key={step.key} className="border-t border-[var(--color-border)] first:border-t-0">
+        {card.steps.map((step, i) => (
+          <div key={step.key} className={cn(i > 0 && "border-t border-[var(--color-border)]")}>
             <MapStepRow board={board} step={step} isInCard showsQuest />
           </div>
         ))}
