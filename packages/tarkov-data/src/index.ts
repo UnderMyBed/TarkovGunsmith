@@ -289,6 +289,15 @@ export type { Faction, QuestLog } from "./quest-log/log.js";
 export { readQuestProgress, setQuestProgress, useQuestProgress } from "./hooks/useQuestProgress.js";
 export type { QuestProgress, QuestProgressState } from "./hooks/useQuestProgress.js";
 
+// Hideout log
+export { EMPTY_HIDEOUT_LOG, ITEM_COUNT_CAP, itemKey, toHideoutLog } from "./hideout-log/log.js";
+export type { HideoutLog } from "./hideout-log/log.js";
+export { unreadableHideoutLog } from "./hideout-log/store.js";
+export { readHideoutLog, setHideoutLog, useHideoutLog } from "./hooks/useHideoutLog.js";
+export type { HideoutLogState } from "./hooks/useHideoutLog.js";
+export { lowerStation, raiseStation, stationLevel } from "./hideout-log/levels.js";
+export type { LevelChange } from "./hideout-log/levels.js";
+
 // Presets
 export { presetRecordSchema, selectWeaponPreset, selectWeaponPresets } from "./queries/presets.js";
 export type {
@@ -313,7 +322,10 @@ export type { MountedMagazine } from "./ballistic-adapters.js";
 // TarkovTracker integration
 export {
   fetchProgression,
+  hasHideout,
+  mapHideout,
   mapProgression,
+  mergeHideout,
   mergeImport,
   RawProgressionSchema,
   TokenInvalidError,
@@ -322,6 +334,7 @@ export {
   ShapeMismatchError,
 } from "./tarkovtracker/index.js";
 export type {
+  ImportedHideout,
   ImportedProgress,
   ImportQuest,
   RawProgression,
