@@ -56,7 +56,7 @@ export function HideoutList({
               const isOpen = isChosen(shown, id, entry);
               return (
                 <HideoutRow
-                  key={entry.key}
+                  key={entry.slot ?? entry.key}
                   view={view}
                   group={id}
                   entry={entry}

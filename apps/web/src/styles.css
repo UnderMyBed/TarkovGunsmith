@@ -20,3 +20,12 @@ body,
   margin: 0;
   padding: 0;
 }
+
+/* While a message about a change is at the bottom of the screen, what gets focus stops above it.
+ * `change-message.tsx` says how tall it is. */
+main * {
+  scroll-margin-bottom: var(--message-room, 0px);
+}
+main [data-change-message] * {
+  scroll-margin-bottom: 0;
+}

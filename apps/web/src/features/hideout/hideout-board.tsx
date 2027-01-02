@@ -28,7 +28,7 @@ export function HideoutBoardView({
   title: RefObject<HTMLHeadingElement | null>;
 }) {
   const board = useHideoutBoard(data);
-  const { list, goTo, stay } = useListFocus();
+  const { list, goTo, goToNext, stay } = useListFocus();
   const { view, part, shown, inline, change, isSearching, isWaiting } = board;
   // "Try again" goes away when pressed.
   const [hasRetried, setHasRetried] = useState(false);
@@ -53,7 +53,10 @@ export function HideoutBoardView({
     onCount: (line, next, pressed) => inPlace(pressed, () => board.setCount(line, next)),
     onLevel: (upgrade, level, pressed) =>
       inPlace(pressed, () => board.setLevel(upgrade.station, level, upgrade)),
-    onBuild: (upgrade, pressed) => inPlace(pressed, () => board.build(upgrade)),
+    onBuild: (upgrade, pressed) => {
+      stay(pressed, document.getElementById(rowId("", { kind: "upgrade", key: upgrade.key })));
+      board.build(upgrade);
+    },
     onAim: (upgrade, isStart) => {
       board.pickScope(isStart ? upgrade.key : "next", upgrade);
       goTo(isStart ? WAY_ID : NEXT_ID, "nearest");
@@ -62,15 +65,24 @@ export function HideoutBoardView({
   };
   const details = (isInline: boolean) =>
     shown && <HideoutDetails board={board} shown={shown} inline={isInline} {...acts} />;
-  /** Where focus goes when a message about a change is done with. */
-  const changed = () => {
-    if (change === null || part === "levels") return [levelId(change?.station ?? "")];
-    const from = change.from && rowId("", { kind: "upgrade", key: change.from.key });
-    return [...(from === null ? [] : [from]), LOOSE_ID, board.rowAt(0) ?? SIDE_ID];
+  const firstRow = () => board.rowAt(0) ?? SIDE_ID;
+  const undo = () => {
+    if (list.current) stay(list.current);
+    board.undo();
+    const from = change?.from;
+    const row = from ? [rowId("", { kind: "upgrade", key: from.key }), LOOSE_ID] : [];
+    goTo(part === "levels" ? levelId(change?.station ?? "") : [...row, firstRow()], "nearest");
+  };
+  /** Focus goes to the station that was changed, or to the row after one that was built. */
+  const closeMessage = () => {
+    board.closeChange();
+    if (part === "levels") return goTo(levelId(change?.station ?? ""), "nearest");
+    const isOpen = change?.keepsFocus && shown?.kind === "upgrade";
+    goToNext(isOpen ? [rowId("", shown), LOOSE_ID] : [], "nearest");
   };
 
   return (
-    <div data-told={change !== null} className={cn(PAGE, "group/board text-15 leading-[1.45]")}>
+    <div className={cn(PAGE, "text-15 leading-[1.45]")}>
       <HideoutTop
         title={title}
         part={part}
@@ -176,15 +188,8 @@ export function HideoutBoardView({
           change={change.told}
           isStored={board.isStored}
           keepsFocus={change.keepsFocus}
-          onUndo={() => {
-            if (list.current) stay(list.current);
-            board.undo();
-            goTo(changed(), "nearest");
-          }}
-          onClose={() => {
-            board.closeChange();
-            goTo(changed(), null);
-          }}
+          onUndo={undo}
+          onClose={closeMessage}
         />
       )}
       <HideoutFooter

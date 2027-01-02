@@ -34,7 +34,7 @@ export function ListRow({
     <li {...LIST_ROW}>
       <div
         className={cn(
-          "relative flex items-center border-l-[3px] border-t group-data-[told=true]/board:scroll-mb-24 border-t-[var(--color-border)]",
+          "relative flex items-center border-l-[3px] border-t border-t-[var(--color-border)]",
           isOpen
             ? "border-l-[var(--color-primary)] bg-[var(--color-selected)]"
             : "border-l-transparent hover:bg-[var(--color-divider)]",

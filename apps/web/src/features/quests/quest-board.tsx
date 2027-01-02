@@ -57,7 +57,7 @@ export function QuestBoardView({
   );
 
   return (
-    <div data-told={change !== null} className={cn(PAGE, "group/board text-15 leading-[1.45]")}>
+    <div className={cn(PAGE, "text-15 leading-[1.45]")}>
       <div className="flex items-center justify-between gap-4">
         <PageTitle ref={title}>Quests</PageTitle>
         {/* At 16 px on phones: an iPhone zooms in on a smaller box. */}

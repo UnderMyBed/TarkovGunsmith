@@ -14,11 +14,15 @@ import {
   type UpgradeState,
 } from "./upgrades.js";
 
-/** One thing in a list. `key` is unique within its group. */
-export type Entry =
-  | { readonly kind: "upgrade"; readonly key: string; readonly upgrade: Upgrade }
-  | { readonly kind: "craft"; readonly key: string; readonly craft: HideoutCraft }
-  | { readonly kind: "item"; readonly key: string; readonly item: string };
+/**
+ * One thing in a list. `key` is unique within its group, and it is drawn by that, or by `slot` for
+ * one that took over the row of another.
+ */
+export type Entry = { readonly key: string; readonly slot?: string } & (
+  | { readonly kind: "upgrade"; readonly upgrade: Upgrade }
+  | { readonly kind: "craft"; readonly craft: HideoutCraft }
+  | { readonly kind: "item"; readonly item: string }
+);
 
 export interface ListGroup {
   /** The same whatever the player does, to key it by. */
@@ -34,7 +38,11 @@ export function group(id: string, title: string, entries: readonly Entry[], note
   return { id, title, note, entries, count: entries.length };
 }
 
-const upgradeEntry = (upgrade: Upgrade): Entry => ({ kind: "upgrade", key: upgrade.key, upgrade });
+export const upgradeEntry = (upgrade: Upgrade): Entry => ({
+  kind: "upgrade",
+  key: upgrade.key,
+  upgrade,
+});
 
 const withEntries = (groups: readonly ListGroup[]): ListGroup[] =>
   groups.filter(({ count }) => count > 0);

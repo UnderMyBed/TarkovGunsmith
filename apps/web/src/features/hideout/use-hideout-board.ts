@@ -13,6 +13,7 @@ import { upgradeKey, type ItemCount, type Upgrade } from "./book.js";
 import { findRow, LOOSE_ID, rowId, SIDE_ID, type Chosen } from "./choice.js";
 import { awayFor, craftGroups, CRAFT_LIMIT, craftStations } from "./craft-groups.js";
 import { cutGroups, ROW_LIMIT, searchGroups, upgradeGroups, type Entry } from "./groups.js";
+import { pinned, pinOf, type Pin } from "./pin.js";
 import { itemTiles } from "./tiles.js";
 import { scopeOf, scopeUpgrades, scopeValue } from "./upgrades.js";
 import { useHideoutChanges } from "./use-hideout-changes.js";
@@ -56,6 +57,8 @@ export function useHideoutBoard(data: HideoutData) {
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [hold, setHold] = useState<HideoutLog["items"] | null>(null);
+  /** Keeps the open row in its place while the level in it is changed. */
+  const [pin, setPin] = useState<Pin | null>(null);
   const [showsAll, setShowsAll] = useState(false);
 
   const part = choices.part ?? firstPart;
@@ -68,13 +71,17 @@ export function useHideoutBoard(data: HideoutData) {
   const tiles = useMemo(() => itemTiles(view, upgrades, needKey), [view, upgrades, needKey]);
 
   const ordered = useMemo(() => withItems(view, hold), [view, hold]);
-  const all = useMemo(() => {
+  const sorted = useMemo(() => {
     if (part === "levels") return [];
     if (part === "crafts") {
       return craftGroups(ordered, { seconds: choices.away, station, query });
     }
     return isSearching ? searchGroups(ordered, query) : upgradeGroups(ordered, scope);
   }, [part, ordered, choices.away, station, query, isSearching, scope]);
+  const all = useMemo(() => {
+    const upgrade = chosen?.kind === "upgrade" ? book.upgrades.get(chosen.key) : undefined;
+    return pin === null || upgrade === undefined ? sorted : pinned(sorted, pin, upgrade);
+  }, [sorted, pin, chosen, book]);
   const limit = part === "crafts" && !isSearching ? CRAFT_LIMIT : ROW_LIMIT;
   const list = useMemo(() => cutGroups(all, showsAll ? null : limit), [all, showsAll, limit]);
   /** Crafts are ordered by profit, so there is no list of them before prices are in. */
@@ -89,10 +96,15 @@ export function useHideoutBoard(data: HideoutData) {
   const isLoose =
     part === "upgrades" && !isSearching && chosen?.kind === "upgrade" && !findRow(all, chosen);
 
+  /** Lets the rows go to where they belong. */
+  const letGo = () => {
+    setHold(null);
+    setPin(null);
+  };
   /** A change of subject: whatever was open, held or spread out belongs to the last one. */
   const startOver = () => {
     setChosen(null);
-    setHold(null);
+    letGo();
     setShowsAll(false);
     changes.close();
   };
@@ -155,10 +167,13 @@ export function useHideoutBoard(data: HideoutData) {
 
     /** Shows the details of something on the page. What is open under itself closes again. */
     toggle: (next: Chosen) => {
-      setHold(null);
+      letGo();
       setChosen(inline && JSON.stringify(next) === JSON.stringify(chosen) ? null : next);
     },
-    close: () => setChosen(null),
+    close: () => {
+      setChosen(null);
+      letGo();
+    },
     /** Shows an upgrade named in the details, and gives the ids of where it is. */
     openUpgrade: (upgrade: Upgrade): string[] => {
       const next = { kind: "upgrade", key: upgrade.key } as const;
@@ -186,20 +201,21 @@ export function useHideoutBoard(data: HideoutData) {
     build: (upgrade: Upgrade) => {
       changes.build(upgrade);
       setChosen(null);
-      setHold(null);
+      letGo();
     },
     /** From the details, which then show the station's next level, or its last. */
     setLevel: (of: HideoutStation, level: number, from: Upgrade | null) => {
       const { levels } = changes.setLevel(of, level, from);
       setHold(null);
       if (from === null) return;
+      if (inline) setPin(pinOf(all, from.key));
       const next = Math.min((levels[of.slug] ?? 0) + 1, of.levels.length);
       setChosen({ kind: "upgrade", key: upgradeKey(of.slug, next) });
     },
     /** Gives the upgrade the change was made from, which shows again. */
     undo: () => {
       changes.undo();
-      setHold(null);
+      letGo();
       const from = changes.change?.from ?? null;
       if (from !== null && part === "upgrades") setChosen({ kind: "upgrade", key: from.key });
     },
