@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import type { MapDrawing } from "@tarkov/data";
 import { Card, cn, focusRing } from "@tarkov/ui";
 import type { Layer } from "./kept.js";
@@ -8,6 +8,19 @@ import { MarkShape } from "./mark-shape.js";
 import { useBigMap } from "./use-big-map.js";
 import type { MapBoardState } from "./use-map-board.js";
 
+/** Tells the lists how high the map over them is: `--map-height` on what is around both. */
+function useHeightForRows(section: RefObject<HTMLDivElement | null>): void {
+  useLayoutEffect(() => {
+    const element = section.current;
+    if (element === null || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      element.parentElement?.style.setProperty("--map-height", `${element.offsetHeight}px`);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [section]);
+}
+
 /** The map with what to show on it, and what the marks mean. It can take over the screen. */
 export function MapPanel({ board, drawing }: { board: MapBoardState; drawing: MapDrawing }) {
   const { isBig, isPhone, layers } = board;
@@ -15,6 +28,7 @@ export function MapPanel({ board, drawing }: { board: MapBoardState; drawing: Ma
   const section = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   useBigMap(isBig, section, toggle);
+  useHeightForRows(section);
   return (
     <Card
       ref={section}

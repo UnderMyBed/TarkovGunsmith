@@ -15,7 +15,13 @@ export function MapLists({ board, className }: { board: MapBoardState; className
     { tab: "take", label: "Take", count: take.length || null },
   ];
   return (
-    <Card role="region" aria-label="Lists" className="overflow-hidden">
+    <Card
+      role="region"
+      aria-label="Lists"
+      // Focus that goes up the page stops under the map, not behind it. What has it can be the
+      // hidden box in the middle of a tick.
+      className="overflow-clip [@media(min-height:40rem)]:max-[62.5rem]:[&_:is(button,input,a)]:scroll-mt-[calc(var(--map-height,0px)+2rem)]"
+    >
       <div role="group" aria-label="Show" className="flex border-b border-[var(--color-border)]">
         {tabs.map(({ tab: one, label, count }) => (
           <button
