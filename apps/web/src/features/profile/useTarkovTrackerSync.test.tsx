@@ -8,6 +8,7 @@ import {
   readQuestProgress,
   setPlayerProfile,
   setQuestProgress,
+  type ImportedHideout,
   type ImportQuest,
 } from "@tarkov/data";
 import { useTarkovTrackerSync } from "./useTarkovTrackerSync.js";
@@ -71,6 +72,27 @@ describe("useTarkovTrackerSync — the quest list loads after the progression", 
   };
   const quests: ImportQuest[] = [
     { id: "5a03296886f774569778596a", slug: "i-need-more-power", faction: null, steps: [] },
+  ];
+  /** The Vents' first level, which only takes money. */
+  const stations: ImportedHideout["stations"] = [
+    {
+      id: "5d473c1e081959000e530190",
+      slug: "vents",
+      name: "Vents",
+      picture: "",
+      levels: [
+        {
+          id: "5d473c1e081959000e530190-1",
+          seconds: 0,
+          items: [],
+          cash: [{ item: "5449016a4bdc2d6f028b456f", count: 25000 }],
+          stations: [],
+          traders: [],
+          skills: [],
+          gives: [],
+        },
+      ],
+    },
   ];
 
   afterEach(() => vi.unstubAllGlobals());
@@ -278,5 +300,56 @@ describe("useTarkovTrackerSync — the quest list loads after the progression", 
     await act(() => result.current.connect("tt-token"));
     expect(result.current.detail).toMatchObject({ state: "error", kind: "quest-list" });
     expect(onImport).not.toHaveBeenCalled();
+  });
+
+  describe("with a hideout in it", () => {
+    interface Props {
+      list?: ImportQuest[];
+      stations?: ImportedHideout["stations"];
+      stationsError?: Error;
+    }
+    function renderHideout(initial: Props) {
+      const hideoutModulesProgress = [{ id: "5d473c1e081959000e530190-1", complete: true }];
+      const body = JSON.stringify({ data: { ...progression, hideoutModulesProgress } });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(() => Promise.resolve(new Response(body))),
+      );
+      const onImport = vi.fn();
+      const rendered = renderHook(
+        ({ list, ...hideout }: Props) =>
+          useTarkovTrackerSync({ onImport, quests: list, ...hideout }),
+        { initialProps: initial },
+      );
+      return { onImport, ...rendered };
+    }
+
+    it("waits for the quests and the hideout data, whichever comes last", async () => {
+      const { result, rerender, onImport } = renderHideout({});
+      await act(() => result.current.connect("tt-token"));
+      rerender({ list: quests });
+      expect(result.current.state).toBe("syncing");
+      expect(onImport).not.toHaveBeenCalled();
+      rerender({ list: quests, stations });
+      expect(result.current.detail).toMatchObject({
+        state: "synced",
+        doneCount: 1,
+        hideout: { stations: 1, items: false },
+      });
+      expect(onImport).toHaveBeenCalledTimes(1);
+      expect(onImport.mock.calls[0]![2]).toMatchObject({ levels: { vents: 1 }, parts: {} });
+    });
+
+    it("imports the rest when the hideout data fails, and says so", async () => {
+      const { result, rerender, onImport } = renderHideout({ list: quests });
+      await act(() => result.current.connect("tt-token"));
+      rerender({ list: quests, stationsError: new Error("404") });
+      expect(result.current.detail).toMatchObject({
+        state: "synced",
+        doneCount: 1,
+        hideout: "failed",
+      });
+      expect(onImport.mock.calls[0]![2]).toBeNull();
+    });
   });
 });
