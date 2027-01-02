@@ -124,9 +124,8 @@ export function useMapGestures(
     const { signal } = stop;
     element.addEventListener("pointerdown", onDown, { signal });
     element.addEventListener("pointermove", onPointerMove, { signal });
-    for (const end of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
-      element.addEventListener(end, onUp, { signal });
-    }
+    element.addEventListener("pointerup", onUp, { signal });
+    element.addEventListener("pointercancel", onUp, { signal });
     element.addEventListener("pointerleave", onLeave, { signal });
     element.addEventListener("click", onClick, { signal, capture: true });
     element.addEventListener("wheel", onWheel, { signal, passive: false });
