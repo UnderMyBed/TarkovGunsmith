@@ -54,6 +54,11 @@ import { buildHideoutData } from "../packages/tarkov-data/src/hideout-data/gener
 import { HIDEOUT_BUDGET } from "../packages/tarkov-data/src/hideout-data/limits.js";
 import { parseHideoutData } from "../packages/tarkov-data/src/hideout-data/load.js";
 import { packHideoutData } from "../packages/tarkov-data/src/hideout-data/packed.js";
+import { buildMapData } from "../packages/tarkov-data/src/map-data/generate.js";
+import { MAP_BUDGET } from "../packages/tarkov-data/src/map-data/limits.js";
+import { parseMapData } from "../packages/tarkov-data/src/map-data/load.js";
+import { packMapData } from "../packages/tarkov-data/src/map-data/packed.js";
+import { fetchMapDocuments, MODE_PATHS } from "../packages/tarkov-data/src/map-data/read.js";
 import {
   buildQuestData,
   fetchQuestDocuments,
@@ -94,7 +99,8 @@ import { resolveBuild } from "../packages/tarkov-data/src/build-core/resolve.js"
 import { adaptMod, adaptWeapon } from "../packages/tarkov-data/src/ballistic-adapters.js";
 import { weaponSpec } from "../packages/ballistics/src/weapon/weaponSpec.js";
 
-const API_BASE = "https://json.tarkov.dev/regular/";
+const UPSTREAM = "https://json.tarkov.dev";
+const API_BASE = `${UPSTREAM}/${MODE_PATHS.pvp}/`;
 const ITEMS_URL = `${API_BASE}items`;
 
 interface LiveItem {
@@ -427,6 +433,7 @@ async function main(): Promise<void> {
   checkAmmoData(documents, checkBuilderSnapshot(documents));
   const quests = checkQuestData(documents);
   if (quests !== null) checkHideoutData(documents, quests);
+  await checkMapData(documents);
   checkFleaMarket(documents.items);
 
   report();
@@ -591,6 +598,37 @@ function checkHideoutData(documents: AmmoDocuments, { quests }: QuestData): void
   notes.push(
     `hideout data: ${data.stations.length} stations, ${data.crafts.length} crafts, ` +
       `${Object.keys(data.items).length} items; ${checkSize("hideout", text, HIDEOUT_BUDGET)}`,
+  );
+}
+
+/**
+ * `maps.json` still generates from the live documents of every mode, above its floors
+ * (`MAP_FLOORS`), and still fits its budget: the same generator and limits the release deploy runs.
+ * A hand-kept note that matches nothing any more is noted.
+ */
+async function checkMapData(documents: QuestDocuments): Promise<void> {
+  const modes = await fetchMapDocuments((mode) =>
+    createTarkovClient(`${UPSTREAM}/${MODE_PATHS[mode]}/`, undefined, undefined, {
+      requireTranslations: true,
+    }),
+  );
+  let data: ReturnType<typeof buildMapData>;
+  try {
+    data = buildMapData(documents, modes, "upstream", (text) => notes.push(`maps: ${text}`));
+  } catch (error) {
+    if (!(error instanceof SnapshotDriftError)) throw error;
+    for (const problem of error.problems) check("maps", false, problem);
+    return;
+  }
+  const text = JSON.stringify(packMapData(data));
+  check(
+    "maps/packed",
+    isDeepStrictEqual(parseMapData(JSON.parse(text)), data),
+    "the served file does not unpack to the data it was made from",
+  );
+  notes.push(
+    `map data: ${data.maps.length} maps, ${Object.keys(data.places).length} quest steps with a ` +
+      `place; ${checkSize("maps", text, MAP_BUDGET)}`,
   );
 }
 

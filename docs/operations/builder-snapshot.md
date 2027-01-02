@@ -1,4 +1,4 @@
-# Builder snapshot, ammo, quest and hideout data
+# Builder snapshot, ammo, quest, hideout and map data
 
 The site reads its game data from files generated on every build of `apps/web`, not from
 `json.tarkov.dev` at runtime. The decision and its reasons are in
@@ -11,6 +11,7 @@ The site reads its game data from files generated on every build of `apps/web`, 
 | `/data/ammo.json`             | Every round but the signal flares, each way to get one with its price, the vests that protect the chest and the plates they take, and each buildable gun's caliber                                                                                                                        | The SPA, when a page asks for it (`useAmmoData`)     |
 | `/data/quests.json`           | Every quest of both sides: its steps with their maps, items, keys and gear, what it waits for, what fails it, and what it gives and opens                                                                                                                                                 | The SPA, when a page asks for it (`useQuestData`)    |
 | `/data/hideout.json`          | Every station: what each level takes and gives; the crafts; and every item they name, with who sells and buys it                                                                                                                                                                          | The SPA, when a page asks for it (`useHideoutData`)  |
+| `/data/maps.json`             | Every map: its drawing; its ways out, bosses and locks in each game mode; its transits and hidden stashes; and where quest steps are done                                                                                                                                                 | The SPA, when a page asks for it (`useMapData`)      |
 
 The SPA prices the Builder's offers from live data: a Web Worker fetches the raw `items` document
 (no translations) and posts back only the price fields of the snapshot's ids, so the parse never
@@ -162,10 +163,10 @@ it through `parseBuilderSnapshot`, which returns it unpacked.
 
 The snapshot and its prices carry `schema`, which `BUILDER_SNAPSHOT_SCHEMA` in
 `packages/tarkov-data/src/snapshot/types.ts` must match. `ammo.json` has its own,
-`AMMO_DATA_SCHEMA`, and so have `quests.json`, `QUEST_DATA_SCHEMA`, and `hideout.json`,
-`HIDEOUT_DATA_SCHEMA`, each in the `types.ts` of its folder. Bump it with any change to the file
-shape. A tab opened before a deploy that changed it gets "Game data was updated. Reload the page."
-rather than misreading the new file.
+`AMMO_DATA_SCHEMA`, and so have `quests.json`, `QUEST_DATA_SCHEMA`, `hideout.json`,
+`HIDEOUT_DATA_SCHEMA`, and `maps.json`, `MAP_DATA_SCHEMA`, each in the `types.ts` of its folder. Bump
+it with any change to the file shape. A tab opened before a deploy that changed it gets "Game data
+was updated. Reload the page." rather than misreading the new file.
 
 ## Ammo data
 
@@ -234,6 +235,30 @@ Strict for every station, level and craft, and each id they name. The stations t
 for must be there (`stations.ts`). Built from upstream, the file must also meet the floors and size
 budget in [`limits.ts`](../../packages/tarkov-data/src/hideout-data/limits.ts). A bonus without
 words in `wording.ts` only prints a warning, and is left out.
+
+## Map data
+
+`packages/tarkov-data/src/map-data/` builds `/data/maps.json` from the quest data's documents and the
+`maps` documents of `regular`, `pve` and `pvp-season`; `parseMapData` returns it unpacked.
+
+- Every position is a share of its drawing and a floor. `drawings.ts` says how each drawing lies over
+  the game's coordinates, kept by hand from tarkov.dev. A way out far off its drawing fails the build:
+  the drawing's alignment is then wrong, or upstream lists the way out on the wrong map.
+- `exit-notes.ts` holds what upstream leaves out about ways out and transits, by map and name. The
+  build warns of one that matches nothing any more: correct its name, or delete it.
+- Ground Zero is the version for level 21 and up. Factory also has the night's bosses.
+- The season has no ways out that take a Scav. A way out upstream has no name for takes the name of
+  PvP's at the same place.
+- A chance is that of at least one group. Groups a lever calls, and ones that come at a time upstream
+  doesn't know, are not in it.
+
+Strict for every map held, each mode, and each id they name. Of a map's other versions only the name
+is read. Built from upstream, the file must also meet the floors and size budget in
+[`limits.ts`](../../packages/tarkov-data/src/map-data/limits.ts). An item that lets a player in but
+that upstream has no record of only prints a warning, and is left out.
+
+The drawings are in `apps/web/public/maps/`, under a license of their own. `apps/web/scripts/map-drawings.ts`
+makes them again from tarkov.dev's.
 
 ## Presets
 

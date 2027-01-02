@@ -70,6 +70,10 @@ the OG card Functions repeated the whole fetch and join server-side, per isolate
   items, with its own floors, version and budget (40 KB gzip, 256 KB raw), and is packed. Its offers
   have no prices: the page ranks crafts by profit, which prices as old as a release would get wrong,
   so it reads them live as the Builder does.
+- **Map data is a file of its own too.** `/data/maps.json` holds every map's ways out, bosses, locks
+  and stashes in each game mode, and where quest steps are done, already placed on the map's drawing.
+  It reads the maps of all three modes, has its own floors, version and budget (36 KB gzip, 128 KB
+  raw), and is packed, with what the modes share written once.
 - **Versioned.** Every file carries `schema`. A tab holding code from an earlier deploy refuses a
   file of another version with "Game data was updated. Reload the page."
 - **Packed.** The served file names weapons and parts by position in a list instead of by
