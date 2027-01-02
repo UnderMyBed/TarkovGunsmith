@@ -17,6 +17,8 @@ import type { LivePrices } from "../prices/fetch.js";
 import { taskListItemSchema } from "../queries/tasks.js";
 import { buildQuestData, fetchQuestDocuments } from "../quest-data/generate.js";
 import type { QuestData } from "../quest-data/types.js";
+import { buildSiteData } from "../site-data/generate.js";
+import type { SiteData } from "../site-data/types.js";
 import { buildBuilderSnapshot, fetchSnapshotDocuments } from "../snapshot/generate.js";
 import { staticBuilderDataSource, type BuilderDataSource } from "../snapshot/source.js";
 import type { BuilderPrices, BuilderSnapshot } from "../snapshot/types.js";
@@ -66,6 +68,18 @@ export const fixtureMapData = fromFixtures(async (client): Promise<MapData> =>
   ),
 );
 
+/** The site data counted from the captures' other files. */
+export async function fixtureSiteData(): Promise<SiteData> {
+  const files = {
+    snapshot: (await fixtureSnapshot()).snapshot,
+    ammo: await fixtureAmmoData(),
+    quests: await fixtureQuestData(),
+    hideout: await fixtureHideoutData(),
+    maps: await fixtureMapData(),
+  };
+  return buildSiteData(files, (_, name) => name);
+}
+
 /** What the captures say every item of the hideout data costs. */
 export async function fixtureHideoutPrices(): Promise<LivePrices> {
   const { items } = (await fetchSnapshotDocuments(fixtureClient())).items;
@@ -80,7 +94,7 @@ export async function fixtureHideoutPrices(): Promise<LivePrices> {
 
 /**
  * A Builder data source over {@link fixtureSnapshot}, priced at the captures' prices, with their
- * ammo, quest, hideout and map data.
+ * ammo, quest, hideout, map and site data.
  */
 export async function fixtureBuilderData(client?: TarkovJsonClient): Promise<BuilderDataSource> {
   const { snapshot, prices } = await fixtureSnapshot(client);
@@ -92,6 +106,7 @@ export async function fixtureBuilderData(client?: TarkovJsonClient): Promise<Bui
     await fixtureHideoutData(client),
     await fixtureHideoutPrices(),
     await fixtureMapData(),
+    await fixtureSiteData(),
   );
 }
 

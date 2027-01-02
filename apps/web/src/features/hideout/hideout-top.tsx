@@ -2,7 +2,7 @@ import type { RefObject } from "react";
 import { Input } from "@tarkov/ui";
 import { PageTitle } from "../nav/page-title.js";
 import { Segments, type Segment } from "./segments.js";
-import type { HideoutPart } from "./use-hideout-board.js";
+import type { HideoutPart } from "./link.js";
 
 const PARTS: readonly Segment<HideoutPart>[] = [
   { value: "upgrades", label: "Upgrades" },

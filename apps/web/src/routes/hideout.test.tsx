@@ -17,6 +17,7 @@ import {
   DESIGN_GATE,
   DESIGN_LEVELS,
   DESIGN_LOG,
+  craft,
   logOf,
   PRICES,
 } from "../features/hideout/testing.js";
@@ -50,16 +51,16 @@ afterEach(() => {
 const setLog = (log: HideoutLog) => localStorage.setItem("tg:hideout", JSON.stringify(log));
 const stored = () => JSON.parse(localStorage.getItem("tg:hideout") ?? "null") as HideoutLog;
 
-async function open(over: Partial<BuilderDataSource> = {}) {
-  const { router } = await renderRoute("/hideout", { builderData: { ...good, ...over } });
+async function open(over: Partial<BuilderDataSource> = {}, search = "") {
+  const { router } = await renderRoute(`/hideout${search}`, { builderData: { ...good, ...over } });
   await screen.findByRole("searchbox");
   return Object.assign(userEvent.setup(), { router });
 }
 /** As the design's player, or with another hideout. */
-async function openAsPlayer(log = DESIGN_LOG, over: Partial<BuilderDataSource> = {}) {
+async function openAsPlayer(log = DESIGN_LOG, over: Partial<BuilderDataSource> = {}, search = "") {
   setTestProfile(DESIGN_GATE);
   setLog(log);
-  return open(over);
+  return open(over, search);
 }
 async function awayAndBack({ router }: Awaited<ReturnType<typeof open>>) {
   await act(() => router.navigate({ to: "/profile" }));
@@ -687,5 +688,65 @@ describe("data that doesn't load", () => {
     await renderRoute("/hideout", { builderData: { ...good, hideout } });
     expect(await screen.findByRole("button", { name: "Reload" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+});
+
+describe("from a link", () => {
+  const to = (search: Record<string, string>) => `?${new URLSearchParams(search).toString()}`;
+
+  it("opens an upgrade, and goes to its row", async () => {
+    await openAsPlayer(DESIGN_LOG, {}, to({ upgrade: "vents 3" }));
+    expect(view("Upgrades")).toHaveAttribute("aria-pressed", "true");
+    expect(details().getByRole("heading", { name: /^Vents/ })).toBeInTheDocument();
+    await waitFor(() => expect(row("upgrade-vents-3")).toHaveFocus());
+  });
+
+  it("opens one that is behind others, among all of them", async () => {
+    await openAsPlayer(DESIGN_LOG, {}, to({ upgrade: "intelligence-center 3" }));
+    expect(row("upgrade-intelligence-center-3")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("opens a craft once prices have put it in its place", async () => {
+    const { id } = craft("Bundle of wires");
+    let arrive = (_: LivePrices) => {};
+    const hideoutPrices = () => new Promise<LivePrices>((resolve) => (arrive = resolve));
+    await openAsPlayer(DESIGN_LOG, { hideoutPrices }, to({ craft: id }));
+    expect(view("Crafts")).toHaveAttribute("aria-pressed", "true");
+    expect(document.body).toHaveFocus();
+    await act(async () => {
+      arrive(LIVE);
+      await Promise.resolve();
+    });
+    const opened = () => list("Crafts").getAllByRole("button", { pressed: true });
+    await waitFor(() => expect(opened()).toHaveLength(1));
+    expect(opened()[0]!.id).toContain(id);
+    await waitFor(() => expect(opened()[0]).toHaveFocus());
+  });
+
+  it("closes that craft when it is pressed on a phone", async () => {
+    await inPhone(async () => {
+      const { id } = craft("Bundle of wires");
+      const user = await openAsPlayer(DESIGN_LOG, {}, to({ craft: id }));
+      const opened = () => list("Crafts").queryAllByRole("button", { expanded: true });
+      await waitFor(() => expect(opened()).toHaveLength(1));
+      await user.click(opened()[0]!);
+      expect(opened()).toHaveLength(0);
+    });
+  });
+
+  it("shows it before the levels are set, which are still asked for later", async () => {
+    const user = await open({}, to({ upgrade: "vents 1" }));
+    expect(details().getByRole("heading", { name: /^Vents/ })).toBeInTheDocument();
+    await awayAndBack(user);
+    expect(screen.getByRole("region", { name: "Set what you have built" })).toBeInTheDocument();
+  });
+
+  it("can be followed on the page, and opens as ever when what it names isn't there", async () => {
+    const user = await openAsPlayer(DESIGN_LOG, {}, to({ upgrade: "no-such 1" }));
+    expect(document.body).toHaveFocus();
+    await user.click(view("Crafts"));
+    await act(() => user.router.navigate({ to: "/hideout", search: { upgrade: "vents 3" } }));
+    expect(view("Upgrades")).toHaveAttribute("aria-pressed", "true");
+    expect(row("upgrade-vents-3")).toHaveAttribute("aria-pressed", "true");
   });
 });

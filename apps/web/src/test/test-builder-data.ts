@@ -37,6 +37,7 @@ export async function createTestBuilderData(client: TarkovJsonClient): Promise<B
       hideout: fail,
       hideoutPrices: fail,
       maps: fail,
+      site: fail,
     };
   }
 }

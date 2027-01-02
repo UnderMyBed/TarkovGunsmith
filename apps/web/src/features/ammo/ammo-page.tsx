@@ -7,8 +7,11 @@ import { useKeptFocus } from "../profile/use-kept-focus.js";
 import { AmmoBoard } from "./ammo-board.js";
 import { AmmoTitle } from "./ammo-title.js";
 
-/** `/ammo`: every round, by how many hits it takes to kill what the player is up against. */
-export function AmmoPage() {
+/**
+ * `/ammo`: every round, by how many hits it takes to kill what the player is up against. `caliber`
+ * is the one to show.
+ */
+export function AmmoPage({ caliber }: { caliber?: string | undefined }) {
   const { data, error, refetch } = useAmmoData();
   // "Try again" goes away when pressed, and the heading it leaves focus to with the loading.
   const [hasRetried, setHasRetried] = useState(false);
@@ -18,7 +21,7 @@ export function AmmoPage() {
     setHasRetried(true);
     void refetch();
   };
-  if (data !== undefined) return <AmmoBoard data={data} title={title} />;
+  if (data !== undefined) return <AmmoBoard data={data} caliber={caliber} title={title} />;
   return (
     <div className={PAGE}>
       <AmmoTitle ref={title} />

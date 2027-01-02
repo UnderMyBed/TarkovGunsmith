@@ -21,6 +21,7 @@ import {
   type QuestChange,
 } from "./changes.js";
 import { questDetails } from "./details.js";
+import { listWith, openLink, type QuestChoices, type QuestLink } from "./link.js";
 import {
   cutGroups,
   questGroups,
@@ -34,19 +35,10 @@ import { chosenMap, holdQuest, questMaps, type QuestHold } from "./maps.js";
 import type { QuestInput } from "./needs.js";
 import { isSearch } from "../text/search.js";
 import { setStepCount, stepCount } from "./steps.js";
-import { questView, type QuestState, type QuestView } from "./view.js";
+import { questView, type QuestView } from "./view.js";
 
 /** Where a quest's details open under its row: what `max-[62.5rem]:` matches. */
 const INLINE_DETAILS_QUERY = "not all and (min-width: 62.5rem)";
-
-const TAB_OF: Readonly<Record<QuestState, QuestTab>> = {
-  active: "yours",
-  open: "canStart",
-  maybe: "canStart",
-  locked: "locked",
-  done: "done",
-  failed: "done",
-};
 
 /** The list with the player's quests, or with ones to add. With every quest finished, those. */
 function firstTab({ yours, done, states }: QuestView): QuestTab {
@@ -54,19 +46,14 @@ function firstTab({ yours, done, states }: QuestView): QuestTab {
   return [...states.keys()].every((slug) => done.has(slug)) ? "done" : "canStart";
 }
 
-/** What the player set on the page. */
-interface Choices {
-  readonly tab: QuestTab;
-  readonly trader: string | null;
-  /** A map's slug, or `ALL_MAPS`; `null` until they pick, for the one with most to do. */
-  readonly map: string | null;
-}
-
 /** Kept for the visit, which the data source lasts for, so that other pages can be looked at. */
-const kept = new WeakMap<BuilderDataSource, Choices>();
+const kept = new WeakMap<BuilderDataSource, QuestChoices>();
 
-/** The page's state, what it shows for it, and everything a press can change. */
-export function useQuestBoard(data: QuestData) {
+/**
+ * The page's state, what it shows for it, and everything a press can change. It starts with what
+ * `link` asks for, so mount it again for another one.
+ */
+export function useQuestBoard(data: QuestData, link: QuestLink) {
   const { gate, hasProfile, profile } = usePlayerProfile();
   const { progress: log, isStored } = useQuestProgress();
   const inline = useMediaQuery(INLINE_DETAILS_QUERY);
@@ -75,16 +62,17 @@ export function useQuestBoard(data: QuestData) {
   const view = useMemo(() => questView({ book, progress, gate }), [book, progress, gate]);
 
   const visit = useBuilderData();
-  const [choices, setChoices] = useState<Choices>(
-    // Not the list: the player may be back from importing their quests.
-    () => ({ trader: null, map: null, ...kept.get(visit), tab: firstTab(view) }),
+  const [first] = useState(() =>
+    // Not the list that was kept: the player may be back from importing their quests.
+    openLink(view, link, { trader: null, map: null, ...kept.get(visit), tab: firstTab(view) }),
   );
+  const [choices, setChoices] = useState(first.choices);
   useEffect(() => void kept.set(visit, choices), [visit, choices]);
-  const choose = (change: Partial<Choices>) => setChoices((now) => ({ ...now, ...change }));
+  const choose = (change: Partial<QuestChoices>) => setChoices((now) => ({ ...now, ...change }));
   const [query, setQuery] = useState("");
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState(first.chosen);
   const [hold, setHold] = useState<QuestHold | null>(null);
-  const [showsAll, setShowsAll] = useState(false);
+  const [showsAll, setShowsAll] = useState(first.showsAll);
   const [change, setChange] = useState<{ told: QuestChange; quest: Quest } | null>(null);
 
   const tabs = useMemo(() => questTabs(view), [view]);
@@ -140,6 +128,8 @@ export function useQuestBoard(data: QuestData) {
     /** The quest whose details show. On a narrow page, only one the player opened. */
     shown,
     details: shown && questDetails(view, shown, map),
+    /** The quest the page was opened at by a link. */
+    linked: first.chosen,
     change,
     /** Whether the browser keeps the player's changes. */
     isStored,
@@ -172,16 +162,11 @@ export function useQuestBoard(data: QuestData) {
     },
     /** Shows a quest named somewhere else on the page, in the list it is in. */
     reveal: (quest: Quest) => {
-      const next = {
-        tab: TAB_OF[view.states.get(quest.slug) ?? "open"],
-        trader: trader === quest.trader ? trader : null,
-      };
-      const asked = { ...board, ...next, query: "", hold: null };
-      const first = cutGroups(questGroups(view, asked), rowLimit(view, asked)).groups;
-      choose(next);
+      const list = listWith(view, board, quest);
+      choose(list.choices);
       setQuery("");
       setHold(null);
-      setShowsAll(!first.some(({ quests }) => quests.includes(quest)));
+      setShowsAll(list.showsAll);
       setChosen(quest.slug);
     },
     add: (...quests: readonly Quest[]) => tell((input) => addQuests(input, quests), quests),

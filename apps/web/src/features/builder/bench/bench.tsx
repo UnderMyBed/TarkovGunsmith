@@ -27,6 +27,8 @@ export interface BenchProps {
   builder: UseBuilderStateResult;
   bench: BenchParts;
   spec: WeaponSpec;
+  /** Open at the Quest check, on this quest, by `normalizedName`. */
+  startQuest?: string | undefined;
   /** Open these parts as a new build called `name`. `false` when the browser won't store it. */
   onNewBuild: (attachments: Readonly<Record<string, string>>, name: string) => boolean;
 }
@@ -46,7 +48,7 @@ interface AskedSwap {
  * selected part. With room for one column only, the parts and the panel take turns: selecting a
  * part opens the panel, and leaving it comes back to that part.
  */
-export function Bench({ builder, bench, spec, onNewBuild }: BenchProps) {
+export function Bench({ builder, bench, spec, startQuest, onNewBuild }: BenchProps) {
   const questName = useQuestName();
   const narrow = useNarrowLayout();
   const boardId = useId();
@@ -63,16 +65,18 @@ export function Bench({ builder, bench, spec, onNewBuild }: BenchProps) {
   const pending = stale ? null : (asked?.swap ?? null);
 
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
-  const [view, setView] = useState<"parts" | "panel">("parts");
-  const [tab, setTab] = useState<PanelTab>("swap");
-  const [quest, setQuest] = useState<string | null>(null);
+  const { data: gunsmith } = useGunsmith();
+  const asks = useMemo(() => questsFor(gunsmith?.quests ?? [], weapon.id), [gunsmith, weapon.id]);
+  const [view, setView] = useState<"parts" | "panel">(startQuest === undefined ? "parts" : "panel");
+  const [picked, setTab] = useState<PanelTab>(startQuest === undefined ? "swap" : "quest");
+  // A link's quest may not ask for this gun, and then there is no such tab.
+  const tab = picked === "quest" && asks.length === 0 ? "swap" : picked;
+  const [quest, setQuest] = useState<string | null>(startQuest ?? null);
   const [filter, setFilter] = useState<SwapFilter>({ search: "", sort: "recoil", buyable: false });
   const [said, setSaid] = useState("");
   const [focus, setFocus] = useState<FocusTarget | null>(null);
 
   const slots = useMemo(() => visibleSlots(tree, attachments), [tree, attachments]);
-  const { data: gunsmith } = useGunsmith();
-  const asks = useMemo(() => questsFor(gunsmith?.quests ?? [], weapon.id), [gunsmith, weapon.id]);
   const titles = useMemo(() => slotTitles(slots), [slots]);
   const slot = nearestSlot(tree, attachments, selectedPath);
   const nameOf = useCallback(

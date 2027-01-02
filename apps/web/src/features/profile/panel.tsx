@@ -1,14 +1,24 @@
 import { useId, type ReactNode } from "react";
 
 /** One titled group of settings on the profile page. */
-export function Panel({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId();
+export function Panel({
+  id,
+  title,
+  children,
+}: {
+  /** For a link to this group. */
+  id?: string;
+  title: string;
+  children: ReactNode;
+}) {
+  const titleId = useId();
   return (
     <section
-      aria-labelledby={id}
-      className="flex flex-col gap-3 rounded-[var(--radius-panel)] border border-[var(--color-border)] bg-[var(--color-card)] px-4 pb-4 pt-4 sm:px-5"
+      id={id}
+      aria-labelledby={titleId}
+      className="flex scroll-mt-4 flex-col gap-3 rounded-[var(--radius-panel)] border border-[var(--color-border)] bg-[var(--color-card)] px-4 pb-4 pt-4 sm:px-5"
     >
-      <h2 id={id} className="text-lg font-semibold leading-snug">
+      <h2 id={titleId} className="text-lg font-semibold leading-snug">
         {title}
       </h2>
       {children}

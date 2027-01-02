@@ -1,0 +1,112 @@
+import { DESIGN_GATE, DESIGN_LOG } from "../src/features/hideout/testing.js";
+import { LL2_PROFILE, M4A1, M4A1_24 } from "../src/test/m4a1-24.js";
+import { DESIGN_QUEST_LOG } from "../src/test/quest-player.js";
+import { homeBlock, homeTitle, openHome } from "./home-helpers.js";
+import { ITEMS_URL } from "./hideout-helpers.js";
+import { test, expect } from "./upstream.js";
+
+/** `/`, for a player with everything, with little, with nothing, and on a first visit. */
+
+// Each test sets its own player.
+test.use({ playerProfile: "fresh" });
+
+const FULL = {
+  profile: LL2_PROFILE,
+  quests: DESIGN_QUEST_LOG,
+  hideout: DESIGN_LOG,
+  builds: [{ weaponId: M4A1, attachments: { ...M4A1_24 } }],
+};
+const KEEP = "Keep these if you find them";
+
+test("says what to do, take, keep, build and load", async ({ page }) => {
+  await openHome(page, FULL);
+  await expect(homeTitle(page)).toHaveText("Next raid: Customs");
+  await expect(page.getByText("8 of your 20 quests are here")).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main.getByRole("link", { name: /The Extortionist/ }).first()).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Take with you" })).toBeVisible();
+  await expect(homeBlock(page, KEEP)).toContainText("Graphics card");
+  await expect(homeBlock(page, "Hideout")).toContainText("Ready to build");
+  const builds = homeBlock(page, "Your builds");
+  await expect(builds.getByText(/^Load/)).toContainText("to kill");
+  await expect(builds).toContainText("₽");
+  await expect(builds).toContainText("Gunsmith - MP-133");
+  // Nothing is asked for that is there.
+  await expect(main.getByRole("link", { name: /Set your hideout/ })).toHaveCount(0);
+});
+
+test("each row opens what it names, on the map shown", async ({ page }) => {
+  await openHome(page, FULL);
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: /^Reserve/ }).click();
+  await expect(homeTitle(page)).toHaveText("Next raid: Reserve");
+  await main
+    .getByRole("link", { name: /Reserve Expert/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/quests\?quest=reserve-expert/);
+  await expect(page.getByRole("complementary", { name: "Chosen quest" })).toContainText(
+    "Reserve Expert",
+  );
+  await page.goBack();
+  // The map picked is still there.
+  await expect(homeTitle(page)).toHaveText("Next raid: Reserve");
+  await main.getByRole("link", { name: "Open the map" }).click();
+  await expect(page).toHaveURL(/\/maps\?map=reserve/);
+  await expect(page.getByRole("button", { name: /^Reserve/, pressed: true })).toBeVisible();
+  await page.goBack();
+  await homeBlock(page, "Hideout")
+    .getByRole("link", { name: /Rest Space 3/ })
+    .click();
+  await expect(page.getByRole("complementary", { name: "Details" })).toContainText(
+    "Mark level 3 built",
+  );
+});
+
+test("with quests only, asks for the rest and gives rounds to buy, without prices", async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(request.url()));
+  await openHome(page, {
+    profile: LL2_PROFILE,
+    quests: { ...DESIGN_QUEST_LOG, active: ["courtesy-visit", "big-sale"] },
+  });
+  await expect(homeTitle(page)).toHaveText(/^Next raid: /);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("link", { name: /Set your hideout/ })).toBeVisible();
+  await expect(main.getByRole("link", { name: /Build a gun/ })).toBeVisible();
+  await expect(homeBlock(page, "Best rounds you can buy now")).toContainText("to kill");
+  await expect(homeBlock(page, "Your builds")).toHaveCount(0);
+  expect(asked.filter((url) => url.startsWith(ITEMS_URL))).toEqual([]);
+  expect(asked.filter((url) => url.includes("builder-snapshot"))).toEqual([]);
+});
+
+test("a first visit sets a level and traders, and then says how to go on", async ({ page }) => {
+  await openHome(page, {});
+  await expect(homeTitle(page)).toHaveText("Know what to do next in Tarkov");
+  const main = page.getByRole("main");
+  await main.getByRole("textbox", { name: "Your level" }).fill("26");
+  await main.getByRole("radio", { name: "LL2" }).click();
+  await main.getByRole("button", { name: "Save" }).click();
+  await expect(homeTitle(page)).toHaveText("What are you working on?");
+  await expect(homeTitle(page)).toBeFocused();
+  await expect(page.getByRole("banner")).toContainText("Level 26");
+  await page.reload();
+  await expect(homeTitle(page)).toHaveText("What are you working on?");
+  await main.getByRole("link", { name: /^Customs/ }).click();
+  await expect(page).toHaveURL(/\/maps\?map=customs/);
+});
+
+test("one file that doesn't load leaves the other blocks", async ({ page }) => {
+  let fails = true;
+  await page.route("**/data/hideout*.json", (route) => (fails ? route.abort() : route.fallback()));
+  await openHome(page, { ...FULL, profile: DESIGN_GATE });
+  await expect(homeTitle(page)).toHaveText("Next raid: Customs");
+  const hideout = homeBlock(page, "Hideout");
+  await expect(hideout).toContainText("This didn’t load", { timeout: 15_000 });
+  await expect(homeBlock(page, KEEP)).toContainText("Graphics card");
+  fails = false;
+  await hideout.getByRole("button", { name: "Try again" }).click();
+  await expect(hideout).toContainText("Ready to build");
+});

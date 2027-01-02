@@ -1,5 +1,11 @@
 import { readFileSync } from "node:fs";
-import { parseAmmoData, parseHideoutData, parseMapData, parseQuestData } from "@tarkov/data";
+import {
+  parseAmmoData,
+  parseHideoutData,
+  parseMapData,
+  parseQuestData,
+  parseSiteData,
+} from "@tarkov/data";
 import { test, expect } from "./upstream.js";
 import { fixtureItemCount, fixtureQuestCount, fixtureStationCount } from "./upstream-fixtures.js";
 import { openShared, problems, sharedNames, startBuild } from "./builder-helpers.js";
@@ -63,6 +69,21 @@ test.describe("Builder snapshot", () => {
     for (const { image } of customs.drawing!.floors) {
       if (image !== null) expect((await request.get(`/maps/${image}`)).status()).toBe(200);
     }
+  });
+
+  test("is served with the site's numbers, counted from those files", async ({ request }) => {
+    const response = await request.get("/data/site.json");
+    expect(response.status()).toBe(200);
+    const data = parseSiteData(await response.json());
+    expect(data).toMatchObject({ source: "fixtures", dataAsOf: SNAPSHOT.dataAsOf });
+    expect(data.counts).toMatchObject({
+      rounds: fixtureItemCount("ItemPropertiesAmmo") - 1,
+      quests: fixtureQuestCount(),
+      stations: fixtureStationCount(),
+      maps: 14,
+    });
+    const streets = { slug: "streets-of-tarkov", name: "Streets of Tarkov", shortName: "Streets" };
+    expect(data.maps).toContainEqual(streets);
   });
 
   test("says when its data was taken and asks upstream for prices only", async ({ page }) => {

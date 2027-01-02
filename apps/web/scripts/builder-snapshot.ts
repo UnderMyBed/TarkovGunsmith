@@ -12,6 +12,8 @@
  *                               SPA loads it for the Hideout page.
  *   - `maps.json`             — every map's ways out, bosses and locks in each mode, and where
  *                               quest steps are done; the SPA loads it for the Maps page.
+ *   - `site.json`             — how many of each the files above hold, and the maps' names; the
+ *                               SPA loads it for the home page.
  *
  * `TARKOV_SNAPSHOT_SOURCE` picks the documents:
  *
@@ -39,6 +41,7 @@ import {
   buildHideoutData,
   buildMapData,
   buildQuestData,
+  buildSiteData,
   createTarkovClient,
   fetchMapDocuments,
   fetchQuestDocuments,
@@ -57,6 +60,7 @@ import {
   type TranslatingClient,
 } from "@tarkov/data";
 import { upstreamFixtureBody } from "../e2e/upstream-fixtures.js";
+import { shortName } from "../src/features/quests/book.js";
 import { createRetryingFetch } from "./upstream-fetch.js";
 
 const UPSTREAM = "https://json.tarkov.dev";
@@ -141,6 +145,7 @@ async function main(): Promise<void> {
   const questSize = write("quests.json", packQuestData(quests));
   const hideoutSize = write("hideout.json", packHideoutData(hideout));
   const mapSize = write("maps.json", packMapData(maps));
+  write("site.json", buildSiteData({ snapshot, ammo, quests, hideout, maps }, shortName));
   process.stdout.write(
     `  ${snapshot.weapons.length} weapons, ${snapshot.parts.length} parts, ` +
       `${ammo.rounds.length} rounds, ${quests.quests.length} quests, ` +

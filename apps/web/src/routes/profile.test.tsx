@@ -114,6 +114,13 @@ describe("the profile", () => {
     expect(screen.getByRole("link", { name: "Level 27, traders LL2 to LL4" })).toBeInTheDocument();
   });
 
+  it("has the import where a link to it scrolls", async () => {
+    await open();
+    expect(document.getElementById("tarkovtracker")).toBe(
+      screen.getByRole("region", { name: "Import from TarkovTracker" }),
+    );
+  });
+
   it("takes a typed level, keeps it in range, and puts it back when left blank", async () => {
     setTestProfile(LL2_PROFILE);
     const user = await open();

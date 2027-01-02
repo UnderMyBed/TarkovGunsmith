@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { staticBuilderDataSource, type BuilderDataSource } from "@tarkov/data";
 import { fittedParts, statOf } from "../../../test/build-page.js";
 import { capturedBuilderData } from "../../../test/captured-data.js";
+import { stubMatchMedia } from "../../../test/match-media.js";
 import { LL2_PROFILE, M4A1, M4A1_24 } from "../../../test/m4a1-24.js";
 import { renderRoute } from "../../../test/render-route.js";
 import type { Bought } from "../buy/buy-plan.js";
@@ -208,5 +209,25 @@ describe("the Quest check", () => {
     await renderRoute(saveTestBuild({ weaponId: pm.id }, "pm"), { builderData });
     expect(await screen.findByRole("tab", { name: "Buy list" })).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Quest" })).not.toBeInTheDocument();
+  });
+
+  it("opens from a link that names the quest, also where the parts and panel take turns", async () => {
+    const media = stubMatchMedia(true);
+    try {
+      await renderRoute("/builds/mine?quest=gunsmith-master-part-9", { builderData });
+      expect(
+        await screen.findByRole("heading", { name: "Gunsmith Master - Part 9" }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "Quest", selected: true })).toBeInTheDocument();
+    } finally {
+      media.restore();
+    }
+  });
+
+  it("opens as usual from a link whose quest doesn't ask for this gun", async () => {
+    const pm = "5448bd6b4bdc2dfc2f8b4569";
+    const path = saveTestBuild({ weaponId: pm }, "pm");
+    await renderRoute(`${path}?quest=gunsmith-m4a1-usec`, { builderData });
+    expect(await screen.findByRole("tab", { name: "Swap part", selected: true })).toBeVisible();
   });
 });

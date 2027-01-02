@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { craftGroups } from "./craft-groups.js";
-import { findRow, isChosen, rowId } from "./choice.js";
+import { findRow, isChosen, regrouped, rowId } from "./choice.js";
 import { upgradeGroups } from "./groups.js";
 import { craft, see } from "./testing.js";
 
@@ -36,4 +36,20 @@ it("opens a craft in the group it was pressed in", () => {
   const item = { kind: "item", key: "x", need: "x:fir" } as const;
   expect(isChosen(item, "items", { kind: "item", key: "x" })).toBe(true);
   expect(isChosen(null, "items", { kind: "item", key: "x" })).toBe(false);
+});
+
+it("keeps a craft open when it changes groups, and where it is while it has not", () => {
+  const groups = craftGroups(see(), { seconds: 28_800, station: null, query: "" });
+  const { id: key } = craft("Bundle of wires");
+  const first = findRow(groups, { kind: "craft", key })!.group;
+  const chosen = { kind: "craft", key, group: "" } as const;
+  expect(regrouped(groups, chosen)).toEqual({ ...chosen, group: first });
+  for (const { id: group, entries } of groups) {
+    if (entries.some((entry) => entry.key === key)) {
+      expect(regrouped(groups, { ...chosen, group })).toEqual({ ...chosen, group });
+    }
+  }
+  expect(regrouped([], chosen)).toBe(chosen);
+  const upgrade = { kind: "upgrade", key: "vents 3" } as const;
+  expect(regrouped(groups, upgrade)).toBe(upgrade);
 });

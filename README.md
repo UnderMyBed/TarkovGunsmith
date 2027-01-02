@@ -12,6 +12,7 @@
 
 ## What it does
 
+- **Home (`/`)** — your next raid and what to take, what to keep if you find it, what to build in the hideout, and what each of your builds costs and should be loaded with.
 - **Weapon builder (`/builds`)** — pick a gun, fit parts that go on it, and see what each one changes before you fit it. Your builds are kept in your browser.
 - **Ammo (`/ammo`)** — pick a gun and the armor you're up against, and see the best round you can buy now and what to work toward.
 - **Quests (`/quests`)** — add the quests you have, pick a map, and see what to do there, what to take and what to keep if you find it.
@@ -27,7 +28,7 @@
 
 Open **[https://tarkov-gunsmith-web.pages.dev](https://tarkov-gunsmith-web.pages.dev)** — no login, no install.
 
-Start at `/builds`: pick a gun and start swapping parts.
+Set your level and traders on the first page, or start at `/builds`: pick a gun and start swapping parts.
 
 ## Run it locally
 

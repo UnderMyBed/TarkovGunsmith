@@ -10,7 +10,7 @@ import {
   type BuilderDataSource,
 } from "@tarkov/data";
 import * as evaluate from "../features/ammo/evaluate.js";
-import { C556, profileAt } from "../test/ammo.js";
+import { C12, C556, profileAt } from "../test/ammo.js";
 import { capturedAmmoData, capturedBuilderData } from "../test/captured-data.js";
 import { stubMatchMedia } from "../test/match-media.js";
 import { LL2_PROFILE, M4A1, M4A1_24 } from "../test/m4a1-24.js";
@@ -87,6 +87,39 @@ describe("what it opens on", () => {
     await open();
     const chips = within(screen.getByRole("group", { name: "Shooting" })).getAllByRole("button");
     expect(chips.map((chip) => chip.textContent)).toEqual(["PM 9x18"]);
+  });
+});
+
+describe("a link to a caliber", () => {
+  const openAt = async (path: string) => {
+    const { router } = await renderRoute(path, { builderData: sourceOf(data) });
+    await screen.findByRole("searchbox", { name: "Search all rounds" });
+    return Object.assign(userEvent.setup(), { router });
+  };
+
+  it("shows it, over the gun of a build and what was kept", async () => {
+    saveTestBuild({ weaponId: PM }, "pm");
+    const user = await openAt(`/ammo?caliber=${C12}`);
+    expect(caliber().selectedOptions[0]).toHaveTextContent("12 gauge");
+    await user.selectOptions(caliber(), C556);
+    expect(caliber()).toHaveValue(C556);
+    await act(() => user.router.navigate({ to: "/profile" }));
+    await act(() => user.router.navigate({ to: "/ammo", search: { caliber: C12 } }));
+    await screen.findByRole("searchbox", { name: "Search all rounds" });
+    expect(caliber()).toHaveValue(C12);
+  });
+
+  it("is followed while the page is open, and ends a search", async () => {
+    const user = await openAt("/ammo");
+    await user.type(screen.getByRole("searchbox"), "ps");
+    await act(() => user.router.navigate({ to: "/ammo", search: { caliber: C12 } }));
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(caliber()).toHaveValue(C12);
+  });
+
+  it("opens as usual on a caliber it doesn't know", async () => {
+    await openAt("/ammo?caliber=gone");
+    expect(caliber()).toHaveValue(C556);
   });
 });
 

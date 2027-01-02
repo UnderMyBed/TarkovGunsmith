@@ -33,13 +33,15 @@ function useCardFocus({ card, camera }: MapBoardState): void {
 export function MapBoardView({
   data,
   quests,
+  link,
   title,
 }: {
   data: MapData;
   quests: QuestData;
+  link: string | undefined;
   title: RefObject<HTMLHeadingElement | null>;
 }) {
-  const board = useMapBoard(data, quests);
+  const board = useMapBoard(data, quests, link);
   useCardFocus(board);
   const { map, tab } = board;
   const { drawing } = map;
