@@ -13,7 +13,7 @@ const group = (over: Partial<RawBoss> = {}): RawBoss => ({
   ...over,
 });
 const bosses = (groups: readonly RawBoss[], slug = "customs") =>
-  readBosses({ slug, groups, mobName: (id) => id, project: projector(slug) });
+  readBosses({ slug, groups, minutes: 50, mobName: (id) => id, project: projector(slug) });
 
 describe("readBosses", () => {
   it("combines the chances of groups with one name", () => {
@@ -51,9 +51,13 @@ describe("readBosses", () => {
   });
 
   it("says when some come later, without a chance", () => {
-    expect(bosses([group({ spawnTime: 9999 })])).toMatchObject([
-      { chance: 0, called: null, later: true },
-    ]);
+    // At the end of a raid of 50 minutes, and after it.
+    for (const spawnTime of [3000, 5790, 9999]) {
+      expect(bosses([group({ spawnTime })])).toMatchObject([
+        { chance: 0, called: null, later: true },
+      ]);
+    }
+    expect(bosses([group({ spawnTime: 2999 })])).toMatchObject([{ chance: 50, later: false }]);
   });
 
   it("takes soldiers of one kind together, and leaves followers out", () => {
@@ -82,6 +86,14 @@ describe("readBosses", () => {
       }),
     ]);
     expect(raiders!.places.map((place) => place.name)).toEqual(["Dorms", null, null, null]);
+  });
+
+  it("leaves out the name of a place that is the boss's own", () => {
+    const at = (name: string) => ({ name, chance: 1, positions: [here] });
+    const placesOf = (mob: string, name: string) =>
+      bosses([group({ mob, spawnLocations: [at(name), at("Dorms")] })])[0]!.places;
+    expect(placesOf("Tagilla", "Tagilla").map(({ name }) => name)).toEqual([null, "Dorms"]);
+    expect(placesOf("Raider", "Raider").map(({ name }) => name)).toEqual([null, "Dorms"]);
   });
 
   it("marks the position nearest a place's middle", () => {

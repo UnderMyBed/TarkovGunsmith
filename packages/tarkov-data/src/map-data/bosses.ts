@@ -22,9 +22,6 @@ const NAMES: Readonly<Record<string, string>> = {
 const nameFor = (name: string, slug: string): string =>
   name === "Knight" && slug === "icebreaker" ? name : (NAMES[name] ?? name);
 
-/** Upstream's time for a group that comes at a moment it doesn't know. */
-const SOME_TIME = 9999;
-
 /** A name for the game's own use: "BotZonePmc1", "Concordia_1", "RedHouse". */
 const INTERNAL = /\d|_|^[A-Z][a-z]+[A-Z]/;
 
@@ -50,19 +47,24 @@ interface Found {
   readonly called: number[];
   later: boolean;
   /** By upstream's name of the place. */
-  readonly places: Map<string, { readonly spot: MapSpot; readonly chances: number[] }>;
+  readonly places: Map<
+    string,
+    { readonly name: string | null; readonly spot: MapSpot; readonly chances: number[] }
+  >;
 }
 
 interface BossSources {
   readonly slug: string;
   readonly groups: readonly RawBoss[];
+  /** How long a raid is, in minutes. */
+  readonly minutes: number;
   /** A mob's translated name, by id. */
   readonly mobName: (id: string, at: string) => string;
   readonly project: Projector;
 }
 
 /** The bosses of a map in one mode, in upstream's order. Their followers are left out. */
-export function readBosses({ slug, groups, mobName, project }: BossSources): MapBoss[] {
+export function readBosses({ slug, groups, minutes, mobName, project }: BossSources): MapBoss[] {
   const bosses = new Map<string, Found>();
   for (const group of groups) {
     const upstream = mobName(group.mob, `maps/${slug}/bosses`);
@@ -77,13 +79,16 @@ export function readBosses({ slug, groups, mobName, project }: BossSources): Map
     bosses.set(name, boss);
 
     const isCalled = Boolean(group.spawnTrigger);
-    const isLater = !isCalled && group.spawnTime >= SOME_TIME;
+    // Past the raid's end is upstream's way to say that it doesn't know when.
+    const isLater = !isCalled && group.spawnTime >= minutes * 60;
     if (isLater) boss.later = true;
     else (isCalled ? boss.called : boss.chances).push(group.spawnChance);
 
     for (const { name: where, chance, positions } of group.spawnLocations) {
       if (!positions?.length || where === ANYWHERE) continue;
+      const isNamed = !INTERNAL.test(where) && where !== upstream && where !== name;
       const place = boss.places.get(where) ?? {
+        name: isNamed ? where : null,
         spot: project.spot(middle(positions)),
         chances: [],
       };
@@ -96,10 +101,10 @@ export function readBosses({ slug, groups, mobName, project }: BossSources): Map
     chance: anyOf(chances),
     called: called.length > 0 ? [percent(Math.min(...called)), percent(Math.max(...called))] : null,
     later,
-    places: [...places].map(([where, place]) => ({
-      name: INTERNAL.test(where) ? null : where,
-      ...place.spot,
-      chance: anyOf(place.chances),
+    places: [...places.values()].map(({ name: where, spot, chances: there }) => ({
+      name: where,
+      ...spot,
+      chance: anyOf(there),
     })),
   }));
 }

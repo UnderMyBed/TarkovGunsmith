@@ -8189,7 +8189,8 @@
               "spawnTrigger": null,
               "spawnLocations": []
             }
-          ]
+          ],
+          "raidDuration": 25
         },
         "5b0fc42d86f7744a585f9105": {
           "id": "5b0fc42d86f7744a585f9105",

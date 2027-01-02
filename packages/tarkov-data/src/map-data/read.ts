@@ -42,6 +42,7 @@ export async function fetchMapDocuments(
 
 const position = z.object({ x: z.number(), y: z.number(), z: z.number() });
 const chance = z.number().min(0).max(1);
+const minutes = z.number().int().positive();
 const ids = z.array(z.string());
 
 /** What is read of every map, also of one that is only another version. */
@@ -65,10 +66,11 @@ const bosses = z.array(
 export type RawBoss = z.infer<typeof bosses>[number];
 
 /** Night-time Factory, of which only the bosses are read. */
-export const nightMapSchema = z.object({ bosses });
+export const nightMapSchema = z.object({ raidDuration: minutes, bosses });
+export type RawNight = z.infer<typeof nightMapSchema>;
 
 export const mapSchema = mapHeadSchema.extend({
-  raidDuration: z.number().int().positive(),
+  raidDuration: minutes,
   players: z.string().nullable(),
   accessKeys: ids,
   extracts: z.array(

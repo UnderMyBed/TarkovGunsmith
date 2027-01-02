@@ -26,6 +26,7 @@ import {
   type MapDocuments,
   type ModeDocument,
   type RawMap,
+  type RawNight,
 } from "./read.js";
 import {
   GAME_MODES,
@@ -77,10 +78,10 @@ function modeReader(mode: GameMode, { document, texts }: ModeDocument, fail: Fai
       const raw = rawOf(SHOWN_AS[slug] ?? slug);
       return raw === undefined ? null : read(mapSchema, raw, `maps/${mode}/${slug}`, fail);
     },
-    nightBosses: (slug: string) => {
+    night: (slug: string): RawNight | null => {
       const raw = NIGHT[slug] === undefined ? undefined : rawOf(NIGHT[slug]);
       if (raw === undefined) return null;
-      return read(nightMapSchema, raw, `maps/${mode}/${NIGHT[slug]}`, fail)?.bosses ?? null;
+      return read(nightMapSchema, raw, `maps/${mode}/${NIGHT[slug]}`, fail);
     },
   };
 }
@@ -181,9 +182,9 @@ export function buildMapData(
       if (raw === null) {
         return { access: [], exits: [], bosses: [], nightBosses: null, locks: [] };
       }
-      const night = reader.nightBosses(slug);
-      const bossesOf = (groups: RawMap["bosses"]) =>
-        readBosses({ slug, groups, mobName: reader.mobName, project });
+      const night = reader.night(slug);
+      const bossesOf = ({ bosses: groups, raidDuration: minutes }: RawNight) =>
+        readBosses({ slug, groups, minutes, mobName: reader.mobName, project });
       return {
         access: raw.accessKeys.flatMap((id) => {
           if (items[id] !== undefined) return [itemName(id, at)];
@@ -196,7 +197,7 @@ export function buildMapData(
           pvp: { raw: pvp, texts },
           noted: (exit) => noted.add(`${slug}: ${exit}`),
         }),
-        bosses: bossesOf(raw.bosses),
+        bosses: bossesOf(raw),
         nightBosses: night && bossesOf(night),
         locks: readLocks(raw, project, itemName, at),
       };
