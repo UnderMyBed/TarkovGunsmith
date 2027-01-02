@@ -1,6 +1,6 @@
 import type { HideoutCraft } from "@tarkov/data";
 import { textSearch, fold } from "../text/search.js";
-import { isEventStation, type Upgrade } from "./book.js";
+import { isEventStation, upgradeKey, type Upgrade } from "./book.js";
 import { itemName, type HideoutView } from "./needs.js";
 import { levelOf, type HideoutPlayer } from "./player.js";
 import {
@@ -98,11 +98,22 @@ export function upgradeGroups(view: HideoutPlayer, scope: Scope): readonly ListG
   ]);
 }
 
-/** What a search finds on the Upgrades view: stations at their next level, and items. */
+/** The station's name and the level in a search for one upgrade: "vents 3" or "vents level 3". */
+function askedLevel(query: string) {
+  const [, name = "", level] = /^(.+?) ?(?:level)? ?(\d+)$/.exec(fold(query)) ?? [];
+  const search = textSearch(name);
+  return search === null ? null : { search, level: Number(level) };
+}
+
+/**
+ * What a search finds on the Upgrades view: stations at their next level or the one it asks for, and
+ * items.
+ */
 export function searchGroups(view: HideoutView, query: string): readonly ListGroup[] {
   const search = textSearch(query);
   if (search === null) return [];
   const { book, allNeeds, questNeeds } = view;
+  const asked = askedLevel(query);
   const finds = (name: string) => search.holds(fold(name));
   const next = new Map([...finished(view), ...nextLevels(view)].map((one) => [one.station, one]));
   const items = new Set([...[...allNeeds.values()].map(({ item }) => item), ...questNeeds.keys()]);
@@ -115,8 +126,12 @@ export function searchGroups(view: HideoutView, query: string): readonly ListGro
       "stations",
       "Stations",
       book.data.stations.flatMap((station) => {
-        const upgrade = next.get(station);
-        return upgrade !== undefined && finds(station.name) ? [upgradeEntry(upgrade)] : [];
+        const name = fold(station.name);
+        const isAsked = asked !== null && asked.search.holds(name);
+        const upgrade = isAsked
+          ? book.upgrades.get(upgradeKey(station.slug, asked.level))
+          : search.holds(name) && next.get(station);
+        return upgrade ? [upgradeEntry(upgrade)] : [];
       }),
     ),
     group(

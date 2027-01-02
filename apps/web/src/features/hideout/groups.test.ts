@@ -135,6 +135,17 @@ describe("a search", () => {
     ]);
   });
 
+  it("finds the level asked for, as upgrades are named here and in the game", () => {
+    expect(found("bitcoin farm 3")).toEqual([["Stations", "bitcoin-farm 3"]]);
+    for (const query of ["vents 3", "Vents level 3", "vents3"]) {
+      expect(found(query), query).toEqual([["Stations", "vents 3"]]);
+    }
+    // Built already, and one there isn't.
+    expect(found("vents 1")).toEqual([["Stations", "vents 1"]]);
+    expect(found("vents 7")).toEqual([]);
+    expect(found("level 3")).toEqual([]);
+  });
+
   it("finds an item only a quest needs", () => {
     const quests = [{ slug: "q", name: "Special Equipment", count: 2 }];
     const questNeeds = new Map([["x", { item: "x", name: "Virtex processor", count: 2, quests }]]);
