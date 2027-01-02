@@ -6,6 +6,7 @@ import {
   setPlayerProfile,
   setQuestProgress,
   useBuilderSnapshot,
+  useHideoutLog,
   usePlayerProfile,
   useQuestProgress,
   type LoyaltyLevel,
@@ -16,6 +17,7 @@ import { traderLabel } from "../builder/where-to-get.js";
 import { dataDate } from "../nav/data-date.js";
 import { PAGE } from "../nav/page.js";
 import { BackupCard } from "./backup-card.js";
+import { levelsText } from "./backup-text.js";
 import { NotSavedNotice } from "./not-saved-notice.js";
 import { Panel, Setting } from "./panel.js";
 import { QuestList } from "./quest-list.js";
@@ -55,6 +57,7 @@ const set = (change: Partial<PlayerProfile>) =>
 export function ProfilePage() {
   const { profile, hasProfile } = usePlayerProfile();
   const { progress } = useQuestProgress();
+  const { log: hideout, hasLog: hasHideout } = useHideoutLog();
   const dataAsOf = useBuilderSnapshot().data?.dataAsOf;
   const settings = useKeptFocus<HTMLDivElement>(String(hasProfile));
   return (
@@ -160,6 +163,15 @@ export function ProfilePage() {
                 value={hasProfile ? (profile.mode === "advanced" ? "yes" : "no") : null}
                 onChange={(answer) => set({ mode: answer === "yes" ? "advanced" : "basic" })}
               />
+            </Setting>
+            <Setting label="Hideout">
+              {/* A plain link until the route tree has the page. */}
+              <a
+                href="/hideout"
+                className="text-sm text-[var(--color-primary-text)] underline underline-offset-2 max-sm:-my-3 max-sm:py-3"
+              >
+                {hasHideout ? levelsText(hideout) : "Set your station levels"}
+              </a>
             </Setting>
           </Panel>
           <TarkovTrackerCard />

@@ -124,6 +124,95 @@ test.describe("your quests", () => {
   });
 });
 
+/** Real stations and items, with one of each the data doesn't have. */
+const HIDEOUT = {
+  version: 1,
+  levels: { generator: 2, security: 1, vents: 1, "a-station-no-data-has": 1 },
+  items: { "5c06779c86f77426e00dd782": 6, "5d1b2fa286f77425227d1674:fir": 2, "an-old-item": 1 },
+};
+async function setHideout(page: Page): Promise<void> {
+  await page.goto("/profile", { waitUntil: "networkidle" });
+  await page.evaluate((log) => localStorage.setItem("tg:hideout", log), JSON.stringify(HIDEOUT));
+  await page.reload({ waitUntil: "networkidle" });
+}
+
+test.describe("your hideout", () => {
+  test("is linked to, and goes with the profile, which says so first", async ({ page }) => {
+    await setHideout(page);
+    await expect(page.getByRole("link", { name: "5 station levels built" })).toHaveAttribute(
+      "href",
+      "/hideout",
+    );
+    await expect(page.getByRole("button", { name: "Remove my hideout" })).toBeVisible();
+    await page.getByRole("button", { name: "Every trader at LL2" }).click();
+    await page.reload({ waitUntil: "networkidle" });
+    expect(await entry(page, "tg:hideout")).toEqual(HIDEOUT);
+
+    await page.getByRole("button", { name: "Remove my profile" }).click();
+    await expect(page.getByRole("alert")).toContainText("your hideout");
+    await page.getByRole("alert").getByRole("button", { name: "Remove my profile" }).click();
+    await expect(page.getByText("Your profile, quests and hideout were removed.")).toBeVisible();
+    expect(await entry(page, "tg:hideout")).toBeNull();
+  });
+
+  test("goes to another browser in a backup file, which asks before replacing one there", async ({
+    page,
+    browser,
+  }) => {
+    await setHideout(page);
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Save a backup file" }).click();
+    const file = await (await download).path();
+    await expect(page.getByText("Saved your hideout.")).toBeVisible();
+
+    const context = await browser.newContext();
+    try {
+      const elsewhere = await context.newPage();
+      const escaped = await installUpstreamBoundary(elsewhere, "fresh");
+      await elsewhere.goto("/profile", { waitUntil: "networkidle" });
+      await elsewhere.getByLabel("Backup file").setInputFiles(file);
+      await expect(elsewhere.getByText("Loaded your hideout.")).toBeVisible();
+      expect(await entry(elsewhere, "tg:hideout")).toEqual(HIDEOUT);
+
+      const theirs = { version: 1, levels: { heating: 1 }, items: {} };
+      await elsewhere.evaluate(
+        (log) => localStorage.setItem("tg:hideout", log),
+        JSON.stringify(theirs),
+      );
+      await elsewhere.reload({ waitUntil: "networkidle" });
+      await elsewhere.getByLabel("Backup file").setInputFiles(file);
+      await expect(elsewhere.getByRole("alert")).toContainText(
+        "5 station levels built and 9 items put aside",
+      );
+      expect(await entry(elsewhere, "tg:hideout")).toEqual(theirs);
+      await elsewhere.getByRole("button", { name: "Use the file’s hideout" }).click();
+      await expect(elsewhere.getByRole("link", { name: "5 station levels built" })).toBeVisible();
+      expect(await entry(elsewhere, "tg:hideout")).toEqual(HIDEOUT);
+      expectNoLiveThirdParty(escaped);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("never reaches a share link, even one with the profile in it", async ({ page }) => {
+    await setHideout(page);
+    await page.getByRole("button", { name: "Every trader at LL4" }).click();
+    let sent = "";
+    await page.route("**/api/builds", (route) => {
+      sent = route.request().postData() ?? "";
+      return route.fulfill({ status: 201, json: { id: "abcd2345", url: "" } });
+    });
+    await startBuild(page);
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    await page.getByRole("dialog").getByRole("checkbox").check();
+    await page.keyboard.press("Escape");
+    await shareBuild(page);
+    expect(JSON.parse(sent)).toHaveProperty("profileSnapshot.level");
+    const own = [...Object.keys(HIDEOUT.levels), ...Object.keys(HIDEOUT.items), "hideout"];
+    for (const text of own) expect(sent).not.toContain(text);
+  });
+});
+
 test.describe("your profile", () => {
   test("starts from one press, is changed setting by setting, and survives a reload", async ({
     page,

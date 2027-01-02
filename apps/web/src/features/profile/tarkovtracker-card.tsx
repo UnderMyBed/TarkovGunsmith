@@ -1,17 +1,26 @@
 import { useId, useState, type ReactNode } from "react";
 import {
+  mergeHideout,
   mergeImport,
+  readHideoutLog,
   readPlayerProfile,
   readQuestProgress,
+  setHideoutLog,
   setPlayerProfile,
   setQuestProgress,
   useQuestData,
+  type ImportedHideout,
   type ImportedProgress,
   type SyncCause,
 } from "@tarkov/data";
 import { Button, Input } from "@tarkov/ui";
-import { useTarkovTrackerSync, type SyncErrorKind } from "./useTarkovTrackerSync.js";
+import {
+  useTarkovTrackerSync,
+  type SyncErrorKind,
+  type SyncState,
+} from "./useTarkovTrackerSync.js";
 import { Panel } from "./panel.js";
+import { useHideoutData } from "./use-hideout-data.js";
 import { useKeptFocus } from "./use-kept-focus.js";
 
 const ERRORS: Record<SyncErrorKind, string> = {
@@ -25,27 +34,59 @@ const ERRORS: Record<SyncErrorKind, string> = {
 };
 
 /** Adds an import to the player's progress as it is stored now, whenever it was asked for. */
-function applyImport(imported: ImportedProgress, cause: SyncCause): void {
+function applyImport(
+  imported: ImportedProgress,
+  cause: SyncCause,
+  hideout: ImportedHideout | null,
+): void {
   const { profile, hasProfile } = readPlayerProfile();
   const { level, flea } = imported;
   // The first import is also what sets the profile, checked against the quests it brings.
   const mode = cause === "connect" || !hasProfile ? "advanced" : profile.mode;
   setPlayerProfile({ ...profile, level, flea, mode });
   setQuestProgress(mergeImport(readQuestProgress().progress, imported));
+  if (hideout !== null) setHideoutLog(mergeHideout(readHideoutLog().log, hideout));
+}
+
+type Synced = Extract<SyncState, { state: "synced" }>;
+
+/** What an import brought, as sentences. */
+function importedText(synced: Synced): string {
+  const { playerLevel, doneCount, questCount, startedCount, failedCount } = synced;
+  const rest =
+    failedCount === 0
+      ? ` and ${startedCount} in progress`
+      : `, ${startedCount} in progress and ${failedCount} failed`;
+  return `Imported: level ${playerLevel}, ${doneCount} of ${questCount} quests finished${rest}.${hideoutText(synced.hideout)}`;
+}
+
+function hideoutText(hideout: Synced["hideout"]): string {
+  if (hideout === "none") return "";
+  if (hideout === "failed") {
+    return " Our hideout data didn’t load, so your hideout wasn’t imported. Reload the page and import again.";
+  }
+  const { stations, items } = hideout;
+  if (stations > 0) {
+    return ` Your hideout levels came in too: ${stations} ${stations === 1 ? "station" : "stations"} built.`;
+  }
+  return items ? " Your hideout’s item counts came in too." : "";
 }
 
 /**
- * Brings the player's level, faction and quests over from TarkovTracker. Importing again catches
+ * Brings the player's level, faction, quests and hideout over from TarkovTracker. Importing again catches
  * up with it, and keeps what the player has done here.
  */
 export function TarkovTrackerCard() {
-  // The quest data is a large file, so it's loaded beside the first import and not with the page.
+  // Both are large files, so they're loaded beside the first import and not with the page.
   const [asked, setAsked] = useState(false);
   const { data, error } = useQuestData({ enabled: asked });
+  const hideout = useHideoutData({ enabled: asked });
   const sync = useTarkovTrackerSync({
     onImport: applyImport,
     quests: data?.quests,
     questsError: error,
+    stations: hideout.data?.stations,
+    stationsError: hideout.error,
   });
   const connect = (token: string) => {
     setAsked(true);
@@ -60,19 +101,14 @@ export function TarkovTrackerCard() {
   return (
     <Panel title="Import from TarkovTracker">
       <p className="text-sm text-[var(--color-foreground-2)]">
-        Paste a read-only token to bring in your level, faction and quests. Quests you&apos;ve
-        finished here stay finished, unless TarkovTracker has them failed. Trader levels aren&apos;t
-        in it, so set those yourself.
+        Paste a read-only token to bring in your level, faction, quests and hideout. Quests
+        you&apos;ve finished here stay finished, unless TarkovTracker has them failed, and nothing
+        in your hideout goes down. Trader levels aren&apos;t in it, so set those yourself.
       </p>
       <div ref={rest} tabIndex={-1} className="flex flex-col gap-3 outline-none">
         {/* Always here, so what it comes to say is announced. */}
         <p role="status" className="text-sm empty:hidden">
-          {detail.state === "synced" &&
-            `Imported: level ${detail.playerLevel}, ${detail.doneCount} of ${detail.questCount} quests finished${
-              detail.failedCount === 0
-                ? ` and ${detail.startedCount} in progress`
-                : `, ${detail.startedCount} in progress and ${detail.failedCount} failed`
-            }.`}
+          {detail.state === "synced" && importedText(detail)}
           {detail.state === "connected" &&
             "Your token is saved in this browser. Import again to catch up with your progress."}
         </p>
