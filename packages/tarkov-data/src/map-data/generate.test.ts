@@ -118,6 +118,14 @@ describe("buildMapData over the captured documents", () => {
     ]);
   });
 
+  it("leaves out a switch that upstream lists but has no record of", async () => {
+    const data = await build(({ raw }) => {
+      const exits = raw("the-lab").extracts.filter((exit) => exit.switches.length === 1);
+      for (const exit of exits) exit.switches.push("gone");
+    });
+    expect(exitsOf(data, "the-lab")).toEqual(exitsOf(await build(), "the-lab"));
+  });
+
   it("stops at switches that activate each other", async () => {
     const data = await build(({ raw }) => {
       const [a, b] = raw("reserve").switches.filter((one) => one.activatedBy !== false);
@@ -274,6 +282,87 @@ describe("buildMapData over documents that changed", () => {
     });
     expect(keyless.warnings).toEqual([]);
     expect(spots(keyless.data)).toBe(before - 1);
+  });
+
+  it("fails on a document that isn't the map of records it was", async () => {
+    const problems = await problemsAfter(({ docs, modes }) => {
+      Object.assign(docs.items, { items: [] });
+      Object.assign(docs.tasks, { tasks: null });
+      Object.assign(modes.pve.document, { mobs: undefined });
+    });
+    expect(problems).toEqual([
+      "items: expected `items` map",
+      "maps/pve: expected `mobs` map",
+      "tasks: expected `tasks` map",
+    ]);
+  });
+
+  it("fails on items without a date", async () => {
+    const problems = await problemsAfter(({ docs }) => {
+      for (const item of Object.values(docs.items.items)) Object.assign(item!, { updated: null });
+    });
+    expect(problems).toContain("items: no item carries an `updated` timestamp");
+  });
+
+  it("fails on a map it can't read, and reports it once", async () => {
+    const problems = await problemsAfter(({ raw, modes }) => {
+      Object.assign(raw("woods", "pve"), { locks: "none" });
+      Object.assign(raw("customs"), { raidDuration: 0 });
+      modes.season.document.maps["new"] = { id: "new" };
+    });
+    expect(problems).toHaveLength(3);
+    expect(problems).toContainEqual(expect.stringContaining("maps/pve/woods"));
+    expect(problems).toContainEqual(expect.stringContaining("maps/pvp/customs"));
+    expect(problems).toContainEqual(expect.stringContaining("maps/season/new"));
+  });
+
+  it("fails when the version of Ground Zero that it shows is gone", async () => {
+    const problems = await problemsAfter(({ raw }) => {
+      raw("ground-zero-21").normalizedName = "ground-zero-30";
+    });
+    expect(problems).toContain("maps/pvp: no map is called ground-zero-21");
+  });
+
+  it("fails on a transit to a map that upstream doesn't have", async () => {
+    const problems = await problemsAfter(({ raw }) => {
+      raw("woods").transits[0]!.map = "gone";
+    });
+    expect(problems).toEqual(["maps/woods: a transit leads to gone, not in the maps document"]);
+  });
+
+  it("fails on a boss without a record, and on a key without a name", async () => {
+    const problems = await problemsAfter(({ docs, raw }) => {
+      raw("customs").bosses[0]!.mob = "bossGone";
+      const key = raw("customs").locks.find((lock) => lock.key !== null)!.key!;
+      Object.assign(docs.items.items[key]!, { name: null });
+    });
+    expect(problems).toHaveLength(2);
+    expect(problems).toContainEqual(expect.stringContaining("mobs/bossGone"));
+    expect(problems).toContainEqual(expect.stringMatching(/^items\/.*name/));
+  });
+
+  it("fails on two ways out of one side with one id", async () => {
+    const problems = await problemsAfter(({ raw }) => {
+      const [first, second] = raw("woods").extracts.filter((exit) => exit.faction === "pmc");
+      second!.id = first!.id;
+    });
+    expect(problems).toEqual([expect.stringMatching(/^maps\/woods\/pvp: .* is used twice$/)]);
+  });
+
+  it("orders keys with one name by their ids", async () => {
+    const data = await build(({ docs }) => {
+      for (const item of Object.values(docs.items.items)) Object.assign(item!, { name: "Key" });
+    });
+    const ids = mapIn(data, "customs").modes.pvp.locks.map((lock) => lock.item);
+    expect(ids.length).toBeGreaterThan(1);
+    expect(ids).toEqual([...ids].sort());
+  });
+
+  it("says nothing of a map's players when upstream doesn't", async () => {
+    const data = await build(({ raw }) => {
+      raw("woods").players = null;
+    });
+    expect(mapIn(data, "woods").players).toBe("");
   });
 
   it("fails on a price that has no item", async () => {

@@ -63,5 +63,8 @@ describe("readPlaces", () => {
     ]);
     expect(places([{ id: "one", zones: [{ map: "customs" }] }]).problems).toHaveLength(1);
     expect(places(undefined).problems).toEqual(["tasks/quest: expected an objectives list"]);
+    const problems: string[] = [];
+    readPlaces({ quest: null }, slugs, (line) => problems.push(line));
+    expect(problems).toEqual(["tasks/quest: expected an objectives list"]);
   });
 });
