@@ -1,4 +1,5 @@
 import { DEFAULT_PROFILE, type Quest, type QuestData } from "@tarkov/data";
+import { fold } from "../text/search.js";
 
 /** The quest data with the lookups the page's rules need. Made once per file. */
 export interface QuestBook {
@@ -22,15 +23,6 @@ interface QuestWords {
   /** One for each step: its text and its items' names. */
   readonly steps: readonly string[];
 }
-
-/** Lower case, with a space for anything but letters and digits, and apostrophes left out. */
-export const fold = (text: string): string =>
-  text
-    .normalize("NFC")
-    .toLowerCase()
-    .replace(/['’‘]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
 
 function byQuest(
   quests: readonly Quest[],

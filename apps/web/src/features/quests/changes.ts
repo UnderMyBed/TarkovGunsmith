@@ -1,9 +1,10 @@
 import { traderOfferGate, type Quest, type QuestProgress } from "@tarkov/data";
+import { listed, plural, quoted } from "../text/words.js";
 import { shortItemName, traderName, type QuestBook } from "./book.js";
 import { earlierQuests, places, type Earlier, type QuestLists } from "./earlier.js";
 import { isOtherSide, poolNeeds, questPlayer, type QuestInput } from "./needs.js";
 import { questState } from "./view.js";
-import { listed, plural, questNames, quoted } from "./words.js";
+import { questNames } from "./words.js";
 
 /** What {@link undoChange} needs to take a change back. */
 export interface QuestUndo {

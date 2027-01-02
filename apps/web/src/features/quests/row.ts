@@ -1,12 +1,13 @@
 import type { Quest, QuestStep } from "@tarkov/data";
+import { isSearch } from "../text/search.js";
+import { plural } from "../text/words.js";
 import { shortMapName, traderName } from "./book.js";
 import type { QuestBoard } from "./list.js";
 import { placeOf } from "./maps.js";
 import { missing, needsText } from "./needs.js";
-import { isSearch, matchQuest } from "./search.js";
+import { matchQuest } from "./search.js";
 import { stepCount, stepLine, stepsLeft } from "./steps.js";
 import type { QuestState, QuestView } from "./view.js";
-import { plural } from "./words.js";
 
 /** What a quest's row says. */
 export interface QuestRow {
