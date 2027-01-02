@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Card, cn, focusRing } from "@tarkov/ui";
-import { ItemPicture } from "./item-picture.js";
+import { ItemPicture } from "../lists/item-picture.js";
 import type { QuestTile } from "./raid.js";
 
 /** Things to take or keep, each with the quests it is for. A long list starts cut. */

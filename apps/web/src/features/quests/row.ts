@@ -9,6 +9,9 @@ import { matchQuest } from "./search.js";
 import { stepCount, stepLine, stepsLeft } from "./steps.js";
 import type { QuestState, QuestView } from "./view.js";
 
+/** The id of a quest's row on the page. */
+export const questRowId = (quest: Quest): string => `quest-${quest.slug}`;
+
 /** What a quest's row says. */
 export interface QuestRow {
   readonly name: string;

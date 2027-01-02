@@ -2,10 +2,10 @@ import { useState } from "react";
 import { SnapshotVersionError, useQuestData } from "@tarkov/data";
 import { Skeleton } from "@tarkov/ui";
 import { GameDataErrorCard } from "../builder/game-data-error.js";
+import { PageTitle } from "../nav/page-title.js";
 import { PAGE } from "../nav/page.js";
 import { useKeptFocus } from "../profile/use-kept-focus.js";
 import { QuestBoardView } from "./quest-board.js";
-import { QuestsTitle } from "./quests-title.js";
 
 /** `/quests`: which of the player's quests they can work on where, and what to bring. */
 export function QuestsPage() {
@@ -21,7 +21,7 @@ export function QuestsPage() {
   if (data !== undefined) return <QuestBoardView data={data} title={title} />;
   return (
     <div className={PAGE}>
-      <QuestsTitle ref={title} />
+      <PageTitle ref={title}>Quests</PageTitle>
       {error !== null ? (
         <GameDataErrorCard
           error={error}

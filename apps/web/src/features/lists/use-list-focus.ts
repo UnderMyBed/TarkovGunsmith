@@ -1,11 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Quest } from "@tarkov/data";
 
-export const questRowId = (quest: Quest): string => `quest-${quest.slug}`;
-
-/** Marks the element that holds a quest's row and the details under it. */
-const ROW = "data-quest-row";
-export const QUEST_ROW = { [ROW]: "" };
+/** Marks the element that holds a row and the details under it. */
+const ROW = "data-list-row";
+export const LIST_ROW = { [ROW]: "" };
 
 const topOf = (element: Element): number => element.getBoundingClientRect().top;
 
@@ -16,8 +13,9 @@ interface Place {
 }
 
 interface Request {
-  readonly id: string;
-  /** Where to scroll its row to, or `null` to leave the page where it is. */
+  /** Ids of elements, the first there is being the one that is meant. */
+  readonly ids: readonly string[];
+  /** Where to scroll it to, or `null` to leave the page where it is. */
   readonly block: ScrollLogicalPosition | null;
 }
 
@@ -29,10 +27,12 @@ export function useListFocus() {
   useEffect(() => {
     if (request === null || done.current === request) return;
     done.current = request;
-    const button = document.getElementById(request.id);
-    (button ?? list.current)?.focus({ preventScroll: true });
-    const { block } = request;
-    if (block !== null) button?.parentElement?.scrollIntoView?.({ block });
+    const { ids, block } = request;
+    const [target] = ids.flatMap((id) => document.getElementById(id) ?? []);
+    (target ?? list.current)?.focus({ preventScroll: true });
+    if (block === null || target === undefined) return;
+    // A row without the details under it, which can be taller than the screen.
+    (target.closest(`[${ROW}]`)?.firstElementChild ?? target).scrollIntoView?.({ block });
   }, [request]);
 
   const pressed = useRef<readonly Place[]>([]);
@@ -45,11 +45,11 @@ export function useListFocus() {
   });
 
   return {
-    /** For what holds the list, which takes focus when the row asked for isn't in it. */
+    /** For what holds the list, which takes focus when what is asked for isn't there. */
     list,
-    /** Moves focus to a quest's row once it is drawn. */
-    goTo: (quest: Quest, block: ScrollLogicalPosition | null) =>
-      setRequest({ id: questRowId(quest), block }),
+    /** Moves focus to the first of these there is, once it is drawn. */
+    goTo: (ids: string | readonly string[], block: ScrollLogicalPosition | null) =>
+      setRequest({ ids: typeof ids === "string" ? [ids] : ids, block }),
     /**
      * Keeps what was pressed under the finger when something above it opens, closes or goes. When
      * its own row goes, the next one of its group takes that place, or else the list stays.

@@ -1,10 +1,13 @@
 import { useId } from "react";
-import { Card, cn, focusRing } from "@tarkov/ui";
+import { Card, cn } from "@tarkov/ui";
 import { SELECT } from "../ammo/select.js";
+import { Chip } from "../lists/chip.js";
 import { ALL_MAPS, type QuestMap } from "./maps.js";
 
 /** A phone has room for this many maps as buttons. The rest are in a list under them. */
 const PHONE_CHIPS = 3;
+const ON_PHONE = "max-[43.8125rem]:flex-1 max-[43.8125rem]:justify-center max-[43.8125rem]:px-2";
+const NOT_ON_PHONE = "max-[43.8125rem]:hidden";
 
 /** The maps the player's quests are on, to pick one or all of them. */
 export function MapPicker({
@@ -35,7 +38,7 @@ export function MapPicker({
             name={shortName}
             count={count}
             isOn={slug === map}
-            isOnPhone={i < PHONE_CHIPS}
+            className={i < PHONE_CHIPS ? ON_PHONE : NOT_ON_PHONE}
             onPress={() => onPick(slug)}
           />
         ))}
@@ -43,7 +46,7 @@ export function MapPicker({
           name="All maps"
           count={total}
           isOn={map === null}
-          isOnPhone={false}
+          className={NOT_ON_PHONE}
           onPress={() => onPick(ALL_MAPS)}
         />
         <select
@@ -62,47 +65,5 @@ export function MapPicker({
         </select>
       </div>
     </Card>
-  );
-}
-
-function Chip({
-  name,
-  count,
-  isOn,
-  isOnPhone,
-  onPress,
-}: {
-  name: string;
-  count: number;
-  isOn: boolean;
-  isOnPhone: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={isOn}
-      onClick={onPress}
-      className={cn(
-        "inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-[var(--radius)] border px-3 font-semibold",
-        isOnPhone
-          ? "max-[43.8125rem]:flex-1 max-[43.8125rem]:justify-center max-[43.8125rem]:px-2"
-          : "max-[43.8125rem]:hidden",
-        isOn
-          ? "border-[var(--color-primary)] bg-[var(--color-selected)] text-[var(--color-primary-text)]"
-          : "border-[var(--color-border-strong)] hover:border-[var(--color-primary)]",
-        focusRing,
-      )}
-    >
-      {name}{" "}
-      <span
-        className={cn(
-          "font-mono text-12 font-medium",
-          !isOn && "text-[var(--color-muted-foreground)]",
-        )}
-      >
-        {count}
-      </span>
-    </button>
   );
 }

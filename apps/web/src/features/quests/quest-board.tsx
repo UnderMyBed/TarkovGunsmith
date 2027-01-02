@@ -1,19 +1,21 @@
 import { useMemo, useRef, type RefObject } from "react";
 import type { Quest, QuestData } from "@tarkov/data";
-import { Card, Input, cn } from "@tarkov/ui";
+import { Input, cn } from "@tarkov/ui";
+import { ChangeMessage, MessageButton } from "../lists/change-message.js";
+import { SideCard } from "../lists/details.js";
+import { useListFocus } from "../lists/use-list-focus.js";
+import { PageTitle } from "../nav/page-title.js";
 import { PAGE } from "../nav/page.js";
 import { NotSavedNotice } from "../profile/not-saved-notice.js";
 import { ProfileNotice } from "../profile/profile-notice.js";
-import { ChangeMessage } from "./change-message.js";
 import { FirstVisit } from "./first-visit.js";
 import { MapPicker } from "./map-picker.js";
 import { QuestDetailsPanel } from "./quest-details.js";
 import { QuestsFooter } from "./quests-footer.js";
 import { QuestList } from "./quest-list.js";
-import { QuestsTitle } from "./quests-title.js";
 import { keepTiles, takeText, takeTiles, type QuestTile } from "./raid.js";
 import { RaidTiles } from "./raid-tiles.js";
-import { useListFocus } from "./use-list-focus.js";
+import { questRowId } from "./row.js";
 import { useQuestBoard } from "./use-quest-board.js";
 
 /** The page once its data is in: a map, what to bring and keep, and the quests. */
@@ -34,7 +36,7 @@ export function QuestBoardView({
 
   const reveal = (quest: Quest) => {
     board.reveal(quest);
-    goTo(quest, inline ? "start" : "nearest");
+    goTo(questRowId(quest), inline ? "start" : "nearest");
   };
   const openTile = ({ quests: [quest] }: QuestTile) => quest && reveal(quest);
   const panel = shown && details && (
@@ -57,7 +59,7 @@ export function QuestBoardView({
   return (
     <div data-told={change !== null} className={cn(PAGE, "group/board text-15 leading-[1.45]")}>
       <div className="flex items-center justify-between gap-4">
-        <QuestsTitle ref={title} />
+        <PageTitle ref={title}>Quests</PageTitle>
         {/* At 16 px on phones: an iPhone zooms in on a smaller box. */}
         <Input
           type="search"
@@ -123,38 +125,37 @@ export function QuestBoardView({
           onDetails={() => side.current?.focus()}
           onShowAll={(next) => {
             board.showAll();
-            goTo(next, "nearest");
+            goTo(questRowId(next), "nearest");
           }}
         >
           {inline ? panel : null}
         </QuestList>
         {!inline && panel && (
-          <Card
-            ref={side}
-            role="complementary"
-            aria-label="Chosen quest"
-            tabIndex={-1}
-            className="outline-none focus-visible:border-[var(--color-ring)] sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto px-5 py-[18px]"
-          >
+          <SideCard ref={side} label="Chosen quest">
             {panel}
-          </Card>
+          </SideCard>
         )}
       </div>
       {change && (
         <ChangeMessage
           change={change.told}
           isStored={board.isStored}
-          onAddOpened={() => board.add(...change.told.opened)}
           onUndo={() => {
             if (list.current) stay(list.current);
             board.undo();
-            goTo(change.quest, "nearest");
+            goTo(questRowId(change.quest), "nearest");
           }}
           onClose={() => {
             board.closeChange();
-            goTo(change.quest, null);
+            goTo(questRowId(change.quest), null);
           }}
-        />
+        >
+          {change.told.opened.length > 0 && (
+            <MessageButton onPress={() => board.add(...change.told.opened)}>
+              {change.told.opened.length === 1 ? "Add it" : "Add them"}
+            </MessageButton>
+          )}
+        </ChangeMessage>
       )}
       <QuestsFooter
         hasProfile={board.hasProfile}
