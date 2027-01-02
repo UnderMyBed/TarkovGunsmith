@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { TranslatingClient } from "../client.js";
-import { GAME_MODES, type GameMode } from "./types.js";
+import { TarkovApiError, type TranslatingClient } from "../client.js";
+import type { GameMode } from "./types.js";
 
 /** What upstream calls each mode in its addresses. */
 export const MODE_PATHS: Readonly<Record<GameMode, string>> = {
@@ -21,23 +21,33 @@ export interface ModeDocument {
   /** Every text of its translations. A name that isn't one of them is still a key. */
   readonly texts: ReadonlySet<string>;
 }
-export type MapDocuments = Readonly<Record<GameMode, ModeDocument>>;
+export interface MapDocuments {
+  readonly pvp: ModeDocument;
+  readonly pve: ModeDocument;
+  /** `null` between seasons, when upstream has no such document. */
+  readonly season: ModeDocument | null;
+}
 
 /** Fetch every mode's maps. `clientOf` gives a client of the mode's own documents. */
 export async function fetchMapDocuments(
   clientOf: (mode: GameMode) => TranslatingClient,
 ): Promise<MapDocuments> {
-  const entries = await Promise.all(
-    GAME_MODES.map(async (mode) => {
-      const client = clientOf(mode);
-      const [document, texts] = await Promise.all([
-        client.fetchResource<MapsDocument>("maps"),
-        client.fetchTexts("maps"),
-      ]);
-      return [mode, { document, texts }] as const;
+  const fetchMode = async (mode: GameMode): Promise<ModeDocument> => {
+    const client = clientOf(mode);
+    const document = await client.fetchResource<MapsDocument>("maps");
+    return { document, texts: await client.fetchTexts("maps") };
+  };
+  const isGone = (error: unknown): boolean =>
+    error instanceof TarkovApiError && error.resource === "maps" && error.status === 404;
+  const [pvp, pve, season] = await Promise.all([
+    fetchMode("pvp"),
+    fetchMode("pve"),
+    fetchMode("season").catch((error: unknown) => {
+      if (isGone(error)) return null;
+      throw error;
     }),
-  );
-  return Object.fromEntries(entries) as Record<GameMode, ModeDocument>;
+  ]);
+  return { pvp, pve, season };
 }
 
 const position = z.object({ x: z.number(), y: z.number(), z: z.number() });
@@ -100,7 +110,7 @@ export const mapSchema = mapHeadSchema.extend({
 export type RawMap = z.infer<typeof mapSchema>;
 export type RawExit = RawMap["extracts"][number];
 
-/** A mob or a container: what it is called. */
+/** A mob: what it is called. */
 export const namedSchema = z.object({ name: z.string().min(1) });
 
 /** Where an objective of a quest is done. */

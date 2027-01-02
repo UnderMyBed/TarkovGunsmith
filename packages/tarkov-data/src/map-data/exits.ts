@@ -17,6 +17,8 @@ const SAME_EXIT_METRES = 12;
 
 /** How far off its drawing a way out may be, as a share of the drawing. Some are past its edge. */
 const MARGIN = 0.15;
+/** How many of a map's may be further off. With more, it is the drawing's alignment that is wrong. */
+const FEW = 3;
 
 const COOP = /co-op/i;
 const FLARE = /flare/i;
@@ -73,11 +75,12 @@ interface ExitSources {
   /** Called with each hand-kept note that is used. */
   readonly noted: (name: string) => void;
   readonly fail: Fail;
+  readonly warn: (text: string) => void;
 }
 
 /** A map's ways out in one mode, in upstream's order. */
 export function readExits(sources: ExitSources): MapExit[] {
-  const { slug, mode, raw, texts, pvp, project, itemName, noted, fail } = sources;
+  const { slug, mode, raw, texts, pvp, project, itemName, noted, fail, warn } = sources;
   const nameOf = namer(texts, pvp.raw.extracts, pvp.texts);
   const kept = raw.extracts
     .map((exit) => ({ exit, name: nameOf(exit) }))
@@ -87,24 +90,31 @@ export function readExits(sources: ExitSources): MapExit[] {
       ({ exit, name }) => !(mode === "season" && exit.faction === "shared" && COOP.test(name)),
     );
 
+  const isStray = ({ exit }: (typeof kept)[number]) => isOff(project.exitSpot(exit.position));
+  const strays = kept.filter(isStray);
+  for (const { name } of strays) {
+    const text = `maps/${slug}/${mode}: way out ${name} is off the drawing`;
+    if (strays.length > FEW) fail(text);
+    else warn(text);
+  }
+
   const used = new Set<string>();
-  return kept.map(({ exit, name }): MapExit => {
+  const shown = kept.filter((one) => !isStray(one));
+  return shown.map(({ exit, name }): MapExit => {
     const at = `maps/${slug}/${mode}: way out ${name}`;
     // Upstream gives a PMC's and a Scav's way out at one place the same id.
-    const shared = kept.filter((other) => other.exit.id === exit.id).length > 1;
+    const shared = shown.filter((other) => other.exit.id === exit.id).length > 1;
     const id = exit.id.slice(0, 8) + (shared ? `-${exit.faction}` : "");
     if (used.has(id)) fail(`${at}: id ${id} is used twice`);
     used.add(id);
 
-    const spot = project.exitSpot(exit.position);
-    if (isOff(spot)) fail(`${at} is off the drawing, at ${spot.u}, ${spot.v}`);
     const note = exit.faction === "scav" ? undefined : EXIT_NOTES[slug]?.[name];
     if (note !== undefined) noted(name);
     return {
       id,
       name: name.replace(SUFFIX, ""),
       side: exit.faction,
-      ...spot,
+      ...project.exitSpot(exit.position),
       cost: exit.transferItem
         ? { item: itemName(exit.transferItem.item, at), count: exit.transferItem.count }
         : null,

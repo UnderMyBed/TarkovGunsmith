@@ -242,20 +242,29 @@ words in `wording.ts` only prints a warning, and is left out.
 `maps` documents of `regular`, `pve` and `pvp-season`; `parseMapData` returns it unpacked.
 
 - Every position is a share of its drawing and a floor. `drawings.ts` says how each drawing lies over
-  the game's coordinates, kept by hand from tarkov.dev. A way out far off its drawing fails the build:
-  the drawing's alignment is then wrong, or upstream lists the way out on the wrong map.
+  the game's coordinates, kept by hand from tarkov.dev. A way out far off its drawing is left out with a
+  warning: upstream may list it on the wrong map. More than three on one map fail the build: the
+  drawing's alignment is then wrong.
 - `exit-notes.ts` holds what upstream leaves out about ways out and transits, by map and name. The
   build warns of one that matches nothing any more: correct its name, or delete it.
 - Ground Zero is the version for level 21 and up. Factory also has the night's bosses.
-- The season has no ways out that take a Scav. A way out upstream has no name for takes the name of
-  PvP's at the same place.
-- A chance is that of at least one group. Groups a lever calls, and ones that come at a time upstream
-  doesn't know, are not in it.
+- The season has no ways out that need a PMC and a Scav together. A way out upstream has no name for
+  takes the name of PvP's at the same place.
+- A chance is that of at least one group. Groups a lever calls, and ones timed at or past the end
+  of the raid, are not in it: upstream doesn't know when those come.
 
-Strict for every map held, each mode, and each id they name. Of a map's other versions only the name
-is read. Built from upstream, the file must also meet the floors and size budget in
-[`limits.ts`](../../packages/tarkov-data/src/map-data/limits.ts). An item that lets a player in but
-that upstream has no record of only prints a warning, and is left out.
+Every record of a map held must parse, in each mode. Of a map's other versions only the name is read.
+A drawing whose map is gone fails the build, and so does a map without ways out, except Terminal.
+Built from upstream, the file must also meet the floors and size budget in
+[`limits.ts`](../../packages/tarkov-data/src/map-data/limits.ts).
+
+These only print a warning:
+
+- A key, or an item that lets a player in, that upstream has no record of is left out.
+- A map that PvE or the season lacks has PvP's records there. One that PvP lacks is left out.
+- A map without bosses in a mode is shown without them.
+- When upstream answers 404 for the season's maps, `gameModes` leaves the season out, its records are
+  PvP's, and its floors don't apply. Any other failure, and any of PvP's or PvE's, fails the build.
 
 The drawings are in `apps/web/public/maps/`, under a license of their own. `apps/web/scripts/map-drawings.ts`
 makes them again from tarkov.dev's.

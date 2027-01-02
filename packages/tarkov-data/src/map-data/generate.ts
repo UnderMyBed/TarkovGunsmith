@@ -1,4 +1,3 @@
-import { read } from "../ammo-data/read.js";
 import { newestUpdated } from "../prices/table.js";
 import { mergedSlug } from "../quest-data/maps.js";
 import type { QuestDocuments } from "../quest-data/read.js";
@@ -12,22 +11,16 @@ import {
 } from "../snapshot/records.js";
 import type { SnapshotSource } from "../snapshot/types.js";
 import { readBosses } from "./bosses.js";
+import { mapCounts } from "./counts.js";
+import { DRAWINGS } from "./drawings.js";
 import { EXIT_NOTES, TRANSIT_NEEDS } from "./exit-notes.js";
 import { readExits } from "./exits.js";
 import { itemNames } from "./items.js";
 import { MAP_FLOORS } from "./limits.js";
+import { modeReader, type ModeReader } from "./modes.js";
 import { readPlaces } from "./places.js";
 import { projector, type Projector } from "./project.js";
-import {
-  mapHeadSchema,
-  mapSchema,
-  namedSchema,
-  nightMapSchema,
-  type MapDocuments,
-  type ModeDocument,
-  type RawMap,
-  type RawNight,
-} from "./read.js";
+import type { MapDocuments, RawMap, RawNight } from "./read.js";
 import {
   GAME_MODES,
   MAP_DATA_SCHEMA,
@@ -35,57 +28,38 @@ import {
   type GameMode,
   type MapData,
   type MapLock,
+  type MapMode,
   type MapTransit,
 } from "./types.js";
-
-/** The version of a map that the page shows, where it isn't upstream's map of that slug. */
-const SHOWN_AS: Readonly<Record<string, string>> = { "ground-zero": "ground-zero-21" };
-/** The night-time version of a map, by the slug of the map. */
-const NIGHT: Readonly<Record<string, string>> = { factory: "night-factory" };
 
 /** The containers a player calls hidden stashes. */
 const STASHES: readonly string[] = ["Buried barrel cache", "Ground cache"];
 
-type ItemName = (id: string, at: string) => string;
+/** Upstream has no ways out of these. */
+const WITHOUT_EXITS: ReadonlySet<string> = new Set(["terminal"]);
+
+const NO_SEASON_FLOORS = { seasonExits: 0, seasonBosses: 0, seasonLocks: 0 };
+
 type Warn = (text: string) => void;
 
-/** One mode's document, by what the page asks of it. */
-function modeReader(mode: GameMode, { document, texts }: ModeDocument, fail: Fail) {
-  const heads = Object.entries(document.maps).flatMap(([id, raw]) => {
-    const head = read(mapHeadSchema, raw, `maps/${mode}/${id}`, fail);
-    return head === null ? [] : [head];
-  });
-  const rawOf = (slug: string): unknown => {
-    const head = heads.find((one) => one.normalizedName === slug);
-    if (head === undefined) fail(`maps/${mode}: no map is called ${slug}`);
-    return head && document.maps[head.id];
-  };
-  /** The name of a mob or a container. */
-  const nameIn = (list: "mobs" | "lootContainers") => (id: string, at: string) => {
-    const named = read(namedSchema, document[list][id], `${at}: ${list}/${id}`, fail);
-    if (named !== null && !texts.has(named.name)) fail(untranslated(`${list}/${id}`, "name"));
-    return named?.name ?? "";
-  };
-  return {
-    texts,
-    heads,
-    mobName: nameIn("mobs"),
-    containers: Object.keys(document.lootContainers).map((id) => ({
-      id,
-      name: nameIn("lootContainers")(id, `maps/${mode}`),
-    })),
-    map: (slug: string): RawMap | null => {
-      const raw = rawOf(SHOWN_AS[slug] ?? slug);
-      return raw === undefined ? null : read(mapSchema, raw, `maps/${mode}/${slug}`, fail);
-    },
-    night: (slug: string): RawNight | null => {
-      const raw = NIGHT[slug] === undefined ? undefined : rawOf(NIGHT[slug]);
-      if (raw === undefined) return null;
-      return read(nightMapSchema, raw, `maps/${mode}/${NIGHT[slug]}`, fail);
-    },
-  };
+interface Items {
+  readonly name: (id: string, at: string) => string;
+  /** Whether upstream has a record of it. `what` says what it is, for the warning. */
+  readonly has: (id: string, what: string) => boolean;
 }
-type ModeReader = ReturnType<typeof modeReader>;
+
+/** The ids of the containers that are hidden stashes. Other containers are not checked. */
+function stashContainers(containers: Readonly<Record<string, unknown>>, fail: Fail): Set<string> {
+  const called = (name: string) =>
+    Object.keys(containers).filter((id) => {
+      const container = containers[id];
+      return isRecord(container) && container["name"] === name;
+    });
+  for (const name of STASHES) {
+    if (called(name).length === 0) fail(`lootContainers: none is called ${name}`);
+  }
+  return new Set(STASHES.flatMap(called));
+}
 
 /** A map's transits in PvP, which the other modes share. One that leads to a map twice is one. */
 function readTransits(
@@ -111,11 +85,11 @@ function readTransits(
 }
 
 /** Every lock that takes a key, by key, in order of the key's name. */
-function readLocks(raw: RawMap, project: Projector, itemName: ItemName, at: string): MapLock[] {
+function readLocks(raw: RawMap, project: Projector, { has, name }: Items, at: string): MapLock[] {
   const locks = new Map<string, MapLock & { spots: MapLock["spots"][number][] }>();
   for (const { key: item, position } of raw.locks) {
-    if (item === null) continue;
-    const lock = locks.get(item) ?? { key: itemName(item, at), item, spots: [] };
+    if (item === null || !has(item, `${raw.normalizedName}: key`)) continue;
+    const lock = locks.get(item) ?? { key: name(item, at), item, spots: [] };
     locks.set(item, lock);
     lock.spots.push(project.spot(position));
   }
@@ -124,14 +98,24 @@ function readLocks(raw: RawMap, project: Projector, itemName: ItemName, at: stri
   );
 }
 
+/** Report a map that is all there but for one kind of record. */
+function checkWhole(slug: string, mode: GameMode, records: MapMode, fail: Fail, warn: Warn): void {
+  if (records.exits.length === 0 && !WITHOUT_EXITS.has(slug)) {
+    fail(`maps/${slug}/${mode}: no ways out`);
+  }
+  if (records.bosses.length === 0) warn(`maps/${slug}/${mode}: no bosses`);
+}
+
 /**
  * Build the Maps page's data from the quest data's documents and every mode's maps.
  *
- * Strict like the other game data, about what the file holds: every map the page shows must be in
- * every mode, every id it names must resolve, and no way out may be off its drawing. Problems are
- * collected into one `SnapshotDriftError`. Built from `upstream`, it must also meet
- * {@link MAP_FLOORS}. A hand-kept note that no longer matches anything only goes to `warn`, as does
- * an access item upstream has no record of.
+ * Strict like the other game data, about what the file holds: every record must parse, and every
+ * mob, price and map it names must resolve. Problems are collected into one `SnapshotDriftError`.
+ * Built from `upstream`, it must also meet {@link MAP_FLOORS}.
+ *
+ * What costs the page one record goes to `warn`: a key or access item without a record, a way out or
+ * two off the drawing, a map that one mode lacks, which then has PvP's records, and a hand-kept note
+ * that matches nothing. So does a season that is over: its records are then PvP's.
  */
 export function buildMapData(
   docs: Pick<QuestDocuments, "items" | "tasks">,
@@ -142,9 +126,10 @@ export function buildMapData(
   const { fail, throwIfProblems } = collectProblems();
   if (!isRecord(docs.items) || !isRecord(docs.items.items)) fail("items: expected `items` map");
   if (!isRecord(docs.tasks) || !isRecord(docs.tasks.tasks)) fail("tasks: expected `tasks` map");
-  for (const mode of GAME_MODES) {
+  const gameModes = GAME_MODES.filter((mode) => modes[mode] !== null);
+  for (const mode of gameModes) {
     for (const list of ["maps", "mobs", "lootContainers"] as const) {
-      if (!isRecord(modes[mode].document[list])) fail(`maps/${mode}: expected \`${list}\` map`);
+      if (!isRecord(modes[mode]!.document[list])) fail(`maps/${mode}: expected \`${list}\` map`);
     }
   }
   throwIfProblems();
@@ -152,55 +137,75 @@ export function buildMapData(
   const dataAsOf = newestUpdated(docs.items.items);
   if (dataAsOf === null) fail("items: no item carries an `updated` timestamp");
 
-  const items = docs.items.items;
-  const itemName = itemNames(items, fail);
-  const readers = Object.fromEntries(
-    GAME_MODES.map((mode) => [mode, modeReader(mode, modes[mode], fail)]),
-  ) as Record<GameMode, ModeReader>;
-  const { heads, texts, containers } = readers.pvp;
+  const warnings = new Set<string>();
+  const note: Warn = (text) => void warnings.add(text);
+  const items: Items = {
+    name: itemNames(docs.items.items, fail),
+    has: (id, what) => {
+      const found = docs.items.items[id] !== undefined;
+      if (!found) note(`${what} ${id} is not in the items document`);
+      return found;
+    },
+  };
+  const pvpReader = modeReader("pvp", modes.pvp, fail);
+  const readers: Record<GameMode, ModeReader | null> = {
+    pvp: pvpReader,
+    pve: modeReader("pve", modes.pve, fail),
+    season: modes.season && modeReader("season", modes.season, fail),
+  };
+  if (modes.season === null) note("season: upstream has no maps for it, so it is left out");
+  const { heads, texts } = pvpReader;
   const slugById = new Map(heads.map((head) => [head.id, head.normalizedName]));
-  const stashIds = new Set(
-    containers.filter(({ name }) => STASHES.includes(name)).map(({ id }) => id),
-  );
-  for (const name of STASHES) {
-    if (!containers.some((container) => container.name === name)) {
-      fail(`lootContainers: none is called ${name}`);
+  const slugs = new Set(slugById.values());
+  for (const slug of Object.keys(DRAWINGS)) {
+    if (!slugs.has(slug)) fail(`maps: no map is called ${slug}, which has a drawing`);
+  }
+  for (const mode of gameModes) {
+    for (const { normalizedName: slug } of readers[mode]!.heads) {
+      if (!slugs.has(slug)) note(`${slug}: only ${mode} has this map, so it is left out`);
     }
   }
+  const stashIds = stashContainers(modes.pvp.document.lootContainers, fail);
 
   const noted = new Set<string>();
-  const unknownAccess = new Set<string>();
   const readMap = ({ normalizedName: slug, name }: (typeof heads)[number]): GameMap[] => {
     if (!texts.has(name)) fail(untranslated(`maps/${slug}`, "name"));
-    const pvp = readers.pvp.map(slug);
+    const pvp = pvpReader.map(slug);
     if (pvp === null) return [];
     const project = projector(slug);
-    const modeOf = (mode: GameMode): GameMap["modes"][GameMode] => {
-      const reader = readers[mode];
-      const raw = mode === "pvp" ? pvp : reader.map(slug);
+    const readMode = (mode: GameMode, own: ModeReader): MapMode | null => {
+      if (!own.hasMap(slug) && mode !== "pvp") note(`${slug}: ${mode} lacks it, so it has PvP's`);
+      const reader = own.hasMap(slug) ? own : pvpReader;
+      const raw = reader === pvpReader ? pvp : reader.map(slug);
+      if (raw === null) return null;
       const at = `maps/${mode}/${slug}`;
-      if (raw === null) {
-        return { access: [], exits: [], bosses: [], nightBosses: null, locks: [] };
-      }
       const night = reader.night(slug);
       const bossesOf = ({ bosses: groups, raidDuration: minutes }: RawNight) =>
         readBosses({ slug, groups, minutes, mobName: reader.mobName, project });
-      return {
-        access: raw.accessKeys.flatMap((id) => {
-          if (items[id] !== undefined) return [itemName(id, at)];
-          unknownAccess.add(`${slug}: access item ${id} is not in the items document`);
-          return [];
-        }),
+      const records: MapMode = {
+        access: raw.accessKeys
+          .filter((id) => items.has(id, `${slug}: access item`))
+          .map((id) => items.name(id, at)),
         exits: readExits({
-          ...{ slug, mode, raw, project, itemName, fail },
+          ...{ slug, mode, raw, project, fail },
+          itemName: items.name,
           texts: reader.texts,
           pvp: { raw: pvp, texts },
           noted: (exit) => noted.add(`${slug}: ${exit}`),
+          warn: note,
         }),
         bosses: bossesOf(raw),
         nightBosses: night && bossesOf(night),
-        locks: readLocks(raw, project, itemName, at),
+        locks: readLocks(raw, project, items, at),
       };
+      checkWhole(slug, mode, records, fail, note);
+      return records;
+    };
+    const ofPvp = readMode("pvp", pvpReader)!; // its map has been read
+    const recordsOf = (mode: GameMode): MapMode => {
+      const own = readers[mode];
+      // A map that can't be read is reported already.
+      return (own && readMode(mode, own)) ?? ofPvp;
     };
     return [
       {
@@ -213,7 +218,7 @@ export function buildMapData(
         stashes: pvp.lootContainers
           .filter(({ lootContainer }) => stashIds.has(lootContainer))
           .map(({ position }) => project.spot(position)),
-        modes: { pvp: modeOf("pvp"), pve: modeOf("pve"), season: modeOf("season") },
+        modes: { pvp: ofPvp, pve: recordsOf("pve"), season: recordsOf("season") },
       },
     ];
   };
@@ -222,66 +227,34 @@ export function buildMapData(
     .flatMap(readMap)
     .sort((a, b) => compareStrings(a.name, b.name));
   const places = readPlaces(docs.tasks.tasks, slugById, fail);
-  if (source === "upstream") floorProblems(mapCounts({ maps, places }), MAP_FLOORS).forEach(fail);
+  if (source === "upstream") {
+    // Without a season, its counts are PvP's.
+    const floors = modes.season === null ? { ...MAP_FLOORS, ...NO_SEASON_FLOORS } : MAP_FLOORS;
+    floorProblems(mapCounts({ maps, places }), floors).forEach(fail);
+  }
   throwIfProblems();
 
-  for (const text of unknownAccess) warn(text);
-  const notes = Object.entries(EXIT_NOTES).flatMap(([slug, exits]) =>
-    Object.keys(exits).map((name) => `${slug}: ${name}`),
-  );
-  for (const note of notes) {
-    if (!noted.has(note)) warn(`no way out matches the note for ${note}`);
-  }
-  const reached = new Set(maps.flatMap((map) => map.transits.map(({ to }) => to)));
-  for (const slug of Object.keys(TRANSIT_NEEDS)) {
-    if (!reached.has(slug)) warn(`no transit leads to ${slug}, which has a note`);
-  }
-
+  warnOfUnusedNotes(maps, noted, note);
+  for (const text of warnings) warn(text);
   return {
     schema: MAP_DATA_SCHEMA,
     source,
     dataAsOf: dataAsOf!, // null has already failed the build above
-    gameModes: GAME_MODES,
+    gameModes,
     maps,
     places,
   };
 }
 
-/** What {@link MAP_FLOORS} holds an upstream build to. */
-export function mapCounts({ maps, places }: Pick<MapData, "maps" | "places">) {
-  const inMode = (mode: GameMode) => {
-    const all = maps.map((map) => map.modes[mode]);
-    return {
-      exits: all.flatMap(({ exits }) => exits),
-      bosses: all.flatMap(({ bosses }) => bosses),
-      locks: all.flatMap(({ locks }) => locks.flatMap(({ spots }) => spots)),
-    };
-  };
-  const [pvp, pve, season] = [inMode("pvp"), inMode("pve"), inMode("season")];
-  const spots = Object.values(places).flat();
-  return {
-    maps: maps.length,
-    drawn: maps.filter((map) => map.drawing !== null).length,
-    transits: maps.flatMap((map) => map.transits).length,
-    stashes: maps.flatMap((map) => map.stashes).length,
-    withAccess: maps.filter((map) => map.modes.pvp.access.length > 0).length,
-    nightBosses: maps.flatMap((map) => map.modes.pvp.nightBosses ?? []).length,
-    pvpExits: pvp.exits.length,
-    pveExits: pve.exits.length,
-    seasonExits: season.exits.length,
-    paidExits: pvp.exits.filter((exit) => exit.cost !== null).length,
-    switchedExits: pvp.exits.filter((exit) => exit.switches.length > 0).length,
-    coopExits: pvp.exits.filter((exit) => exit.coop).length,
-    pvpBosses: pvp.bosses.length,
-    pveBosses: pve.bosses.length,
-    seasonBosses: season.bosses.length,
-    bossPlaces: pvp.bosses.flatMap((boss) => boss.places).length,
-    calledBosses: pvp.bosses.filter((boss) => boss.called !== null).length,
-    pvpLocks: pvp.locks.length,
-    pveLocks: pve.locks.length,
-    seasonLocks: season.locks.length,
-    placedSteps: Object.keys(places).length,
-    places: spots.length,
-    upstairs: spots.filter((spot) => spot.floor > 0).length,
-  };
+/** Report each hand-kept note that matches nothing. `noted` are the ways out that have one. */
+function warnOfUnusedNotes(maps: readonly GameMap[], noted: ReadonlySet<string>, warn: Warn): void {
+  for (const [slug, exits] of Object.entries(EXIT_NOTES)) {
+    for (const name of Object.keys(exits)) {
+      if (!noted.has(`${slug}: ${name}`)) warn(`no way out matches the note for ${slug}: ${name}`);
+    }
+  }
+  const reached = new Set(maps.flatMap((map) => map.transits.map(({ to }) => to)));
+  for (const slug of Object.keys(TRANSIT_NEEDS)) {
+    if (!reached.has(slug)) warn(`no transit leads to ${slug}, which has a note`);
+  }
 }

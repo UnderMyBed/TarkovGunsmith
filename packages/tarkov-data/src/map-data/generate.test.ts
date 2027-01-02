@@ -4,7 +4,8 @@ import { fetchQuestDocuments } from "../quest-data/generate.js";
 import { SnapshotDriftError } from "../snapshot/records.js";
 import { EXIT_NOTES } from "./exit-notes.js";
 import { UNNAMED_EXIT } from "./exits.js";
-import { buildMapData, mapCounts } from "./generate.js";
+import { mapCounts } from "./counts.js";
+import { buildMapData } from "./generate.js";
 import { MAP_FLOORS } from "./limits.js";
 import { fetchMapDocuments, type RawMap } from "./read.js";
 import { GAME_MODES, type GameMode, type MapData } from "./types.js";
@@ -12,7 +13,8 @@ import { GAME_MODES, type GameMode, type MapData } from "./types.js";
 /** The captured documents, and a way into one map of a mode for tests that change it. */
 async function captured() {
   const docs = await fetchQuestDocuments(fixtureClient());
-  const modes = await fetchMapDocuments((mode) => fixtureClient({ maps: MAP_FIXTURES[mode] }));
+  const fetched = await fetchMapDocuments((mode) => fixtureClient({ maps: MAP_FIXTURES[mode] }));
+  const modes = { ...fetched, season: fetched.season! };
   return {
     docs,
     modes,
@@ -25,7 +27,10 @@ async function captured() {
 type Captured = Awaited<ReturnType<typeof captured>>;
 
 /** The map data after one change to the captured documents. */
-async function build(change: (raw: Captured) => void = () => undefined, warn?: () => void) {
+async function build(
+  change: (raw: Captured) => void = () => undefined,
+  warn?: (text: string) => void,
+) {
   const raw = await captured();
   change(raw);
   return buildMapData(raw.docs, raw.modes, "fixtures", warn);
@@ -38,6 +43,12 @@ async function problemsAfter(change: (raw: Captured) => void): Promise<readonly 
     throw error;
   }
   throw new Error("expected a SnapshotDriftError");
+}
+/** The map data after one change, and what it warns of beyond what the captures always do. */
+async function buildWarned(change: (raw: Captured) => void) {
+  const warnings: string[] = [];
+  const data = await build(change, (text) => warnings.push(text));
+  return { data, warnings: warnings.filter((text) => !text.startsWith("terminal: access item")) };
 }
 const mapIn = (data: MapData, slug: string) => data.maps.find((map) => map.slug === slug)!;
 const exitsOf = (data: MapData, slug: string, mode: GameMode = "pvp") =>
@@ -146,13 +157,32 @@ describe("buildMapData over the captured documents", () => {
     expect(names(await rename(13))).toContain(UNNAMED_EXIT);
   });
 
-  it("fails on a way out that is off its drawing", async () => {
-    const problems = await problemsAfter(({ raw }) => {
-      raw("customs").extracts[0]!.position = { x: 5000, y: 0, z: 0 };
+  it("leaves out a way out that is off its drawing, and fails on more than three", async () => {
+    // Customs' western edge, at x -372, is the drawing's right edge. It is 1,070 m across.
+    const move = (count: number, metres: number) => (raw: Captured) => {
+      for (const exit of raw.raw("customs").extracts.slice(0, count)) {
+        exit.position = { x: -372 - metres, y: 0, z: 0 };
+      }
+    };
+    const { data, warnings } = await buildWarned(move(3, 200));
+    expect(warnings).toHaveLength(3);
+    expect(warnings[0]).toBe("maps/customs/pvp: way out Old Gas Station is off the drawing");
+    const all = exitsOf(await build(), "customs").length;
+    expect(exitsOf(data, "customs")).toHaveLength(all - 3);
+    expect(await problemsAfter(move(4, 200))).toHaveLength(4);
+    // Just past the edge is still shown.
+    expect(exitsOf(await build(move(4, 100)), "customs")).toHaveLength(all);
+  });
+
+  it("has a way out of an upper floor on the ground, where the player sees it", async () => {
+    expect(exitIn(await build(), "factory", "Office Window").floor).toBe(0);
+  });
+
+  it("gives no note to a Scav's way out", async () => {
+    const data = await build(({ raw }) => {
+      for (const exit of raw("customs").extracts) exit.faction = "scav";
     });
-    expect(problems).toEqual([
-      expect.stringMatching(/^maps\/customs\/pvp: way out Old Gas Station is off the drawing/),
-    ]);
+    expect(exitIn(data, "customs", "ZB-1013").note).toBeNull();
   });
 
   it.each(
@@ -230,23 +260,87 @@ describe("buildMapData over the captured documents", () => {
 });
 
 describe("buildMapData over documents that changed", () => {
-  it("fails on a key, or a price, that has no item", async () => {
-    const problems = await problemsAfter(({ raw }) => {
+  it("leaves out a lock whose key has no item, or that has no key, and keeps the rest", async () => {
+    const spots = (data: MapData) =>
+      mapIn(data, "customs").modes.pvp.locks.reduce((sum, lock) => sum + lock.spots.length, 0);
+    const before = spots(await build());
+    const { data, warnings } = await buildWarned(({ raw }) => {
       raw("customs").locks[0]!.key = "gone";
+    });
+    expect(warnings).toEqual(["customs: key gone is not in the items document"]);
+    expect(spots(data)).toBe(before - 1);
+    const keyless = await buildWarned(({ raw }) => {
+      raw("customs").locks[0]!.key = null;
+    });
+    expect(keyless.warnings).toEqual([]);
+    expect(spots(keyless.data)).toBe(before - 1);
+  });
+
+  it("fails on a price that has no item", async () => {
+    const problems = await problemsAfter(({ raw }) => {
       raw("woods").extracts.find((exit) => exit.transferItem)!.transferItem!.item = "away";
     });
     expect(problems).toEqual([
-      "maps/pvp/customs: item gone is not in the items document",
       expect.stringMatching(/^maps\/woods\/pvp: way out .*: item away is not in the items/),
     ]);
   });
 
-  it("fails on a map that a mode lacks", async () => {
-    const problems = await problemsAfter(({ raw, modes }) => {
+  it("gives a mode PvP's records of a map it lacks", async () => {
+    const { data, warnings } = await buildWarned(({ raw, modes }) => {
       const maps = modes.pve.document.maps;
       delete maps[raw("woods", "pve").id];
     });
-    expect(problems).toEqual(["maps/pve: no map is called woods"]);
+    expect(warnings).toEqual(["woods: pve lacks it, so it has PvP's"]);
+    const { pvp, pve } = mapIn(data, "woods").modes;
+    expect(pve).toEqual(pvp);
+  });
+
+  it("leaves out a map that only another mode has", async () => {
+    const { data, warnings } = await buildWarned(({ raw, modes }) => {
+      const maps = modes.season.document.maps;
+      maps["new"] = { ...raw("woods", "season"), id: "new", normalizedName: "suburbs" };
+    });
+    expect(warnings).toEqual(["suburbs: only season has this map, so it is left out"]);
+    expect(data).toEqual(await build());
+  });
+
+  it("fails on a drawing whose map is gone, and on a map without ways out", async () => {
+    const problems = await problemsAfter(({ raw }) => {
+      raw("woods").normalizedName = "forest";
+      raw("customs", "pve").extracts = [];
+    });
+    expect(problems).toContain("maps: no map is called woods, which has a drawing");
+    expect(problems).toContain("maps/customs/pve: no ways out");
+  });
+
+  it("only warns of a map without bosses", async () => {
+    const { warnings } = await buildWarned(({ raw }) => {
+      raw("customs", "pve").bosses = [];
+    });
+    expect(warnings).toEqual(["maps/customs/pve: no bosses"]);
+  });
+
+  it("checks the names of hidden stashes, and of no other container", async () => {
+    type Named = Record<string, { name: string }>;
+    const rename = (isStash: boolean) => (raw: Captured) => {
+      for (const one of Object.values(raw.modes.pvp.document.lootContainers as Named)) {
+        if (/cache$/.test(one.name) === isStash) one.name = "container_key";
+      }
+    };
+    await expect(build(rename(false))).resolves.toBeDefined();
+    expect(await problemsAfter(rename(true))).toEqual([
+      "lootContainers: none is called Buried barrel cache",
+      "lootContainers: none is called Ground cache",
+    ]);
+  });
+
+  it("offers two modes when the season is over, and gives its records PvP's content", async () => {
+    const { docs, modes } = await captured();
+    const warn = vi.fn();
+    const data = buildMapData(docs, { ...modes, season: null }, "fixtures", warn);
+    expect(data.gameModes).toEqual(["pvp", "pve"]);
+    for (const map of data.maps) expect(map.modes.season).toEqual(map.modes.pvp);
+    expect(warn).toHaveBeenCalledWith("season: upstream has no maps for it, so it is left out");
   });
 
   it("fails on a map or a boss whose name is still a key", async () => {
@@ -273,5 +367,27 @@ describe("buildMapData over documents that changed", () => {
     expect(() => buildMapData(docs, modes, "upstream")).toThrow(/below the floor of/);
     const counts = mapCounts(await build());
     expect(Object.keys(counts).sort()).toEqual(Object.keys(MAP_FLOORS).sort());
+    for (const floor of Object.values(MAP_FLOORS)) expect(floor).toBeGreaterThan(0);
+  });
+
+  it("holds the season to its floors only while there is one", async () => {
+    const { docs, modes } = await captured();
+    /** The counts an upstream build reports when the maps have no locks. */
+    const below = (season: Captured["modes"]["season"] | null) => {
+      for (const { document } of Object.values(modes)) {
+        for (const map of Object.values(document.maps) as RawMap[])
+          Object.assign(map, { locks: [] });
+      }
+      try {
+        buildMapData(docs, { ...modes, season }, "upstream");
+      } catch (error) {
+        if (error instanceof SnapshotDriftError) return error.problems.join("\n");
+        throw error;
+      }
+      return "";
+    };
+    expect(below(modes.season)).toMatch(/pvpLocks[^]*seasonLocks/);
+    expect(below(null)).toMatch(/pvpLocks/);
+    expect(below(null)).not.toMatch(/season/);
   });
 });
