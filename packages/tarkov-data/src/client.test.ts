@@ -139,6 +139,13 @@ describe("createTarkovClient", () => {
     await expect(client.fetchResource("barters")).resolves.toEqual([{ id: "b1" }]);
   });
 
+  it("gives every text of a resource's translations, and fails without them", async () => {
+    const routes = { "/maps_en": { data: { Gate_o: "Courtyard Gate", "Gate 0": "Gate 0" } } };
+    const client = createTarkovClient(BASE, stubFetch(routes));
+    expect(await client.fetchTexts("maps")).toEqual(new Set(["Courtyard Gate", "Gate 0"]));
+    await expect(client.fetchTexts("items")).rejects.toBeInstanceOf(TarkovApiError);
+  });
+
   it("throws TarkovApiError carrying the resource and status", async () => {
     const client = createTarkovClient(BASE, stubFetch({}));
     await expect(client.fetchResource("items")).rejects.toMatchObject({

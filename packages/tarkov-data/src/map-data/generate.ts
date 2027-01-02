@@ -224,7 +224,7 @@ export function buildMapData(
   if (source === "upstream") floorProblems(mapCounts({ maps, places }), MAP_FLOORS).forEach(fail);
   throwIfProblems();
 
-  unknownAccess.forEach(warn);
+  for (const text of unknownAccess) warn(text);
   const notes = Object.entries(EXIT_NOTES).flatMap(([slug, exits]) =>
     Object.keys(exits).map((name) => `${slug}: ${name}`),
   );

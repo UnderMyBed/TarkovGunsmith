@@ -1,13 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fixtureAmmoData,
+  fixtureBuilderData,
   fixtureHideoutData,
   fixtureHideoutPrices,
+  fixtureMapData,
   fixtureQuestData,
   fixtureSnapshot,
 } from "../__test-utils__/fixture-snapshot.js";
 import itemsCapture from "../__fixtures__/items-sample.json" with { type: "json" };
 import { packHideoutData } from "../hideout-data/packed.js";
+import { packMapData } from "../map-data/packed.js";
 import { packQuestData } from "../quest-data/packed.js";
 import { SnapshotVersionError } from "./load.js";
 import { packSnapshot } from "./packed.js";
@@ -393,6 +396,28 @@ describe("createBuilderDataSource hideout", () => {
 });
 
 describe("staticBuilderDataSource", () => {
+  it("does the same with map data, which the SPA's source loads once", async () => {
+    const data = await fixtureMapData();
+    const { snapshot, prices } = await fixtureSnapshot();
+    const none = staticBuilderDataSource(snapshot, prices);
+    await expect(none.maps()).rejects.toThrow("This data source was given no map data");
+    expect(await (await fixtureBuilderData()).maps()).toEqual(data);
+    const fetchImpl = vi.fn(() => Promise.resolve(json(packMapData(data))));
+    const source = createBuilderDataSource({
+      snapshotUrl: SNAPSHOT_URL,
+      ammoUrl: AMMO_URL,
+      questsUrl: QUESTS_URL,
+      hideoutUrl: HIDEOUT_URL,
+      mapsUrl: MAPS_URL,
+      itemsUrl: ITEMS_URL,
+      fetchImpl,
+    });
+    expect(await source.maps()).toEqual(data);
+    await source.maps();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledWith(MAPS_URL, expect.anything());
+  });
+
   it("does the same with hideout data and its prices", async () => {
     const { snapshot, prices } = await fixtureSnapshot();
     const [data, costs] = [await fixtureHideoutData(), await fixtureHideoutPrices()];

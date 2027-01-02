@@ -1,0 +1,274 @@
+import { describe, expect, it, vi } from "vitest";
+import { fixtureClient, MAP_FIXTURES } from "../__fixtures__/client.js";
+import { fetchQuestDocuments } from "../quest-data/generate.js";
+import { SnapshotDriftError } from "../snapshot/records.js";
+import { EXIT_NOTES } from "./exit-notes.js";
+import { UNNAMED_EXIT } from "./exits.js";
+import { buildMapData, mapCounts } from "./generate.js";
+import { MAP_FLOORS } from "./limits.js";
+import { fetchMapDocuments, type RawMap } from "./read.js";
+import { GAME_MODES, type GameMode, type MapData } from "./types.js";
+
+/** The captured documents, and a way into one map of a mode for tests that change it. */
+async function captured() {
+  const docs = await fetchQuestDocuments(fixtureClient());
+  const modes = await fetchMapDocuments((mode) => fixtureClient({ maps: MAP_FIXTURES[mode] }));
+  return {
+    docs,
+    modes,
+    raw: (slug: string, mode: GameMode = "pvp") =>
+      (Object.values(modes[mode].document.maps) as RawMap[]).find(
+        (map) => map.normalizedName === slug,
+      ) as { -readonly [K in keyof RawMap]: RawMap[K] },
+  };
+}
+type Captured = Awaited<ReturnType<typeof captured>>;
+
+/** The map data after one change to the captured documents. */
+async function build(change: (raw: Captured) => void = () => undefined, warn?: () => void) {
+  const raw = await captured();
+  change(raw);
+  return buildMapData(raw.docs, raw.modes, "fixtures", warn);
+}
+async function problemsAfter(change: (raw: Captured) => void): Promise<readonly string[]> {
+  try {
+    await build(change);
+  } catch (error) {
+    if (error instanceof SnapshotDriftError) return error.problems;
+    throw error;
+  }
+  throw new Error("expected a SnapshotDriftError");
+}
+const mapIn = (data: MapData, slug: string) => data.maps.find((map) => map.slug === slug)!;
+const exitsOf = (data: MapData, slug: string, mode: GameMode = "pvp") =>
+  mapIn(data, slug).modes[mode].exits;
+const exitIn = (data: MapData, slug: string, name: string, mode: GameMode = "pvp") =>
+  exitsOf(data, slug, mode).find((exit) => exit.name === name)!;
+
+describe("buildMapData over the captured documents", () => {
+  it("holds every map in alphabetical order, each version of one once", async () => {
+    const data = await build();
+    expect(data).toMatchObject({ schema: 1, source: "fixtures" });
+    expect(data.maps.map((map) => map.name)).toEqual([
+      ...["Customs", "End of the Line", "Factory", "Ground Zero", "Icebreaker", "Interchange"],
+      ...["Lighthouse", "Reserve", "Shoreline", "Streets of Tarkov", "Terminal", "The Lab"],
+      ...["The Labyrinth", "Woods"],
+    ]);
+    expect(mapIn(data, "customs")).toMatchObject({ minutes: 35, players: "10-12" });
+    // Level 21 and up's version.
+    expect(mapIn(data, "ground-zero").players).toBe("9-12");
+    const without = data.maps.filter((map) => map.drawing === null).map((map) => map.slug);
+    expect(without).toEqual(["end-of-the-line", "icebreaker", "the-lab", "the-labyrinth"]);
+  });
+
+  it("gives Factory its bosses at night, and no other map any", async () => {
+    const data = await build();
+    for (const mode of GAME_MODES) {
+      const night = data.maps.filter((map) => map.modes[mode].nightBosses !== null);
+      expect(night.map((map) => map.slug)).toEqual(["factory"]);
+      expect(night[0]!.modes[mode].nightBosses!.map((boss) => boss.name)).toContain(
+        "Cultist Priest",
+      );
+    }
+  });
+
+  it("reads a way out's place, price and marks", async () => {
+    const data = await build();
+    expect(exitIn(data, "customs", "Dorms V-Ex")).toMatchObject({
+      ...{ side: "pmc", u: 0.4831, v: 0.9606, floor: 0 },
+      cost: { item: "Roubles" },
+    });
+    const flare = exitIn(data, "customs", "Railroad Passage");
+    expect(flare).toMatchObject({ flare: true, coop: false });
+    const coop = exitIn(data, "customs", "Boiler Room Basement");
+    expect(coop).toMatchObject({ side: "shared", flare: false, coop: true, floor: 4 });
+  });
+
+  it("gives every way out an id of its own, also two that share upstream's", async () => {
+    const data = await build();
+    for (const map of data.maps) {
+      for (const mode of GAME_MODES) {
+        const ids = map.modes[mode].exits.map((exit) => exit.id);
+        expect(new Set(ids).size).toBe(ids.length);
+      }
+    }
+    const gates = exitsOf(data, "factory").filter((exit) => exit.name === "Gate 3");
+    expect(gates.map((exit) => exit.id)).toEqual(["f16ce849-scav", "f16ce849-pmc"]);
+  });
+
+  it("puts D-2's power lever before its button", async () => {
+    const { switches } = exitIn(await build(), "reserve", "D-2");
+    expect(switches).toEqual([
+      { u: 0.6861, v: 0.5435, floor: 5 },
+      { u: 0.6866, v: 0.8113, floor: 5 },
+    ]);
+  });
+
+  it("stops at switches that activate each other", async () => {
+    const data = await build(({ raw }) => {
+      const [a, b] = raw("reserve").switches.filter((one) => one.activatedBy !== false);
+      const last = a ?? b!;
+      const first = raw("reserve").switches.find((one) => one.id === last.activatedBy)!;
+      first.activatedBy = last.id;
+    });
+    expect(exitIn(data, "reserve", "D-2").switches).toHaveLength(2);
+  });
+
+  it("drops the ways out that belong to other maps from Ground Zero", async () => {
+    const data = await build();
+    for (const mode of GAME_MODES) {
+      const names = exitsOf(data, "ground-zero", mode).map((exit) => exit.name);
+      expect(names).toContain("Nakatani Basement Stairs");
+      expect(names).not.toContain("Scav Bunker");
+      expect(names).not.toContain("Pinewood Basement");
+    }
+  });
+
+  it("drops the ways out that take a Scav too from the season, where they are closed", async () => {
+    const data = await build();
+    const coop = (mode: GameMode) =>
+      data.maps.flatMap((map) => map.modes[mode].exits).filter((exit) => exit.coop).length;
+    expect([coop("pvp") > 0, coop("pve") > 0, coop("season")]).toEqual([true, true, 0]);
+  });
+
+  it("names a way out without a name after PvP's within 12 m, or says it has none", async () => {
+    const rename = (x: number) =>
+      build(({ raw }) => {
+        const exit = raw("customs", "season").extracts.find((one) => /Dorms V-Ex/.test(one.name))!;
+        exit.name = "ex_new";
+        exit.position = { ...exit.position, x: exit.position.x + x };
+      });
+    const names = (data: MapData) => exitsOf(data, "customs", "season").map((exit) => exit.name);
+    expect(names(await rename(0))).toContain("Dorms V-Ex");
+    expect(names(await rename(13))).toContain(UNNAMED_EXIT);
+  });
+
+  it("fails on a way out that is off its drawing", async () => {
+    const problems = await problemsAfter(({ raw }) => {
+      raw("customs").extracts[0]!.position = { x: 5000, y: 0, z: 0 };
+    });
+    expect(problems).toEqual([
+      expect.stringMatching(/^maps\/customs\/pvp: way out Old Gas Station is off the drawing/),
+    ]);
+  });
+
+  it.each(
+    Object.entries(EXIT_NOTES).flatMap(([slug, notes]) =>
+      Object.entries(notes).map(([name, note]) => ({ slug, name, note })),
+    ),
+  )("adds what upstream leaves out about $slug's $name", async ({ slug, name, note }) => {
+    const exits = exitsOf(await build(), slug).filter((exit) => exit.name === name);
+    expect(exits.filter((exit) => exit.side !== "scav").map((exit) => exit.note)).toContainEqual(
+      note,
+    );
+    expect(exits.filter((exit) => exit.side === "scav" && exit.note !== null)).toEqual([]);
+  });
+
+  it("warns of a note that matches nothing, and of an access item without a record", async () => {
+    const warn = vi.fn();
+    await build(undefined, warn);
+    expect(warn.mock.calls).toEqual([
+      ["terminal: access item 67c033719dacd7c19f0f9f46 is not in the items document"],
+    ]);
+    warn.mockClear();
+    await build(({ raw }) => {
+      for (const mode of GAME_MODES) {
+        const map = raw("customs", mode);
+        map.extracts = map.extracts.filter((exit) => exit.name !== "ZB-1013");
+      }
+      raw("shoreline").transits = raw("shoreline").transits.filter((_, index) => index !== 1);
+    }, warn);
+    expect(warn).toHaveBeenCalledWith("no way out matches the note for customs: ZB-1013");
+    expect(warn).toHaveBeenCalledWith("no transit leads to terminal, which has a note");
+  });
+
+  it("takes transits to one map together, and says what the map asks for", async () => {
+    const data = await build();
+    const { transits } = mapIn(data, "woods");
+    expect(transits.map(({ to, spots }) => [to, spots.length])).toEqual([
+      ...[
+        ["factory", 1],
+        ["reserve", 1],
+        ["lighthouse", 1],
+        ["customs", 1],
+      ],
+      ["end-of-the-line", 2],
+    ]);
+    expect(transits.at(-1)).toMatchObject({ need: "Opens once a quest unlocks it", pmcOnly: true });
+    expect(transits[0]).toMatchObject({ need: null, pmcOnly: false });
+    expect(mapIn(data, "factory").transits.map(({ to }) => to)).toContain("the-lab");
+  });
+
+  it("reads locks by key, hidden stashes and access items", async () => {
+    const data = await build();
+    const { modes, stashes } = mapIn(data, "customs");
+    const names = modes.pvp.locks.map((lock) => lock.key);
+    expect(names).toEqual([...names].sort());
+    expect(modes.pvp.locks.find((lock) => lock.key === "Dorm room 114 key")!.spots).toEqual([
+      { u: 0.4341, v: 0.8613, floor: 0 },
+    ]);
+    expect(new Set(modes.pvp.locks.map((lock) => lock.item)).size).toBe(names.length);
+    // The capture's other container is not one.
+    const { raw } = await captured();
+    expect(stashes).toHaveLength(raw("customs").lootContainers.length - 1);
+    expect(mapIn(data, "the-lab").modes.pvp.access).toEqual(["TerraGroup Labs access keycard"]);
+    expect(mapIn(data, "terminal").modes.pve.access).toEqual([]);
+  });
+
+  it("holds where the captured quests are done", async () => {
+    const { places } = await build();
+    // "Provide Viewership": the first camera, in the industrial plant.
+    expect(places["675c1c87caddcfa893af10e9"]).toEqual([
+      expect.objectContaining({ map: "customs" }),
+    ]);
+    const customs = Object.values(places).filter((spots) => spots.some((s) => s.map === "customs"));
+    expect(customs.length).toBeGreaterThan(25);
+  });
+});
+
+describe("buildMapData over documents that changed", () => {
+  it("fails on a key, or a price, that has no item", async () => {
+    const problems = await problemsAfter(({ raw }) => {
+      raw("customs").locks[0]!.key = "gone";
+      raw("woods").extracts.find((exit) => exit.transferItem)!.transferItem!.item = "away";
+    });
+    expect(problems).toEqual([
+      "maps/pvp/customs: item gone is not in the items document",
+      expect.stringMatching(/^maps\/woods\/pvp: way out .*: item away is not in the items/),
+    ]);
+  });
+
+  it("fails on a map that a mode lacks", async () => {
+    const problems = await problemsAfter(({ raw, modes }) => {
+      const maps = modes.pve.document.maps;
+      delete maps[raw("woods", "pve").id];
+    });
+    expect(problems).toEqual(["maps/pve: no map is called woods"]);
+  });
+
+  it("fails on a map or a boss whose name is still a key", async () => {
+    const problems = await problemsAfter(({ raw, modes }) => {
+      raw("woods").name = "woods_name";
+      (modes.season.document.mobs["bossBully"] as { name: string }).name = "boss_bully";
+    });
+    expect(problems).toEqual([
+      expect.stringMatching(/^maps\/woods: name is still its translation key/),
+      expect.stringMatching(/^mobs\/bossBully: name is still its translation key/),
+    ]);
+  });
+
+  it("reads only the names of maps it holds another version of", async () => {
+    await expect(
+      build(({ raw }) => {
+        Object.assign(raw("the-lab-dark"), { extracts: "nonsense", bosses: null });
+      }),
+    ).resolves.toBeDefined();
+  });
+
+  it("holds an upstream build to its floors", async () => {
+    const { docs, modes } = await captured();
+    expect(() => buildMapData(docs, modes, "upstream")).toThrow(/below the floor of/);
+    const counts = mapCounts(await build());
+    expect(Object.keys(counts).sort()).toEqual(Object.keys(MAP_FLOORS).sort());
+  });
+});

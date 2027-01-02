@@ -1,7 +1,7 @@
 # Upstream fixtures
 
 Trimmed captures of `json.tarkov.dev/regular/{items,tasks,traders,barters,crafts,hideout,maps}` and
-their `_en` siblings, taken 2026-08-18 unless noted below. `barters-sample.json`, and the presets,
+their `_en` siblings, and of the `maps` of `pve` and `pvp-season`, taken 2026-08-18 unless noted below. `barters-sample.json`, and the presets,
 signal items and barter ingredients added to `items-sample.json` alongside it, were captured
 2026-10-16. Each `*-sample.json` is `{ document, lang }` — `document` is the raw upstream envelope
 (`{ data, translations }`), `lang` is the subset of the `_en` map those records need.
@@ -11,7 +11,7 @@ used to call went down for over a month; tests that need a live API stop being t
 that happens.
 
 Three consumers read them: this package's unit tests via `client.ts`; every `apps/web` build
-other than the release deploy, which generates the Builder snapshot, ammo, quest and hideout data from them
+other than the release deploy, which generates the Builder snapshot, ammo, quest, hideout and map data from them
 (`apps/web/scripts/builder-snapshot.ts`); and the Playwright suite via
 `apps/web/e2e/upstream-fixtures.ts`, which serves the raw envelopes to the browser. Trimming an
 item out of `items-sample.json` can therefore empty a picker in an e2e spec —
@@ -65,8 +65,7 @@ Captured 2026-12-30 for the ammo data, with `crafts-sample.json`:
   take;
 - the quest "Psycho Sniper", which opens a round in `preset-oracle-sample.json`.
 
-Captured 2026-12-30 for the quest data, with `maps-sample.json` (every map, by name only) and the
-prestige levels in `tasks-sample.json`:
+Captured 2026-12-30 for the quest data, with the prestige levels in `tasks-sample.json`:
 
 - the quests a player has part-way through, and every quest before them;
 - quests that fail each other (the Chemical line, both Battery Changes), that wait for a failed or
@@ -94,6 +93,16 @@ Captured 2026-12-30 for the hideout data:
   and buyers only. They have no `updated`, so they don't date the other data, and no `properties`, so
   the Builder and the Ammo page don't take them for guns or parts. The Adrenaline injector's offer
   behind "Athlete", a quest not captured, is left out.
+
+Captured 2027-01-01 for the map data:
+
+- `maps-sample.json`, `maps-pve-sample.json` and `maps-season-sample.json`: every map, with the fields
+  that are read. The other versions of Ground Zero and The Lab have their names only, and Night Factory
+  its bosses too. Of the containers, the hidden stashes and one of Customs' others are kept. Transits
+  and containers are PvP's only, as the generator reads no others;
+- the positions of the quests' objectives;
+- every key, access item and currency those maps name, by id and names only. Upstream has no record of
+  one of Terminal's access items (`67c033719dacd7c19f0f9f46`), so the build warns of it.
 
 The captures have to stay closed: a round, vest, craft or quest added here needs the quests, plates,
 ingredients and items it names added too, or the generators report them as missing.
