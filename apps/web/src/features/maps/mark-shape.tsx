@@ -5,7 +5,10 @@ const TRIANGLE = "[clip-path:polygon(50%_0,100%_100%,0_100%)]";
 const AROUND = "shadow-[0_0_0_2px_var(--color-map)]";
 const AROUND_ON = "shadow-[0_0_0_2px_var(--color-map),0_0_0_4px_var(--color-foreground)]";
 
-/** What a mark looks like. Each kind has a shape of its own, so colour is never all there is. */
+/**
+ * What a mark looks like. Each kind has a shape of its own, so colour is never all there is. Sizes
+ * are in pixels, as `marks.ts` has them to lay marks out by.
+ */
 export function MarkShape({
   kind,
   text = "",
@@ -25,7 +28,7 @@ export function MarkShape({
         <span
           className={cn(
             "flex h-[26px] min-w-[26px] items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-primary)] text-13 font-bold text-[var(--color-primary-foreground)]",
-            text.length > 2 && "min-w-10 px-2",
+            text.length > 2 && "min-w-[40px] px-[8px]",
             isOn ? "shadow-[0_0_0_2px_var(--color-map),0_0_0_5px_var(--color-foreground)]" : AROUND,
           )}
         >
@@ -36,7 +39,7 @@ export function MarkShape({
       return (
         <span
           className={cn(
-            "block size-4 rounded-[4px] border-[3px] border-[var(--color-better)]",
+            "block size-[16px] rounded-[4px] border-[3px] border-[var(--color-better)]",
             isMarked ? "bg-[var(--color-map)]" : "bg-[var(--color-better)]",
             around,
           )}
@@ -47,7 +50,7 @@ export function MarkShape({
       return (
         <span
           className={cn(
-            "block size-4 rounded-full border-[3px] bg-[var(--color-map)]",
+            "block size-[16px] rounded-full border-[3px] bg-[var(--color-map)]",
             kind === "switch"
               ? "border-[var(--color-better)]"
               : "border-[var(--color-muted-foreground)]",
@@ -60,7 +63,7 @@ export function MarkShape({
         <span className="block drop-shadow-[0_0_1px_var(--color-map)]">
           <span
             className={cn(
-              "block h-[18px] w-5",
+              "block h-[18px] w-[20px]",
               isOn ? "bg-[var(--color-foreground)]" : "bg-[var(--color-worse)]",
               TRIANGLE,
             )}
@@ -72,14 +75,16 @@ export function MarkShape({
         <span
           className={cn(
             "block rotate-45",
-            isMarked ? "size-3 bg-[var(--color-primary)]" : "size-2.5 bg-[var(--color-door)]",
+            isMarked
+              ? "size-[12px] bg-[var(--color-primary)]"
+              : "size-[10px] bg-[var(--color-door)]",
             around,
           )}
         />
       );
     case "stash":
       return (
-        <span className="block size-2 rounded-full bg-[var(--color-foreground-2)] shadow-[0_0_0_1.5px_var(--color-map)]" />
+        <span className="block size-[8px] rounded-full bg-[var(--color-foreground-2)] shadow-[0_0_0_1.5px_var(--color-map)]" />
       );
   }
 }

@@ -36,8 +36,8 @@ export function ExitList({ board }: { board: MapBoardState }) {
   const others = exits.filter(({ need }) => need !== "");
   return (
     <>
-      <div className="flex items-center justify-between gap-3 px-4 py-3 text-13 text-[var(--color-foreground-2)]">
-        <p>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-13 text-[var(--color-foreground-2)]">
+        <p className="flex-1 basis-28">
           {exits.length > 0 && "Only some are open each raid. In raid, double-tap O to see yours."}
         </p>
         <Segments
