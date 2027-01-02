@@ -251,8 +251,12 @@ describe("items", () => {
   it("keep the details open that were there before anything was chosen", async () => {
     const user = await openAsPlayer();
     await user.click(details().getByRole("checkbox", { name: /Power cord/ }));
-    expect(details().getByRole("heading", { name: "Rest Space" })).toBeInTheDocument();
     expect(row("upgrade-rest-space-3")).toHaveAttribute("aria-pressed", "true");
+    // Even when another tab puts something else first.
+    setLog(logOf({ ...DESIGN_LEVELS, generator: 0 }, stored().items));
+    act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "tg:hideout" })));
+    expect(rows()[0]).toBe("Generator level 1");
+    expect(details().getByRole("heading", { name: "Rest Space" })).toBeInTheDocument();
   });
 
   it("forget what they were before a tick once they are counted, or something is built", async () => {

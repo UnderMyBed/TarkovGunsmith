@@ -135,6 +135,15 @@ describe("the Crafts list", () => {
     expect(craftDetails(view, craft("Bundle of wires")).few).toBe(
       "No flea price, so this is what Mechanic pays.",
     );
+    // Nor is it best where it is the only one that brings anything in.
+    const water = {
+      ...PRICES.items,
+      [itemId("Emergency Water Ration")]: [null, null, null] as const,
+      [itemId("Pack of Grand juice")]: [1, null, 50] as const,
+    };
+    const ration = see({ prices: { ...PRICES, items: water } });
+    expect(craftSum(ration, craft("Emergency Water Ration")).profitRUB).toBeGreaterThan(0);
+    expect(list(ration)[0]).toEqual(["Best to start in each station", "Bundle of wires ×8"]);
     const shut = see({ prices, gate: { ...DESIGN_GATE, flea: false } });
     expect(craftSum(shut, craft("Bundle of wires")).lacksFleaPrice).toBe(false);
   });
