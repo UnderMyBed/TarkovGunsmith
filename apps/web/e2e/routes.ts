@@ -13,6 +13,7 @@ export const ROUTES: ReadonlyArray<{
   { path: "/ammo", contains: "Best you can buy now" },
   { path: "/quests", contains: "Add the quests you have in game" },
   { path: "/hideout", contains: "Set what you have built" },
+  { path: "/maps", contains: "Only some are open each raid" },
   { path: "/profile", contains: "Your profile" },
   { path: "/builder/compare", contains: "A build someone shared" },
 ];
