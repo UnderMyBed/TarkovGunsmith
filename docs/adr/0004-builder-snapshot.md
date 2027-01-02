@@ -66,6 +66,10 @@ the OG card Functions repeated the whole fetch and join server-side, per isolate
 - **Quest data is a file of its own too.** `/data/quests.json` holds every quest, with its own
   floors, version and budget (140 KB gzip, 640 KB raw), and is packed like the snapshot. Only the
   Quests page needs it.
+- **Hideout data is a file of its own too.** `/data/hideout.json` holds stations, crafts and their
+  items, with its own floors, version and budget (40 KB gzip, 256 KB raw), and is packed. Its offers
+  have no prices: the page ranks crafts by profit, which prices as old as a release would get wrong,
+  so it reads them live as the Builder does.
 - **Versioned.** Every file carries `schema`. A tab holding code from an earlier deploy refuses a
   file of another version with "Game data was updated. Reload the page."
 - **Packed.** The served file names weapons and parts by position in a list instead of by

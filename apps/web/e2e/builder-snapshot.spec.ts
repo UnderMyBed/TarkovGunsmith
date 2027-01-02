@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { parseAmmoData, parseQuestData } from "@tarkov/data";
+import { parseAmmoData, parseHideoutData, parseQuestData } from "@tarkov/data";
 import { test, expect } from "./upstream.js";
-import { fixtureItemCount, fixtureQuestCount } from "./upstream-fixtures.js";
+import { fixtureItemCount, fixtureQuestCount, fixtureStationCount } from "./upstream-fixtures.js";
 import { openShared, problems, sharedNames, startBuild } from "./builder-helpers.js";
 
 /**
@@ -40,6 +40,16 @@ test.describe("Builder snapshot", () => {
     const named = data.quests.find((quest) => quest.slug === "the-extortionist")!;
     expect(named.name).toBe("The Extortionist");
     expect(named.steps[0]!.keys.flat().map((id) => data.items[id]!.name)).toEqual(["Unknown key"]);
+  });
+
+  test("is served with the hideout data, built from the same captures", async ({ request }) => {
+    const response = await request.get("/data/hideout.json");
+    expect(response.status()).toBe(200);
+    const data = parseHideoutData(await response.json());
+    expect(data).toMatchObject({ source: "fixtures", dataAsOf: SNAPSHOT.dataAsOf });
+    expect(data.stations).toHaveLength(fixtureStationCount());
+    const stash = data.stations.find((station) => station.slug === "stash")!;
+    expect(stash.levels[0]!.gives).toContain("300 stash slots");
   });
 
   test("says when its data was taken and asks upstream for prices only", async ({ page }) => {

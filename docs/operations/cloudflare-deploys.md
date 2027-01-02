@@ -23,7 +23,7 @@ Its load-bearing probe is `POST /api/builds` with an invalid body, which must re
 that proves the request reached the Worker and was rejected by it. A **500** means the edge
 could not reach the Worker at all — the failure that left build sharing dead in production for
 months while every gate stayed green. It also fetches `/data/builder-snapshot.json`,
-`/data/ammo.json` and `/data/quests.json`, and requires `"source": "upstream"`.
+`/data/ammo.json`, `/data/quests.json` and `/data/hideout.json`, and requires `"source": "upstream"`.
 
 The `pages` job builds with `TARKOV_SNAPSHOT_SOURCE=upstream`, so the game data is
 generated from live `json.tarkov.dev` at release time, and asserts the result before deploying.

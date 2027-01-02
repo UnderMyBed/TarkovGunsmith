@@ -39,6 +39,7 @@ import {
   UBR_GEN2_STOCK,
   VP09_MUZZLE_BRAKE,
 } from "../packages/ballistics/src/__fixtures__/weapons.js";
+import { isDeepStrictEqual } from "node:util";
 import { gzipSync } from "node:zlib";
 import { createTarkovClient } from "../packages/tarkov-data/src/client.js";
 import { fetchAmmoList } from "../packages/tarkov-data/src/queries/ammoList.js";
@@ -48,6 +49,10 @@ import { opensToProfile } from "../packages/tarkov-data/src/ammo-data/rounds.js"
 import { AMMO_BUDGET } from "../packages/tarkov-data/src/ammo-data/limits.js";
 import { parseAmmoData } from "../packages/tarkov-data/src/ammo-data/load.js";
 import type { AmmoDocuments } from "../packages/tarkov-data/src/ammo-data/read.js";
+import { buildHideoutData } from "../packages/tarkov-data/src/hideout-data/generate.js";
+import { HIDEOUT_BUDGET } from "../packages/tarkov-data/src/hideout-data/limits.js";
+import { parseHideoutData } from "../packages/tarkov-data/src/hideout-data/load.js";
+import { packHideoutData } from "../packages/tarkov-data/src/hideout-data/packed.js";
 import {
   buildQuestData,
   fetchQuestDocuments,
@@ -419,6 +424,7 @@ async function main(): Promise<void> {
   const documents = await fetchQuestDocuments(client);
   checkAmmoData(documents, checkBuilderSnapshot(documents));
   checkQuestData(documents);
+  checkHideoutData(documents);
 
   report();
 }
@@ -553,6 +559,32 @@ function checkQuestData(documents: QuestDocuments): void {
   notes.push(
     `quest data: ${data.quests.length} quests, ${steps.length} steps, ` +
       `${Object.keys(data.items).length} items; ${checkSize("quests", text, QUEST_BUDGET)}`,
+  );
+}
+
+/**
+ * `hideout.json` still generates from the live documents, above its floors (`HIDEOUT_FLOORS`),
+ * and still fits its budget: the same generator and limits the release deploy runs. A bonus
+ * without words is noted.
+ */
+function checkHideoutData(documents: AmmoDocuments): void {
+  let data: ReturnType<typeof buildHideoutData>;
+  try {
+    data = buildHideoutData(documents, "upstream", (text) => notes.push(`hideout: ${text}`));
+  } catch (error) {
+    if (!(error instanceof SnapshotDriftError)) throw error;
+    for (const problem of error.problems) check("hideout", false, problem);
+    return;
+  }
+  const text = JSON.stringify(packHideoutData(data));
+  check(
+    "hideout/packed",
+    isDeepStrictEqual(parseHideoutData(JSON.parse(text)), data),
+    "the served file does not unpack to the data it was made from",
+  );
+  notes.push(
+    `hideout data: ${data.stations.length} stations, ${data.crafts.length} crafts, ` +
+      `${Object.keys(data.items).length} items; ${checkSize("hideout", text, HIDEOUT_BUDGET)}`,
   );
 }
 

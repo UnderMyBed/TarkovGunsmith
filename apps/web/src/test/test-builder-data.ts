@@ -29,6 +29,13 @@ export async function createTestBuilderData(client: TarkovJsonClient): Promise<B
     // rendering a route's error state for the wrong reason.
     if (!(error instanceof TarkovApiError)) throw error;
     const fail = () => Promise.reject(error);
-    return { snapshot: fail, prices: fail, ammo: fail, quests: fail };
+    return {
+      snapshot: fail,
+      prices: fail,
+      ammo: fail,
+      quests: fail,
+      hideout: fail,
+      hideoutPrices: fail,
+    };
   }
 }

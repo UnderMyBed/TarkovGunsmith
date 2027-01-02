@@ -1,6 +1,7 @@
 import {
   buildAmmoData,
   buildBuilderSnapshot,
+  buildHideoutData,
   buildQuestData,
   createTarkovClient,
   fetchAmmoDocuments,
@@ -9,6 +10,7 @@ import {
   type AmmoData,
   type BuilderPrices,
   type BuilderSnapshot,
+  type HideoutData,
   type QuestData,
 } from "@tarkov/data";
 import { upstreamFixtureBody } from "../../e2e/upstream-fixtures.js";
@@ -42,4 +44,9 @@ export async function capturedAmmoData(): Promise<AmmoData> {
 /** The quest data the fixture deploy serves, generated the same way. */
 export async function capturedQuestData(): Promise<QuestData> {
   return buildQuestData(await fetchQuestDocuments(capturedClient()), "fixtures");
+}
+
+/** The hideout data the fixture deploy serves, generated the same way. */
+export async function capturedHideoutData(): Promise<HideoutData> {
+  return buildHideoutData(await fetchAmmoDocuments(capturedClient()), "fixtures");
 }
