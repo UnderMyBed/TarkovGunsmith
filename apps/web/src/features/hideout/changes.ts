@@ -5,7 +5,7 @@ import {
   type HideoutLog,
   type HideoutStation,
 } from "@tarkov/data";
-import { listed } from "../text/words.js";
+import { listed, plural } from "../text/words.js";
 import {
   isEventStation,
   stationName,
@@ -50,10 +50,15 @@ function moveTo(
 
 const itOrThem = (names: readonly string[]): string => (names.length === 1 ? "it" : "them");
 
-function raisedText({ book, levels }: HideoutPlayer, slugs: readonly string[], max: number) {
+/** How many other stations a message names, so that it stays short on a phone. */
+const MOST_NAMED = 3;
+const named = (names: readonly string[], room = MOST_NAMED): string =>
+  listed(names.length > room ? [...names.slice(0, room), `${names.length - room} more`] : names);
+
+function raisedText({ book, levels }: HideoutPlayer, slugs: readonly string[]) {
   if (slugs.length === 0) return "";
   const names = slugs.map((slug) => `${stationName(book, slug)} ${levels.get(slug) ?? 0}`);
-  return ` Set ${listed(names, max)} too, because it needs ${itOrThem(names)}.`;
+  return ` Set ${named(names)} too, because it needs ${itOrThem(names)}.`;
 }
 
 /** Marks an upgrade built: its items come off the counts, and what it needs is built too. */
@@ -83,16 +88,19 @@ export function buildUpgrade(input: HideoutInput, upgrade: Upgrade): HideoutChan
       !isEventStation(one.station) &&
       upgradeState(is, one) !== "locked",
   );
+  const room = MOST_NAMED - moved.changed.length;
+  const openedText =
+    room > 0 ? named(opened.map(upgradeName), room) : plural(opened.length, "more upgrade");
   const isMore = moved.changed.length > 0 || now < level - 1;
   return change(
     log,
     next,
     `${station.name} is now level ${level}.` +
-      raisedText(is, moved.changed, 3) +
-      (opened.length === 0 ? "" : ` You can now work on ${listed(opened.map(upgradeName), 3)}.`) +
+      raisedText(is, moved.changed) +
+      (opened.length === 0 ? "" : ` You can now work on ${openedText}.`) +
       (used.length === 0
         ? ""
-        : ` Level ${level}’s items came off your counts${isMore ? ", but not what the other upgrades used" : ""}.`),
+        : ` ${isMore ? "Only level" : "Level"} ${level}’s items came off your counts.`),
   );
 }
 
@@ -112,10 +120,10 @@ export function setStationLevel(
     log,
     next,
     `${station.name} set to ${to === 0 ? "not built" : `level ${to}`}.` +
-      (isUp ? raisedText(is, changed, 4) : "") +
+      (isUp ? raisedText(is, changed) : "") +
       (isUp || lowered.length === 0
         ? ""
-        : ` Lowered ${listed(lowered, 4)} too, because ${lowered.length === 1 ? "it needs" : "they need"} it.`),
+        : ` Lowered ${named(lowered)} too, because ${lowered.length === 1 ? "it needs" : "they need"} it.`),
   );
 }
 

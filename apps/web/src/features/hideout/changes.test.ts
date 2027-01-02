@@ -39,8 +39,15 @@ describe("building an upgrade", () => {
     expect(text).toContain(
       "Shooting Range is now level 2. Set Illumination 3 too, because it needs it.",
     );
-    expect(text).toContain("came off your counts, but not what the other upgrades used.");
+    expect(text).toContain("Only level 2’s items came off your counts.");
     expect(log.items).toMatchObject(counts("2 Capacitors*"));
+  });
+
+  it("names three other stations at most", () => {
+    const { text } = build("Booze Generator 1");
+    expect(text).toMatch(
+      /^Booze Generator is now level 1\. Set [^,]+, [^,]+, [^,]+ and \d+ more too, because it needs them\. You can now work on \d+ more upgrades\. Only level 1’s items came off your counts\.$/,
+    );
   });
 
   it("says nothing of items when the player had none of them", () => {
@@ -68,7 +75,7 @@ describe("setting a level", () => {
     expect(log.levels["vents"] ?? 0).toBe(0);
     expect(log.items).toEqual(DESIGN_LOG.items);
     expect(text).toMatch(
-      /^Vents set to not built\. Lowered .+ and \d+ more too, because they need it\.$/,
+      /^Vents set to not built\. Lowered [^,]+, [^,]+, [^,]+ and \d+ more too, because they need it\.$/,
     );
   });
 
