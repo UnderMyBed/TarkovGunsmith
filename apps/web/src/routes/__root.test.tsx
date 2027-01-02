@@ -24,6 +24,7 @@ describe("__root shell (header, footer)", () => {
       "Ammo",
       "Quests",
       "Hideout",
+      "Maps",
     ]);
     expect(nav.getByRole("link", { name: "Builds" })).toHaveAttribute("href", "/builds");
     expect(screen.getByRole("link", { name: "Set your level" })).toHaveAttribute(

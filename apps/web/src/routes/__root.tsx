@@ -36,7 +36,7 @@ function RootLayout() {
       </a>
       <header className="border-b border-[var(--color-border)] bg-[var(--color-muted)]">
         {/* One row from 768 px. Below that the pages get a row of their own. */}
-        <div className="mx-auto flex min-h-[66px] w-full max-w-[1520px] items-center gap-x-4 px-4 max-md:flex-wrap max-md:pt-2.5 sm:gap-x-6 sm:px-6 md:gap-x-9 xl:px-8">
+        <div className="mx-auto flex min-h-[66px] w-full max-w-[1520px] items-center gap-x-4 px-4 max-md:flex-wrap max-md:pt-2.5 sm:gap-x-6 sm:px-6 lg:gap-x-9 xl:px-8">
           <Link
             to="/"
             className={cn(
@@ -48,7 +48,7 @@ function RootLayout() {
           </Link>
           <nav
             aria-label="Pages"
-            className="flex self-stretch max-md:order-last max-md:-mx-3 max-md:h-11 max-md:basis-[calc(100%+1.5rem)] sm:gap-2"
+            className="flex self-stretch max-md:order-last max-md:-mx-3 max-md:h-11 max-md:basis-[calc(100%+1.5rem)] max-[15rem]:h-auto max-[15rem]:flex-wrap lg:gap-2"
           >
             <PageLink to="/builds" under={/^\/(builds|builder)(\/|$)/}>
               Builds
@@ -61,6 +61,9 @@ function RootLayout() {
             </PageLink>
             <PageLink to="/hideout" under={/^\/hideout(\/|$)/}>
               Hideout
+            </PageLink>
+            <PageLink to="/maps" under={/^\/maps(\/|$)/}>
+              Maps
             </PageLink>
           </nav>
           <ProfileLink />
@@ -101,7 +104,7 @@ function PageLink({
   under,
   children,
 }: {
-  to: "/builds" | "/ammo" | "/quests" | "/hideout";
+  to: "/builds" | "/ammo" | "/quests" | "/hideout" | "/maps";
   /** The pathnames it counts as the current page on. */
   under: RegExp;
   children: string;
@@ -113,7 +116,7 @@ function PageLink({
       activeOptions={{ exact: true }}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-full min-w-11 items-center justify-center border-b-2 px-3 text-15 max-[15rem]:min-w-0 max-[15rem]:flex-1 max-[15rem]:px-1",
+        "flex h-full min-w-11 items-center justify-center border-b-2 px-3 text-15 max-[24rem]:px-1.5 max-[15rem]:h-11",
         active
           ? "border-[var(--color-primary)] font-semibold"
           : "border-transparent text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]",
