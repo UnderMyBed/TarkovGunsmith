@@ -11,15 +11,15 @@ A modern, AI-first rebuild of the defunct [TarkovGunsmith](https://github.com/Xe
 >
 > `/` `/builds` `/builds/:id` `/ammo` `/quests` `/hideout` `/profile` `/builder/:id` `/builder/compare` `/builder/compare/:pairId`
 >
-> `/builds` lists the player's builds, kept in their browser, and starts new ones; `/builds/:id` edits
-> one, with a Buy list and a Gunsmith quest check that finds a build that passes, and gives Auto build
-> a page of its own at `?view=auto`; `/builder/:id` is a shared build to look at; `/ammo` ranks the
-> rounds of a gun by hits to kill through an armor and names the best one to buy; `/quests` says what
-> to do, take and keep on a map for the quests the player has; `/hideout` says what to build, get and
-> craft next; and `/profile` holds the level and traders every page checks against. The calculator,
-> simulator, armor, matrix, data and chart pages are parked: their components live in `apps/web/src/features/`, and their old URLs
-> (`/calc` `/sim` `/adc` `/aec` `/matrix` `/data` `/charts` `/smoke`) redirect to `/builds`, as
-> `/builder` does.
+> `/builds` lists the player's builds, kept in their browser, and starts new ones; `/builds/:id`
+> edits one, with a Buy list and a Gunsmith quest check that finds a build that passes, and gives
+> Auto build a page of its own at `?view=auto`; `/builder/:id` is a shared build to look at;
+> `/ammo` ranks the rounds of a gun by hits to kill through an armor and names the best one to
+> buy; `/quests` says what to do, take and keep on a map for the quests the player has; `/hideout`
+> says what to build, get and craft next; and `/profile` holds the level and traders every page
+> checks against. The calculator, simulator, armor, matrix, data and chart pages are parked: their
+> components live in `apps/web/src/features/`, and their old URLs (`/calc` `/sim` `/adc` `/aec`
+> `/matrix` `/data` `/charts` `/smoke`) redirect to `/builds`, as `/builder` does.
 >
 > Ballistics, the build optimizer, and `tarkov.dev` profile import all run client-side. The UI is
 > the Graphite palette — cool greys with a teal accent, blue for better and orange for worse — on the

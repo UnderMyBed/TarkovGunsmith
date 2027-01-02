@@ -8,8 +8,9 @@
  *     request is intercepted rather than reconfigured, and the artifact under test stays
  *     byte-identical to the one that deploys.
  *   - `scripts/builder-snapshot.ts`, which generates the Builder snapshot and the ammo, quest and
- *     hideout data from these bodies on every build that is not the release deploy. The OG card Functions read
- *     that snapshot from the deploy's own assets, so they make no upstream request of their own.
+ *     hideout data from these bodies on every build that is not the release deploy. The OG card
+ *     Functions read that snapshot from the deploy's own assets, so they make no upstream request
+ *     of their own.
  *
  * The bodies are the RAW upstream envelopes, not pre-merged documents: `items` returns
  * `{ data, translations }` and `items_en` returns `{ data: <key -> text> }`, exactly as
