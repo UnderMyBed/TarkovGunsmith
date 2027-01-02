@@ -8,6 +8,7 @@ import {
   setHideoutLog,
   setPlayerProfile,
   setQuestProgress,
+  useHideoutData,
   useQuestData,
   type ImportedHideout,
   type ImportedProgress,
@@ -20,7 +21,6 @@ import {
   type SyncState,
 } from "./useTarkovTrackerSync.js";
 import { Panel } from "./panel.js";
-import { useHideoutData } from "./use-hideout-data.js";
 import { useKeptFocus } from "./use-kept-focus.js";
 
 const ERRORS: Record<SyncErrorKind, string> = {

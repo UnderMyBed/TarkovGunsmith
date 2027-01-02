@@ -347,6 +347,34 @@ test("importing brings in steps, quests under way and failed ones, and loads the
   });
 });
 
+test("importing brings in station levels and the items put aside for the next ones", async ({
+  page,
+}) => {
+  await page.route("https://tarkovtracker.io/api/v2/progress", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          ...fixtureProgression.data,
+          // Generator 1, which needs Security 1, and 6 of the 15 bundles of wires for Generator 2.
+          hideoutModulesProgress: [{ id: "5d3b396e33c48f02b81cd9f3-1", complete: true }],
+          hideoutPartsProgress: [{ id: "5d3b396e33c48f02b81cd9f3-2-4", complete: false, count: 6 }],
+        },
+      },
+    }),
+  );
+  await page.goto("/profile", { waitUntil: "networkidle" });
+  await page.getByLabel("TarkovTracker token").fill("fake-token");
+  const loaded = page.waitForRequest("**/data/hideout.json");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await loaded;
+  await expect(page.getByText(/Your hideout levels came in too: 1 station built\./)).toBeVisible();
+  expect(await entry(page, "tg:hideout")).toEqual({
+    version: 1,
+    levels: { generator: 1, security: 1 },
+    items: { "5c06779c86f77426e00dd782": 6 },
+  });
+});
+
 test("a backup file takes the profile and builds to another browser", async ({ page, browser }) => {
   await openM4A1With24Parts(page);
   await page.goto("/profile", { waitUntil: "networkidle" });

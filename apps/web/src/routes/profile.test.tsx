@@ -13,32 +13,24 @@ import {
   staticBuilderDataSource,
   type BuilderDataSource,
   type HideoutLog,
-  type ImportedHideout,
   type QuestProgress,
 } from "@tarkov/data";
 import { readBackup, writeBackup } from "../features/builds/backup.js";
 import { readSavedBuilds } from "../features/builds/saved-builds.js";
-import { capturedBuilderData, capturedQuestData } from "../test/captured-data.js";
+import {
+  capturedBuilderData,
+  capturedHideoutData,
+  capturedQuestData,
+} from "../test/captured-data.js";
 import { LL2_PROFILE, M4A1 } from "../test/m4a1-24.js";
 import { renderRoute } from "../test/render-route.js";
 import { saveTestBuild, setTestProfile } from "../test/saved-build.js";
 
-const hideoutData = vi.hoisted(() => {
-  const current: {
-    data: { stations: ImportedHideout["stations"] } | undefined;
-    error: Error | null;
-  } = { data: undefined, error: null };
-  return { current };
-});
-vi.mock("../features/profile/use-hideout-data.js", () => ({
-  useHideoutData: ({ enabled }: { enabled: boolean }) =>
-    enabled ? hideoutData.current : { data: undefined, error: null },
-}));
-
 let builderData: BuilderDataSource;
 beforeAll(async () => {
   const { snapshot, prices } = await capturedBuilderData();
-  builderData = staticBuilderDataSource(snapshot, prices, undefined, await capturedQuestData());
+  const [quests, hideout] = [await capturedQuestData(), await capturedHideoutData()];
+  builderData = staticBuilderDataSource(snapshot, prices, undefined, quests, hideout);
 });
 afterEach(() => {
   cleanup();
@@ -63,8 +55,8 @@ const HIDEOUT: HideoutLog = {
 };
 const hideout = () => readHideoutLog().log;
 
-async function open() {
-  await renderRoute("/profile", { builderData });
+async function open(data = builderData) {
+  await renderRoute("/profile", { builderData: data });
   await screen.findByRole("heading", { level: 1, name: "Your profile" });
   return userEvent.setup();
 }
@@ -447,38 +439,7 @@ describe("importing from TarkovTracker", () => {
 
   describe("with a hideout in it", () => {
     const WIRES = "5c06779c86f77426e00dd782";
-    const level = (id: string, needs: Record<string, number>, items: [string, number][] = []) => ({
-      id,
-      seconds: 0,
-      items: items.map(([item, count], i) => ({
-        id: `${id}-${i}`,
-        item,
-        count,
-        foundInRaid: false,
-      })),
-      cash: [],
-      stations: Object.entries(needs).map(([station, l]) => ({ station, level: l })),
-      traders: [],
-      skills: [],
-      gives: [],
-    });
-    const stations: ImportedHideout["stations"] = [
-      {
-        id: "generator",
-        slug: "generator",
-        name: "Generator",
-        picture: "",
-        levels: [level("g-1", { security: 1 }), level("g-2", { vents: 1 }, [[WIRES, 15]])],
-      },
-      { id: "vents", slug: "vents", name: "Vents", picture: "", levels: [level("v-1", {})] },
-      {
-        id: "security",
-        slug: "security",
-        name: "Security",
-        picture: "",
-        levels: [level("s-1", {})],
-      },
-    ];
+    const GENERATOR = "5d3b396e33c48f02b81cd9f3";
     const progression = (modules: object[], parts: object[] = []) => ({
       data: {
         tasksProgress: [],
@@ -490,16 +451,15 @@ describe("importing from TarkovTracker", () => {
       },
     });
     const SAID = "Imported: level 31, 0 of 108 quests finished and 0 in progress.";
-    afterEach(() => {
-      hideoutData.current = { data: undefined, error: null };
-    });
 
     it("adds it to the player's", async () => {
-      hideoutData.current = { data: { stations }, error: null };
       setHideoutLog({ version: 1, levels: { vents: 1 }, items: { [WIRES]: 2 } });
       answer(
         200,
-        progression([{ id: "g-1", complete: true }], [{ id: "g-2-0", complete: false, count: 6 }]),
+        progression(
+          [{ id: `${GENERATOR}-1`, complete: true }],
+          [{ id: `${GENERATOR}-2-4`, complete: false, count: 6 }],
+        ),
       );
       const user = await open();
       await importWith(user);
@@ -514,8 +474,7 @@ describe("importing from TarkovTracker", () => {
     });
 
     it("says so when it is only items", async () => {
-      hideoutData.current = { data: { stations }, error: null };
-      answer(200, progression([], [{ id: "g-2-0", complete: true }]));
+      answer(200, progression([], [{ id: `${GENERATOR}-2-4`, complete: true }]));
       const user = await open();
       await importWith(user);
       expect(
@@ -525,10 +484,9 @@ describe("importing from TarkovTracker", () => {
     });
 
     it("imports the rest when the hideout data doesn't load, and says what it left out", async () => {
-      hideoutData.current = { data: undefined, error: new Error("404") };
       setHideoutLog(HIDEOUT);
-      answer(200, progression([{ id: "g-1", complete: true }]));
-      const user = await open();
+      answer(200, progression([{ id: `${GENERATOR}-1`, complete: true }]));
+      const user = await open({ ...builderData, hideout: () => Promise.reject(new Error("404")) });
       await importWith(user);
       expect(await screen.findByText(/your hideout wasn’t imported/)).toHaveTextContent(SAID);
       expect(stored()).toMatchObject({ level: 31 });
