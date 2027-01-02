@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import {
   loyaltyProfile,
   readPlayerProfile,
@@ -165,13 +166,12 @@ export function ProfilePage() {
               />
             </Setting>
             <Setting label="Hideout">
-              {/* A plain link until the route tree has the page. */}
-              <a
-                href="/hideout"
+              <Link
+                to="/hideout"
                 className="text-sm text-[var(--color-primary-text)] underline underline-offset-2 max-sm:-my-3 max-sm:py-3"
               >
                 {hasHideout ? levelsText(hideout) : "Set your station levels"}
-              </a>
+              </Link>
             </Setting>
           </Panel>
           <TarkovTrackerCard />

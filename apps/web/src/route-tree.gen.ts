@@ -16,6 +16,7 @@ import { Route as AmmoRouteImport } from './routes/ammo'
 import { Route as CalcRouteImport } from './routes/calc'
 import { Route as ChartsRouteImport } from './routes/charts'
 import { Route as DataRouteImport } from './routes/data'
+import { Route as HideoutRouteImport } from './routes/hideout'
 import { Route as MatrixRouteImport } from './routes/matrix'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as QuestsRouteImport } from './routes/quests'
@@ -61,6 +62,11 @@ const ChartsRoute = ChartsRouteImport.update({
 const DataRoute = DataRouteImport.update({
   id: '/data',
   path: '/data',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HideoutRoute = HideoutRouteImport.update({
+  id: '/hideout',
+  path: '/hideout',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MatrixRoute = MatrixRouteImport.update({
@@ -127,6 +133,7 @@ export interface FileRoutesByFullPath {
   '/calc': typeof CalcRoute
   '/charts': typeof ChartsRoute
   '/data': typeof DataRoute
+  '/hideout': typeof HideoutRoute
   '/matrix': typeof MatrixRoute
   '/profile': typeof ProfileRoute
   '/quests': typeof QuestsRoute
@@ -147,6 +154,7 @@ export interface FileRoutesByTo {
   '/calc': typeof CalcRoute
   '/charts': typeof ChartsRoute
   '/data': typeof DataRoute
+  '/hideout': typeof HideoutRoute
   '/matrix': typeof MatrixRoute
   '/profile': typeof ProfileRoute
   '/quests': typeof QuestsRoute
@@ -168,6 +176,7 @@ export interface FileRoutesById {
   '/calc': typeof CalcRoute
   '/charts': typeof ChartsRoute
   '/data': typeof DataRoute
+  '/hideout': typeof HideoutRoute
   '/matrix': typeof MatrixRoute
   '/profile': typeof ProfileRoute
   '/quests': typeof QuestsRoute
@@ -190,6 +199,7 @@ export interface FileRouteTypes {
     | '/calc'
     | '/charts'
     | '/data'
+    | '/hideout'
     | '/matrix'
     | '/profile'
     | '/quests'
@@ -210,6 +220,7 @@ export interface FileRouteTypes {
     | '/calc'
     | '/charts'
     | '/data'
+    | '/hideout'
     | '/matrix'
     | '/profile'
     | '/quests'
@@ -230,6 +241,7 @@ export interface FileRouteTypes {
     | '/calc'
     | '/charts'
     | '/data'
+    | '/hideout'
     | '/matrix'
     | '/profile'
     | '/quests'
@@ -251,6 +263,7 @@ export interface RootRouteChildren {
   CalcRoute: typeof CalcRoute
   ChartsRoute: typeof ChartsRoute
   DataRoute: typeof DataRoute
+  HideoutRoute: typeof HideoutRoute
   MatrixRoute: typeof MatrixRoute
   ProfileRoute: typeof ProfileRoute
   QuestsRoute: typeof QuestsRoute
@@ -312,6 +325,13 @@ declare module '@tanstack/react-router' {
       path: '/data'
       fullPath: '/data'
       preLoaderRoute: typeof DataRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hideout': {
+      id: '/hideout'
+      path: '/hideout'
+      fullPath: '/hideout'
+      preLoaderRoute: typeof HideoutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/matrix': {
@@ -414,6 +434,7 @@ const rootRouteChildren: RootRouteChildren = {
   CalcRoute: CalcRoute,
   ChartsRoute: ChartsRoute,
   DataRoute: DataRoute,
+  HideoutRoute: HideoutRoute,
   MatrixRoute: MatrixRoute,
   ProfileRoute: ProfileRoute,
   QuestsRoute: QuestsRoute,

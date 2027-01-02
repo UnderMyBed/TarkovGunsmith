@@ -41,7 +41,10 @@ export function ChangeMessage({
 }: {
   change: { readonly text: string };
   isStored: boolean;
-  /** For a change whose button stays: focus is only taken when that is gone after all. */
+  /**
+   * For a change whose button stays: focus is only taken when that is gone after all. The page
+   * then has the text in a status region of its own.
+   */
   keepsFocus?: boolean;
   onUndo: () => void;
   onClose: () => void;
@@ -58,7 +61,7 @@ export function ChangeMessage({
   return (
     <Card
       ref={box}
-      role="status"
+      role={keepsFocus ? "group" : "status"}
       aria-label="What changed"
       tabIndex={-1}
       className="sticky bottom-3 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 border-[var(--color-primary)] bg-[var(--color-divider)] px-4 py-2 shadow-[0_6px_24px_rgb(0_0_0/0.5)] outline-none"
