@@ -29,9 +29,9 @@ export function duration(seconds: number): string {
   return rest === 0 ? plural(minutes / 60, "hour") : `${Math.floor(minutes / 60)} h ${rest} min`;
 }
 
-/** " ×8", or "" for one. */
+/** " ×8", or "" for one. Of some things a craft uses up only a part: " ×0.66". */
 export const times = (count: number): string =>
-  count > 1 ? ` ×${count.toLocaleString("en-US")}` : "";
+  count === 1 ? "" : ` ×${count.toLocaleString("en-US")}`;
 
 /** Sentences one after the other, without the empty ones. */
 export const sentences = (...parts: readonly string[]): string => parts.filter(Boolean).join(". ");

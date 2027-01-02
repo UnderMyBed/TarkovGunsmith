@@ -58,7 +58,7 @@ function partOf(view: HideoutView, { part, purchase: found }: CraftPart) {
   const note = () => {
     if (tool) return "You get it back";
     if (!isPriced) return whereToGet(view, item);
-    return [found.seller, ...(count > 1 ? [`${rub(found.priceRUB)} each`] : [])].join(", ");
+    return [found.seller, ...(count !== 1 ? [`${rub(found.priceRUB)} each`] : [])].join(", ");
   };
   return {
     item,

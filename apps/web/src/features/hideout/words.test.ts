@@ -34,5 +34,6 @@ it("writes times as people say them", () => {
 
 it("joins what there is to say", () => {
   expect(sentences("A", "", "B")).toBe("A. B");
-  expect([times(1), times(1_200)]).toEqual(["", " ×1,200"]);
+  // A craft can use up part of an item.
+  expect([1, 1_200, 0.66].map(times)).toEqual(["", " ×1,200", " ×0.66"]);
 });
