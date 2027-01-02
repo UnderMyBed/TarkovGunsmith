@@ -322,6 +322,13 @@ describe("buildHideoutData strictness", () => {
     expect(problems).toEqual([expect.stringMatching(/^hideout\/.*: imageLink: /)]);
   });
 
+  it("fails on a station that is no record at all", async () => {
+    const problems = await problemsAfter(({ docs }) => {
+      (docs.hideout as Record<string, unknown>)["nothing"] = null;
+    });
+    expect(problems).toEqual([expect.stringMatching(/^hideout\/nothing: /)]);
+  });
+
   it.each(["stash", "intelligence-center", "christmas-tree", "bitcoin-farm", "defective-wall"])(
     "fails without the %s, which the site has a rule for",
     async (slug) => {
