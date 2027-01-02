@@ -39,6 +39,7 @@ import {
   UBR_GEN2_STOCK,
   VP09_MUZZLE_BRAKE,
 } from "../packages/ballistics/src/__fixtures__/weapons.js";
+import { isDeepStrictEqual } from "node:util";
 import { gzipSync } from "node:zlib";
 import { createTarkovClient } from "../packages/tarkov-data/src/client.js";
 import { fetchAmmoList } from "../packages/tarkov-data/src/queries/ammoList.js";
@@ -48,6 +49,11 @@ import { opensToProfile } from "../packages/tarkov-data/src/ammo-data/rounds.js"
 import { AMMO_BUDGET } from "../packages/tarkov-data/src/ammo-data/limits.js";
 import { parseAmmoData } from "../packages/tarkov-data/src/ammo-data/load.js";
 import type { AmmoDocuments } from "../packages/tarkov-data/src/ammo-data/read.js";
+import { FLEA_FEE_RATE, FLEA_LEVEL } from "../packages/tarkov-data/src/hideout-data/flea.js";
+import { buildHideoutData } from "../packages/tarkov-data/src/hideout-data/generate.js";
+import { HIDEOUT_BUDGET } from "../packages/tarkov-data/src/hideout-data/limits.js";
+import { parseHideoutData } from "../packages/tarkov-data/src/hideout-data/load.js";
+import { packHideoutData } from "../packages/tarkov-data/src/hideout-data/packed.js";
 import {
   buildQuestData,
   fetchQuestDocuments,
@@ -55,6 +61,7 @@ import {
 import { QUEST_BUDGET } from "../packages/tarkov-data/src/quest-data/limits.js";
 import { parseQuestData } from "../packages/tarkov-data/src/quest-data/load.js";
 import { packQuestData } from "../packages/tarkov-data/src/quest-data/packed.js";
+import type { QuestData } from "../packages/tarkov-data/src/quest-data/types.js";
 import type { QuestDocuments } from "../packages/tarkov-data/src/quest-data/read.js";
 import { buildBuilderSnapshot } from "../packages/tarkov-data/src/snapshot/generate.js";
 import {
@@ -418,7 +425,9 @@ async function main(): Promise<void> {
   const client = createTarkovClient(API_BASE, undefined, undefined, { requireTranslations: true });
   const documents = await fetchQuestDocuments(client);
   checkAmmoData(documents, checkBuilderSnapshot(documents));
-  checkQuestData(documents);
+  const quests = checkQuestData(documents);
+  if (quests !== null) checkHideoutData(documents, quests);
+  checkFleaMarket(documents.items);
 
   report();
 }
@@ -531,16 +540,16 @@ function checkSize(
 /**
  * `quests.json` still generates from the live documents, above its floors (`QUEST_FLOORS`), and
  * still fits its budget: the same generator and limits the release deploy runs. What only costs
- * some wording is noted.
+ * some wording is noted. Returns the data, or `null` when it does not generate.
  */
-function checkQuestData(documents: QuestDocuments): void {
+function checkQuestData(documents: QuestDocuments): QuestData | null {
   let data: ReturnType<typeof buildQuestData>;
   try {
     data = buildQuestData(documents, "upstream", (text) => notes.push(`quests: ${text}`));
   } catch (error) {
     if (!(error instanceof SnapshotDriftError)) throw error;
     for (const problem of error.problems) check("quests", false, problem);
-    return;
+    return null;
   }
   const text = JSON.stringify(packQuestData(data));
   check(
@@ -554,6 +563,48 @@ function checkQuestData(documents: QuestDocuments): void {
     `quest data: ${data.quests.length} quests, ${steps.length} steps, ` +
       `${Object.keys(data.items).length} items; ${checkSize("quests", text, QUEST_BUDGET)}`,
   );
+  return data;
+}
+
+/**
+ * `hideout.json` still generates from the live documents, above its floors (`HIDEOUT_FLOORS`),
+ * and still fits its budget: the same generator and limits the release deploy runs. A bonus
+ * without words is noted.
+ */
+function checkHideoutData(documents: AmmoDocuments, { quests }: QuestData): void {
+  let data: ReturnType<typeof buildHideoutData>;
+  try {
+    data = buildHideoutData(documents, quests, "upstream", (text) =>
+      notes.push(`hideout: ${text}`),
+    );
+  } catch (error) {
+    if (!(error instanceof SnapshotDriftError)) throw error;
+    for (const problem of error.problems) check("hideout", false, problem);
+    return;
+  }
+  const text = JSON.stringify(packHideoutData(data));
+  check(
+    "hideout/packed",
+    isDeepStrictEqual(parseHideoutData(JSON.parse(text)), data),
+    "the served file does not unpack to the data it was made from",
+  );
+  notes.push(
+    `hideout data: ${data.stations.length} stations, ${data.crafts.length} crafts, ` +
+      `${Object.keys(data.items).length} items; ${checkSize("hideout", text, HIDEOUT_BUDGET)}`,
+  );
+}
+
+/** The flea market still opens when the site says, and takes the fee the site works out. */
+function checkFleaMarket({ fleaMarket }: ItemsDocument): void {
+  const market = (fleaMarket ?? {}) as Record<string, unknown>;
+  for (const [field, ours] of [
+    ["minPlayerLevel", FLEA_LEVEL],
+    ["sellOfferFeeRate", FLEA_FEE_RATE],
+    ["sellRequirementFeeRate", FLEA_FEE_RATE],
+  ] as const) {
+    const theirs = market[field];
+    check(`flea/${field}`, theirs === ours, `the site has ${ours}, upstream ${String(theirs)}`);
+  }
 }
 
 /**

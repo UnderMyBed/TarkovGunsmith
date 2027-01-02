@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fixtureAmmoData,
+  fixtureHideoutData,
+  fixtureHideoutPrices,
   fixtureQuestData,
   fixtureSnapshot,
 } from "../__test-utils__/fixture-snapshot.js";
 import itemsCapture from "../__fixtures__/items-sample.json" with { type: "json" };
+import { packHideoutData } from "../hideout-data/packed.js";
 import { packQuestData } from "../quest-data/packed.js";
 import { SnapshotVersionError } from "./load.js";
 import { packSnapshot } from "./packed.js";
@@ -20,6 +23,7 @@ import {
 const SNAPSHOT_URL = "/data/builder-snapshot.json";
 const AMMO_URL = "/data/ammo.json";
 const QUESTS_URL = "/data/quests.json";
+const HIDEOUT_URL = "/data/hideout.json";
 const ITEMS_URL = "https://json.tarkov.dev/regular/items";
 
 const urlOf = (input: RequestInfo | URL): string =>
@@ -80,6 +84,7 @@ describe("createBuilderDataSource", () => {
       snapshotUrl: SNAPSHOT_URL,
       ammoUrl: AMMO_URL,
       questsUrl: QUESTS_URL,
+      hideoutUrl: HIDEOUT_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl: up.fetchImpl,
     });
@@ -98,6 +103,7 @@ describe("createBuilderDataSource", () => {
       snapshotUrl: SNAPSHOT_URL,
       ammoUrl: AMMO_URL,
       questsUrl: QUESTS_URL,
+      hideoutUrl: HIDEOUT_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl: up.fetchImpl,
       priceTtlMs: 0,
@@ -120,6 +126,7 @@ describe("createBuilderDataSource", () => {
       snapshotUrl: SNAPSHOT_URL,
       ammoUrl: AMMO_URL,
       questsUrl: QUESTS_URL,
+      hideoutUrl: HIDEOUT_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl,
       priceTtlMs: 0,
@@ -148,6 +155,7 @@ describe("createBuilderDataSource", () => {
       snapshotUrl: SNAPSHOT_URL,
       ammoUrl: AMMO_URL,
       questsUrl: QUESTS_URL,
+      hideoutUrl: HIDEOUT_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl,
       fetchedAtStore: { get: () => null, set: (at) => stored.push(at) },
@@ -162,6 +170,7 @@ describe("createBuilderDataSource", () => {
       snapshotUrl: SNAPSHOT_URL,
       ammoUrl: AMMO_URL,
       questsUrl: QUESTS_URL,
+      hideoutUrl: HIDEOUT_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl: up.fetchImpl,
     });
@@ -177,6 +186,7 @@ describe("createBuilderDataSource", () => {
       snapshotUrl: SNAPSHOT_URL,
       ammoUrl: AMMO_URL,
       questsUrl: QUESTS_URL,
+      hideoutUrl: HIDEOUT_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl: up.fetchImpl,
     });
@@ -207,6 +217,7 @@ describe("createBuilderDataSource", () => {
       snapshotUrl: SNAPSHOT_URL,
       ammoUrl: AMMO_URL,
       questsUrl: QUESTS_URL,
+      hideoutUrl: HIDEOUT_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl,
       priceTtlMs: 0,
@@ -229,6 +240,7 @@ describe("createBuilderDataSource", () => {
       snapshotUrl: SNAPSHOT_URL,
       ammoUrl: AMMO_URL,
       questsUrl: QUESTS_URL,
+      hideoutUrl: HIDEOUT_URL,
       itemsUrl: ITEMS_URL,
     });
     expect(await source.snapshot()).toEqual(up.snapshot);
@@ -241,6 +253,7 @@ describe("createBuilderDataSource ammo", () => {
       snapshotUrl: SNAPSHOT_URL,
       ammoUrl: AMMO_URL,
       questsUrl: QUESTS_URL,
+      hideoutUrl: HIDEOUT_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl,
     });
@@ -276,6 +289,7 @@ describe("createBuilderDataSource quests", () => {
       snapshotUrl: SNAPSHOT_URL,
       ammoUrl: AMMO_URL,
       questsUrl: QUESTS_URL,
+      hideoutUrl: HIDEOUT_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl: (input) => {
         calls.push(urlOf(input));
@@ -289,7 +303,97 @@ describe("createBuilderDataSource quests", () => {
   });
 });
 
+describe("createBuilderDataSource hideout", () => {
+  async function hideoutSource(options: { priceTtlMs?: number; worker?: PriceWorker } = {}) {
+    const data = await fixtureHideoutData();
+    const up = await fakeUpstream();
+    const calls: string[] = [];
+    const caches: (RequestCache | undefined)[] = [];
+    let fails = false;
+    const source = createBuilderDataSource({
+      snapshotUrl: SNAPSHOT_URL,
+      ammoUrl: AMMO_URL,
+      questsUrl: QUESTS_URL,
+      hideoutUrl: HIDEOUT_URL,
+      itemsUrl: ITEMS_URL,
+      ...(options.priceTtlMs === undefined ? {} : { priceTtlMs: options.priceTtlMs }),
+      ...(options.worker === undefined ? {} : { createPriceWorker: () => options.worker! }),
+      fetchImpl: (input, init) => {
+        calls.push(urlOf(input));
+        if (urlOf(input) === ITEMS_URL) caches.push(init?.cache);
+        if (fails) return Promise.resolve(json("", 503));
+        return urlOf(input) === HIDEOUT_URL
+          ? Promise.resolve(json(packHideoutData(data)))
+          : up.fetchImpl(input, init);
+      },
+    });
+    return { data, source, calls, caches, failAll: (on: boolean) => (fails = on) };
+  }
+
+  it("loads the hideout data once, unpacked, and tries again after a failure", async () => {
+    const { data, source, calls, failAll } = await hideoutSource();
+    failAll(true);
+    await expect(source.hideout()).rejects.toThrow("Failed to load game data: 503 Nope");
+    failAll(false);
+    expect(await source.hideout()).toEqual(data);
+    expect(await source.hideout()).toEqual(data);
+    expect(calls).toEqual([HIDEOUT_URL, HIDEOUT_URL]);
+  });
+
+  it("prices every item of it, without the Builder's snapshot", async () => {
+    const { data, source, calls } = await hideoutSource();
+    const live = await source.hideoutPrices();
+    expect(live).toEqual(await fixtureHideoutPrices());
+    expect(Object.keys(live.table.items).sort()).toEqual(Object.keys(data.items).sort());
+    await source.hideoutPrices();
+    expect(calls).toEqual([HIDEOUT_URL, ITEMS_URL]);
+  });
+
+  it("shares the time of the last fetch with the Builder's prices, and nothing else", async () => {
+    const { source, caches } = await hideoutSource();
+    const builder = await source.prices();
+    const hideout = await source.hideoutPrices();
+    expect(caches).toEqual(["no-cache", "default"]);
+    expect(hideout.table).not.toEqual(builder.table);
+  });
+
+  it("fetches again once the time is up, and does not keep a failure", async () => {
+    const { source, caches, failAll } = await hideoutSource({ priceTtlMs: 0 });
+    await source.hideoutPrices();
+    failAll(true);
+    await expect(source.hideoutPrices()).rejects.toBeInstanceOf(PriceFetchError);
+    failAll(false);
+    await source.hideoutPrices();
+    expect(caches).toHaveLength(3);
+  });
+
+  it("asks the price worker for them", async () => {
+    const w = fakeWorker();
+    const { data, source, calls } = await hideoutSource({ worker: w.worker });
+    const pending = source.hideoutPrices();
+    await vi.waitFor(() => expect(w.sent).toHaveLength(1));
+    expect(w.sent[0]!.ids).toEqual(Object.keys(data.items).sort());
+    const prices = await fixtureHideoutPrices();
+    w.reply({ ok: true, prices });
+    expect(await pending).toEqual(prices);
+    expect(calls).toEqual([HIDEOUT_URL]);
+  });
+});
+
 describe("staticBuilderDataSource", () => {
+  it("does the same with hideout data and its prices", async () => {
+    const { snapshot, prices } = await fixtureSnapshot();
+    const [data, costs] = [await fixtureHideoutData(), await fixtureHideoutPrices()];
+    const given = staticBuilderDataSource(snapshot, prices, undefined, undefined, data, costs);
+    expect(await given.hideout()).toBe(data);
+    expect(await given.hideoutPrices()).toBe(costs);
+    const none = staticBuilderDataSource(snapshot, prices);
+    await expect(none.hideout()).rejects.toThrow("This data source was given no hideout data");
+    await expect(none.hideoutPrices()).rejects.toThrow(
+      "This data source was given no hideout prices",
+    );
+  });
+
   it("hands back the ammo data it was given, and refuses when it was given none", async () => {
     const { snapshot, prices } = await fixtureSnapshot();
     const data = await fixtureAmmoData();
@@ -402,6 +506,7 @@ describe("requestPricesFromWorker", () => {
       snapshotUrl: SNAPSHOT_URL,
       ammoUrl: AMMO_URL,
       questsUrl: QUESTS_URL,
+      hideoutUrl: HIDEOUT_URL,
       itemsUrl: ITEMS_URL,
       fetchImpl: up.fetchImpl,
       createPriceWorker: () => w.worker,

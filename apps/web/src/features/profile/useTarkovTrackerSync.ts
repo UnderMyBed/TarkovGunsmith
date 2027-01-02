@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   fetchProgression,
+  hasHideout,
+  mapHideout,
   mapProgression,
   NetworkError,
   RateLimitedError,
@@ -8,13 +10,13 @@ import {
   readQuestProgress,
   ShapeMismatchError,
   TokenInvalidError,
+  type ImportedHideout,
   type ImportedProgress,
   type ImportQuest,
   type RawProgression,
   type SyncCause,
 } from "@tarkov/data";
-
-const STORAGE_KEY = "tg:tarkovtracker-token";
+import { forgetToken, readStoredToken, storeToken } from "./tarkovtracker-token.js";
 
 export type SyncErrorKind =
   | "token-invalid"
@@ -47,6 +49,8 @@ export type SyncState =
       startedCount: number;
       failedCount: number;
       playerLevel: number;
+      /** How many stations it has built and whether it has items, or that they couldn't be read. */
+      hideout: "none" | "failed" | { readonly stations: number; readonly items: boolean };
     }
   | { state: "error"; kind: SyncErrorKind; message: string };
 
@@ -55,11 +59,20 @@ export interface UseTarkovTrackerSyncArgs {
    * Called once an import succeeds, with what it says and what started it. It arrives some time
    * after it was asked for, so add it to the player's progress as stored by then.
    */
-  onImport: (imported: ImportedProgress, cause: SyncCause) => void;
+  onImport: (
+    imported: ImportedProgress,
+    cause: SyncCause,
+    /** `null` when it has none, or the stations to read it against failed to load. */
+    hideout: ImportedHideout | null,
+  ) => void;
   /** Every quest an import is read against. */
   quests: readonly ImportQuest[] | undefined;
   /** The quest list's load error, if it failed: a waiting progression then fails too. */
   questsError?: Error | null;
+  /** The stations an import's hideout is read against. */
+  stations?: ImportedHideout["stations"] | undefined;
+  /** Their load error, if they failed: the rest of a waiting progression is then imported. */
+  stationsError?: Error | null;
 }
 
 /** A progression that has arrived, and what was asked for. */
@@ -89,23 +102,6 @@ function classifyError(err: unknown): { kind: SyncErrorKind; message: string } {
   return { kind: "network", message: String(err) };
 }
 
-function readStoredToken(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function forgetToken(): void {
-  try {
-    window.localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Storage that can't be written holds no token.
-  }
-}
-
 export function useTarkovTrackerSync(args: UseTarkovTrackerSyncArgs): UseTarkovTrackerSyncResult {
   const [syncState, setSyncState] = useState<SyncState>(() =>
     readStoredToken() !== null ? { state: "connected" } : { state: "disconnected" },
@@ -122,8 +118,8 @@ export function useTarkovTrackerSync(args: UseTarkovTrackerSyncArgs): UseTarkovT
     propsRef.current = args;
   });
 
-  // A progression fetched before the quest list loaded, waiting to be mapped onto it. Only the
-  // latest sync's: a new sync and a disconnect both clear it.
+  // A progression fetched before the data it is read against, waiting for it. Only the latest
+  // sync's: a new sync and a disconnect both clear it.
   const pending = useRef<Fetched | null>(null);
   // Bumped by every sync and by disconnect. A fetch that resolves under an older generation
   // was superseded, and its result is dropped rather than written over newer state.
@@ -144,8 +140,20 @@ export function useTarkovTrackerSync(args: UseTarkovTrackerSyncArgs): UseTarkovT
     setSyncState({ state: "error", kind: "quest-list", message });
   }, []);
 
-  const finish = useCallback(
-    ({ raw, cause, hadProfile }: Fetched, quests: readonly ImportQuest[]) => {
+  /** Imports a progression, or leaves it waiting for the data it is read against. */
+  const settle = useCallback(
+    (fetched: Fetched) => {
+      const { raw, cause, hadProfile } = fetched;
+      const { quests, questsError, stations, stationsError } = propsRef.current;
+      if (quests === undefined && questsError) {
+        failQuestList(questsError.message);
+        return;
+      }
+      const withHideout = hasHideout(raw);
+      if (quests === undefined || (withHideout && stations === undefined && !stationsError)) {
+        pending.current = fetched;
+        return;
+      }
       pending.current = null;
       // The player removed their profile while this was on its way: it must not bring it back.
       if (hadProfile && !readPlayerProfile().hasProfile) {
@@ -155,7 +163,8 @@ export function useTarkovTrackerSync(args: UseTarkovTrackerSyncArgs): UseTarkovT
         return;
       }
       const imported = mapProgression(raw, quests);
-      propsRef.current.onImport(imported, cause);
+      const hideout = withHideout && stations !== undefined ? mapHideout(raw, stations) : null;
+      propsRef.current.onImport(imported, cause, hideout);
       const side = readQuestProgress().progress.faction ?? imported.faction;
       const mine = new Set(
         quests.filter((q) => q.faction === null || q.faction === side).map((q) => q.slug),
@@ -169,9 +178,18 @@ export function useTarkovTrackerSync(args: UseTarkovTrackerSyncArgs): UseTarkovT
         startedCount: count(imported.started),
         failedCount: count(imported.failed),
         playerLevel: imported.level,
+        hideout:
+          hideout !== null
+            ? {
+                stations: Object.keys(hideout.levels).length,
+                items: Object.keys(hideout.parts).length > 0,
+              }
+            : withHideout
+              ? "failed"
+              : "none",
       });
     },
-    [],
+    [failQuestList],
   );
 
   const doSync = useCallback(
@@ -183,12 +201,7 @@ export function useTarkovTrackerSync(args: UseTarkovTrackerSyncArgs): UseTarkovT
       try {
         const raw = await fetchProgression(token);
         if (mine !== generation.current) return;
-        const fetched = { raw, cause, hadProfile };
-        const { quests, questsError } = propsRef.current;
-        if (quests !== undefined) finish(fetched, quests);
-        else if (questsError) failQuestList(questsError.message);
-        // The quest list is still loading: stay `syncing` and finish when it arrives (below).
-        else pending.current = fetched;
+        settle({ raw, cause, hadProfile });
       } catch (err) {
         if (mine !== generation.current) return;
         pending.current = null;
@@ -197,23 +210,17 @@ export function useTarkovTrackerSync(args: UseTarkovTrackerSyncArgs): UseTarkovT
         setSyncState({ state: "error", ...classified });
       }
     },
-    [finish, failQuestList],
+    [settle],
   );
 
-  const { quests, questsError } = args;
+  const { quests, questsError, stations, stationsError } = args;
   useEffect(() => {
-    if (pending.current === null) return;
-    if (quests !== undefined) finish(pending.current, quests);
-    else if (questsError) failQuestList(questsError.message);
-  }, [quests, questsError, finish, failQuestList]);
+    if (pending.current !== null) settle(pending.current);
+  }, [quests, questsError, stations, stationsError, settle]);
 
   const connect = useCallback(
     async (token: string) => {
-      try {
-        window.localStorage.setItem(STORAGE_KEY, token);
-      } catch {
-        // quota / disabled — continue; token just won't persist.
-      }
+      storeToken(token);
       await doSync(token, "connect");
     },
     [doSync],

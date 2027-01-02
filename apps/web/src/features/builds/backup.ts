@@ -5,10 +5,13 @@ import {
   readQuestProgress,
   setPlayerProfile,
   setQuestProgress,
+  toHideoutLog,
   toQuestLog,
+  type HideoutLog,
   type QuestLog,
   type QuestProgress,
 } from "@tarkov/data";
+import { hasHideout, hideoutToSave } from "./hideout-backup.js";
 import {
   checkSavedBuild,
   isStored,
@@ -19,13 +22,17 @@ import {
   type SavedBuild,
 } from "./saved-builds.js";
 
-/** What a backup file holds: the profile, `null` when none was set, the quests and every build. */
+/** What a backup file holds: the profile, `null` when none was set, the quests, hideout and builds. */
 export interface Backup {
   readonly profile: PlayerProfile | null;
   /** `null` when the file has none, as one from before it held quests does. */
   readonly quests: QuestProgress | null;
   /** Whether the file has quests this version can't read. */
   readonly questsUnreadable: boolean;
+  /** `null` when the file has none, or nothing in it. */
+  readonly hideout: HideoutLog | null;
+  /** Whether the file has a hideout this version can't read. */
+  readonly hideoutUnreadable: boolean;
   readonly builds: readonly SavedBuild[];
   /** Builds in the file this version can't read. */
   readonly unreadable: number;
@@ -35,6 +42,7 @@ const fileSchema = z.object({
   tarkovGunsmithBackup: z.literal(1),
   profile: PlayerProfile.nullable(),
   quests: z.unknown().optional(),
+  hideout: z.unknown().optional(),
   builds: z.array(z.object({ id: z.string().regex(/^[\w-]{1,64}$/) }).passthrough()),
 });
 
@@ -65,6 +73,7 @@ export function writeBackup(profile: PlayerProfile | null, savedAt: Date = new D
       savedAt: savedAt.toISOString(),
       profile,
       quests: questsToSave(profile),
+      hideout: hideoutToSave(),
       builds,
     },
     null,
@@ -87,6 +96,7 @@ export function readBackup(text: string): Backup | null {
     .filter((b) => b !== null);
   const { profile } = file.data;
   const log = toQuestLog(file.data.quests);
+  const hideout = toHideoutLog(file.data.hideout);
   return {
     profile,
     quests: log && {
@@ -97,6 +107,8 @@ export function readBackup(text: string): Backup | null {
       done: union(profile?.completedQuests ?? [], log.heldDone),
     },
     questsUnreadable: log === null && (file.data.quests ?? null) !== null,
+    hideout: hideout !== null && hasHideout(hideout) ? hideout : null,
+    hideoutUnreadable: hideout === null && (file.data.hideout ?? null) !== null,
     builds,
     unreadable: file.data.builds.length - builds.length,
   };

@@ -35,13 +35,12 @@ function RootLayout() {
         Skip to content
       </a>
       <header className="border-b border-[var(--color-border)] bg-[var(--color-muted)]">
-        {/* One row from 360 px, in which everything is at its smallest up to 440. Below that the pages
-         * get a row of their own. */}
-        <div className="mx-auto flex min-h-[66px] w-full max-w-[1520px] items-center gap-x-1 px-3 max-[22.5rem]:flex-wrap max-[22.5rem]:pt-2.5 min-[27.5rem]:gap-x-2 min-[27.5rem]:px-4 sm:gap-x-6 sm:px-6 md:gap-x-9 xl:px-8">
+        {/* One row from 768 px. Below that the pages get a row of their own. */}
+        <div className="mx-auto flex min-h-[66px] w-full max-w-[1520px] items-center gap-x-4 px-4 max-md:flex-wrap max-md:pt-2.5 sm:gap-x-6 sm:px-6 md:gap-x-9 xl:px-8">
           <Link
             to="/"
             className={cn(
-              "flex min-h-11 items-center rounded-[var(--radius)] font-display text-sm leading-none min-[22.5rem]:text-11 min-[24.25rem]:text-12 min-[27.5rem]:text-sm sm:text-lg",
+              "flex min-h-11 items-center rounded-[var(--radius)] font-display text-base leading-none max-[15rem]:text-[min(1rem,7.8vw)] sm:text-lg",
               focusRing,
             )}
           >
@@ -49,7 +48,7 @@ function RootLayout() {
           </Link>
           <nav
             aria-label="Pages"
-            className="flex self-stretch max-[22.5rem]:order-last max-[22.5rem]:h-11 max-[22.5rem]:basis-full sm:gap-2"
+            className="flex self-stretch max-md:order-last max-md:-mx-3 max-md:h-11 max-md:basis-[calc(100%+1.5rem)] sm:gap-2"
           >
             <PageLink to="/builds" under={/^\/(builds|builder)(\/|$)/}>
               Builds
@@ -59,6 +58,9 @@ function RootLayout() {
             </PageLink>
             <PageLink to="/quests" under={/^\/quests(\/|$)/}>
               Quests
+            </PageLink>
+            <PageLink to="/hideout" under={/^\/hideout(\/|$)/}>
+              Hideout
             </PageLink>
           </nav>
           <ProfileLink />
@@ -99,7 +101,7 @@ function PageLink({
   under,
   children,
 }: {
-  to: "/builds" | "/ammo" | "/quests";
+  to: "/builds" | "/ammo" | "/quests" | "/hideout";
   /** The pathnames it counts as the current page on. */
   under: RegExp;
   children: string;
@@ -111,7 +113,7 @@ function PageLink({
       activeOptions={{ exact: true }}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-full min-w-11 items-center justify-center border-b-2 px-2 text-15 min-[22.5rem]:px-0.5 min-[22.5rem]:text-13 min-[24.25rem]:px-1 min-[24.25rem]:text-sm min-[27.5rem]:px-1.5 min-[27.5rem]:text-15 sm:px-3",
+        "flex h-full min-w-11 items-center justify-center border-b-2 px-3 text-15 max-[15rem]:min-w-0 max-[15rem]:flex-1 max-[15rem]:px-1",
         active
           ? "border-[var(--color-primary)] font-semibold"
           : "border-transparent text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]",
@@ -129,15 +131,12 @@ function ProfileLink() {
   return (
     <Link
       to="/profile"
-      className={cn(
-        buttonVariants({ variant: "secondary" }),
-        "ml-auto h-11 px-2 max-[24.25rem]:text-13 min-[27.5rem]:px-3 sm:px-4",
-      )}
+      className={cn(buttonVariants({ variant: "secondary" }), "ml-auto h-11 px-3 sm:px-4")}
     >
       {hasProfile ? (
         <span>
           Level {profile.level}
-          <span className="max-md:hidden">, {tradersText(profile)}</span>
+          <span className="max-lg:hidden">, {tradersText(profile)}</span>
         </span>
       ) : (
         <span>

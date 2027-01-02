@@ -7,6 +7,10 @@ import type { AttachablePart } from "../queries/parts.js";
 import { createOfferResolver, type OfferResolver } from "../queries/shared/buy-for.js";
 import type { WeaponTree } from "../queries/slot-graph.js";
 import type { WeaponListItem } from "../queries/weaponList.js";
+import { buildHideoutData } from "../hideout-data/generate.js";
+import type { HideoutData } from "../hideout-data/types.js";
+import { extractPrices, newestUpdated } from "../prices/table.js";
+import type { LivePrices } from "../prices/fetch.js";
 import { taskListItemSchema } from "../queries/tasks.js";
 import { buildQuestData, fetchQuestDocuments } from "../quest-data/generate.js";
 import type { QuestData } from "../quest-data/types.js";
@@ -40,9 +44,29 @@ export async function fixtureQuestData(
   return buildQuestData(await fetchQuestDocuments(client), "fixtures");
 }
 
+/** The hideout data built from a client's documents through the real generator. */
+export async function fixtureHideoutData(
+  client: TarkovJsonClient = fixtureClient(),
+): Promise<HideoutData> {
+  const docs = await fetchQuestDocuments(client);
+  return buildHideoutData(docs, buildQuestData(docs, "fixtures").quests, "fixtures");
+}
+
+/** What the captures say every item of the hideout data costs. */
+export async function fixtureHideoutPrices(): Promise<LivePrices> {
+  const { items } = (await fetchSnapshotDocuments(fixtureClient())).items;
+  const ids = Object.keys((await fixtureHideoutData()).items);
+  const asOf = newestUpdated(items)!;
+  return {
+    table: extractPrices((id) => items[id], ids).table,
+    asOf,
+    fetchedAt: Date.parse(asOf),
+  };
+}
+
 /**
  * A Builder data source over {@link fixtureSnapshot}, priced at the captures' prices, with their
- * ammo and quest data.
+ * ammo, quest and hideout data.
  */
 export async function fixtureBuilderData(
   client: TarkovJsonClient = fixtureClient(),
@@ -53,6 +77,8 @@ export async function fixtureBuilderData(
     prices,
     await fixtureAmmoData(client),
     await fixtureQuestData(client),
+    await fixtureHideoutData(client),
+    await fixtureHideoutPrices(),
   );
 }
 

@@ -9,6 +9,7 @@ import {
   checkItemNames,
   collectProblems,
   floorProblems,
+  CURRENCIES,
   isRecord,
   readTraders,
   translationKey,
@@ -37,12 +38,6 @@ export async function fetchQuestDocuments(client: TarkovJsonClient): Promise<Que
   ]);
   return { ...shared, maps };
 }
-
-const MONEY: Readonly<Record<string, "RUB" | "USD" | "EUR">> = {
-  "5449016a4bdc2d6f028b456f": "RUB",
-  "5696686a4bdc2da3298b456a": "USD",
-  "569668774bdc2da2298b4568": "EUR",
-};
 
 const prestigeSchema = z.array(
   z.object({ id: z.string(), prestigeLevel: z.number().int().positive() }),
@@ -158,14 +153,14 @@ export function buildQuestData(
     return {
       experience: raw.experience,
       money: items.flatMap(({ item, count }) => {
-        const currency = MONEY[item];
+        const currency = CURRENCIES[item];
         return currency === undefined ? [] : [{ currency, amount: count }];
       }),
       standing: given.traderStanding.map(({ trader, standing }) => ({
         trader: names.trader(trader, at).slug,
         value: standing,
       })),
-      items: items.filter(({ item }) => MONEY[item] === undefined),
+      items: items.filter(({ item }) => CURRENCIES[item] === undefined),
       other: [
         ...skills,
         ...given.traderUnlock.map((id) => `${names.trader(id, at).name} starts trading with you`),

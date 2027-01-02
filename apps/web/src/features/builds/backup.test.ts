@@ -2,14 +2,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearPlayerProfile,
+  EMPTY_HIDEOUT_LOG,
+  readHideoutLog,
   readPlayerProfile,
   readQuestProgress,
+  setHideoutLog,
   setPlayerProfile,
   setQuestProgress,
+  type HideoutLog,
   type QuestProgress,
 } from "@tarkov/data";
 import { LL2_PROFILE } from "../../test/m4a1-24.js";
 import { addBuilds, readBackup, takeProgress, replaceProgress, writeBackup } from "./backup.js";
+import { takeHideout } from "./hideout-backup.js";
 import { readSavedBuilds, saveEdit, type BuildEdit } from "./saved-builds.js";
 
 const edit = (name: string, more: Partial<BuildEdit> = {}): BuildEdit => ({
@@ -52,6 +57,8 @@ describe("a backup file", () => {
       profile: null,
       quests: null,
       questsUnreadable: false,
+      hideout: null,
+      hideoutUnreadable: false,
       builds: [],
       unreadable: 0,
     });
@@ -275,5 +282,52 @@ describe("the player's progress in a backup file", () => {
     const faction = fileOf(null, { ...FILE, active: [], failed: [], progress: {}, done: [] });
     expect(takeProgress(faction)).toMatchObject({ offer: null });
     expect(progress().faction).toBe("BEAR");
+  });
+});
+
+describe("the player's hideout in a backup file", () => {
+  const FILE: HideoutLog = {
+    version: 1,
+    levels: { generator: 2, vents: 1, security: 1, "a-station-no-data-has": 1 },
+    items: { "5c06779c86f77426e00dd782": 6, "5d1b2fa286f77425227d1674:fir": 2 },
+  };
+  const MINE: HideoutLog = { version: 1, levels: { heating: 1 }, items: {} };
+
+  function fileOf(hideout: HideoutLog) {
+    setHideoutLog(hideout);
+    const text = writeBackup(null);
+    clearPlayerProfile();
+    return readBackup(text)!;
+  }
+  const withHideout = (hideout: unknown) =>
+    readBackup(JSON.stringify({ tarkovGunsmithBackup: 1, profile: null, hideout, builds: [] }))!;
+
+  it("comes back whole to a browser with none", () => {
+    const { hideout } = fileOf(FILE);
+    expect(takeHideout(hideout)).toEqual({ took: true, offer: null });
+    expect(readHideoutLog().log).toEqual(FILE);
+    // The same again, in another order, is nothing to take or ask about.
+    const again = { ...FILE, levels: Object.fromEntries(Object.entries(FILE.levels).reverse()) };
+    expect(takeHideout(again)).toEqual({ took: false, offer: null });
+  });
+
+  it("changes nothing of the player's, and offers what differs", () => {
+    const { hideout } = fileOf(FILE);
+    setHideoutLog(MINE);
+    expect(takeHideout(hideout)).toEqual({ took: false, offer: FILE });
+    expect(readHideoutLog().log).toEqual(MINE);
+  });
+
+  it.each([
+    ["absent", undefined, false],
+    ["null", null, false],
+    ["empty", EMPTY_HIDEOUT_LOG, false],
+    ["a later version's", { version: 2 }, true],
+  ])("keeps the player's when the file's is %s", (_, hideout, hideoutUnreadable) => {
+    const file = withHideout(hideout);
+    expect(file).toMatchObject({ hideout: null, hideoutUnreadable });
+    setHideoutLog(MINE);
+    expect(takeHideout(file.hideout)).toEqual({ took: false, offer: null });
+    expect(readHideoutLog().log).toEqual(MINE);
   });
 });

@@ -8,6 +8,8 @@
  *                               loads it for the Ammo page.
  *   - `quests.json`           — every quest, its steps, needs and rewards; the SPA loads it for
  *                               the Quests page.
+ *   - `hideout.json`          — every station, what its levels take and give, and the crafts; the
+ *                               SPA loads it for the Hideout page.
  *
  * `TARKOV_SNAPSHOT_SOURCE` picks the documents:
  *
@@ -20,8 +22,8 @@
  *
  * Generation is strict: any record that no longer matches the schemas fails the build with
  * every problem listed, rather than shipping a file with rows missing. So does a file
- * over its budget (`SNAPSHOT_BUDGET`, `AMMO_BUDGET`, `QUEST_BUDGET`); the release deploy runs this
- * script, so the budgets are a deploy gate.
+ * over its budget (`SNAPSHOT_BUDGET`, `AMMO_BUDGET`, `QUEST_BUDGET`, `HIDEOUT_BUDGET`); the release
+ * deploy runs this script, so the budgets are a deploy gate.
  *
  *   TARKOV_SNAPSHOT_SOURCE=upstream pnpm exec tsx scripts/builder-snapshot.ts
  *   pnpm exec tsx scripts/builder-snapshot.ts --default-source=upstream
@@ -32,9 +34,12 @@ import {
   AMMO_BUDGET,
   buildAmmoData,
   buildBuilderSnapshot,
+  buildHideoutData,
   buildQuestData,
   createTarkovClient,
   fetchQuestDocuments,
+  HIDEOUT_BUDGET,
+  packHideoutData,
   packQuestData,
   packSnapshot,
   QUEST_BUDGET,
@@ -112,21 +117,25 @@ async function main(): Promise<void> {
   const documents = await fetchQuestDocuments(client);
   const { snapshot, prices } = buildBuilderSnapshot(documents, source);
   const ammo = buildAmmoData(documents, source);
-  const quests = buildQuestData(documents, source, (text) => {
-    process.stderr.write(`  warning: quests: ${text}\n`);
-  });
+  const warnOf = (what: string) => (text: string) =>
+    void process.stderr.write(`  warning: ${what}: ${text}\n`);
+  const quests = buildQuestData(documents, source, warnOf("quests"));
+  const hideout = buildHideoutData(documents, quests.quests, source, warnOf("hideout"));
   mkdirSync(OUT_DIR, { recursive: true });
   const snapshotSize = write("builder-snapshot.json", packSnapshot(snapshot));
   write("builder-prices.json", prices);
   const ammoSize = write("ammo.json", ammo);
   const questSize = write("quests.json", packQuestData(quests));
+  const hideoutSize = write("hideout.json", packHideoutData(hideout));
   process.stdout.write(
     `  ${snapshot.weapons.length} weapons, ${snapshot.parts.length} parts, ` +
-      `${ammo.rounds.length} rounds, ${quests.quests.length} quests, data as of ${snapshot.dataAsOf}\n`,
+      `${ammo.rounds.length} rounds, ${quests.quests.length} quests, ` +
+      `${hideout.stations.length} stations, ${hideout.crafts.length} crafts, data as of ${snapshot.dataAsOf}\n`,
   );
   checkBudget("builder-snapshot.json", snapshotSize, SNAPSHOT_BUDGET, "snapshot");
   checkBudget("ammo.json", ammoSize, AMMO_BUDGET, "ammo-data");
   checkBudget("quests.json", questSize, QUEST_BUDGET, "quest-data");
+  checkBudget("hideout.json", hideoutSize, HIDEOUT_BUDGET, "hideout-data");
 }
 
 try {

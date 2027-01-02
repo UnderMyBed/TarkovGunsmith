@@ -5,8 +5,9 @@ import {
   type Quest,
   type QuestProgress,
 } from "@tarkov/data";
+import { listed, quoted, upperFirst } from "../text/words.js";
 import { requirements, traderName, type QuestBook } from "./book.js";
-import { listed, questNames, quoted, upperFirst } from "./words.js";
+import { questNames } from "./words.js";
 
 /** What a player's quests are worked out from. `gate` is their profile, or `null` with none. */
 export interface QuestInput {

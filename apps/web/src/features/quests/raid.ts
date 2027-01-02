@@ -1,8 +1,8 @@
 import type { Quest, QuestStep } from "@tarkov/data";
+import { listed, upperFirst } from "../text/words.js";
 import { itemName, mapName } from "./book.js";
 import { anyOf, stepCount, stepsLeft } from "./steps.js";
 import type { QuestView } from "./view.js";
-import { listed, upperFirst } from "./words.js";
 
 /** One thing to take on a raid, or to keep from one. */
 export interface QuestTile {

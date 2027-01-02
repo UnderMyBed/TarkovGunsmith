@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { COMPLETED_QUESTS_CAP, PlayerProfile, DEFAULT_PROFILE } from "../build-schema.js";
+import { hideoutEntry, hideoutSeenEntry } from "../hideout-log/store.js";
 import type { PriceGate } from "../item-availability.js";
 import { EMPTY_QUEST_LOG, parseQuestLog, type QuestLog } from "../quest-log/log.js";
 import {
@@ -205,12 +206,11 @@ export function setPlayerProfile(next: PlayerProfile): void {
   questLogEntry.changed();
 }
 
-/** Forget the player's profile and quests: everything counts as unlocked again. */
+/** Forget the player's profile, quests and hideout: everything counts as unlocked again. */
 export function clearPlayerProfile(): void {
-  profileEntry.write(null);
-  questLogEntry.write(null);
-  profileEntry.changed();
-  questLogEntry.changed();
+  const entries = [profileEntry, questLogEntry, hideoutEntry, hideoutSeenEntry];
+  for (const entry of entries) entry.write(null);
+  for (const entry of entries) entry.changed();
 }
 
 /**

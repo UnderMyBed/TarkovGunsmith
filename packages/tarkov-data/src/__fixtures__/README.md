@@ -11,7 +11,7 @@ used to call went down for over a month; tests that need a live API stop being t
 that happens.
 
 Three consumers read them: this package's unit tests via `client.ts`; every `apps/web` build
-other than the release deploy, which generates the Builder snapshot, ammo data and quest data from them
+other than the release deploy, which generates the Builder snapshot, ammo, quest and hideout data from them
 (`apps/web/scripts/builder-snapshot.ts`); and the Playwright suite via
 `apps/web/e2e/upstream-fixtures.ts`, which serves the raw envelopes to the browser. Trimming an
 item out of `items-sample.json` can therefore empty a picker in an e2e spec —
@@ -55,15 +55,14 @@ each weapon's `defaultAmmo` to that cartridge's `shortName` and `initialSpeed` a
 missing one as drift: the PM's 9x18mm PM P gzh (`573719762459775a626ccbc1`) and the TT's 7.62x25mm
 TT P gl (`5736026a245977644601dc61`), captured 2026-10-17.
 
-Captured 2026-12-30 for the ammo data, with `crafts-sample.json` and `hideout-sample.json` (the
-Workbench, the only station that makes a captured round):
+Captured 2026-12-30 for the ammo data, with `crafts-sample.json`:
 
 - every 5.56x45, 7.62x39 and 12 gauge round, the 40x46 M386, and the .308 ME;
 - the 26x75 Yellow flare, which the generator must leave out;
 - the vests PACA and DRD (soft armor only), AVS (soft armor and plates) and Hexgrid (plates only),
   and every plate that a captured vest takes;
 - every barter and craft that gives a captured round, the quests that open one, and what they
-  take. A craft's tools are left out, since nothing reads them;
+  take;
 - the quest "Psycho Sniper", which opens a round in `preset-oracle-sample.json`.
 
 Captured 2026-12-30 for the quest data, with `maps-sample.json` (every map, by name only) and the
@@ -81,6 +80,20 @@ prestige levels in `tasks-sample.json`:
   names, and `types` if it is a key. A part that a captured gun takes is captured in full, for the Builder.
 
 Fields nothing reads are left out of those quests, as are all but three items of a sale.
+
+Captured 2026-12-30 for the hideout data:
+
+- every station and level in `hideout-sample.json`, without the description of a level and the
+  `passive` and `production` marks of a bonus, which nothing reads;
+- 35 more crafts, chosen to cover each rule: parts handed back and parts that only have to work, guns,
+  a fraction of a filter, ones a quest opens or that take a quest's item, one that takes what nobody
+  sells, ones from 2 minutes to over a day, what an upgrade needs found in raid, and the three the
+  generator leaves out (an edition's, the Bitcoin Farm's and the Christmas Tree's, whose
+  items need not be captured);
+- every item those levels and crafts take or make, and the currencies, with names, prices, offers
+  and buyers only. They have no `updated`, so they don't date the other data, and no `properties`, so
+  the Builder and the Ammo page don't take them for guns or parts. The Adrenaline injector's offer
+  behind "Athlete", a quest not captured, is left out.
 
 The captures have to stay closed: a round, vest, craft or quest added here needs the quests, plates,
 ingredients and items it names added too, or the generators report them as missing.

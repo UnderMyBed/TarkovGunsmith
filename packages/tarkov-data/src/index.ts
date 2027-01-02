@@ -147,6 +147,24 @@ export { packQuestData } from "./quest-data/packed.js";
 export { parseQuestData } from "./quest-data/load.js";
 export { useQuestData } from "./hooks/useQuestData.js";
 
+// Hideout data (build-time game data)
+export type {
+  HideoutCraft,
+  HideoutData,
+  HideoutItem,
+  HideoutLevel,
+  HideoutNeed,
+  HideoutStation,
+} from "./hideout-data/types.js";
+export { FLEA_FEE_RATE, FLEA_LEVEL } from "./hideout-data/flea.js";
+export { STATION } from "./hideout-data/stations.js";
+export { buildHideoutData } from "./hideout-data/generate.js";
+export { HIDEOUT_BUDGET, HIDEOUT_FLOORS } from "./hideout-data/limits.js";
+export { packHideoutData } from "./hideout-data/packed.js";
+export { parseHideoutData } from "./hideout-data/load.js";
+export { useHideoutData } from "./hooks/useHideoutData.js";
+export { useHideoutPrices } from "./hooks/useHideoutPrices.js";
+
 // Builder snapshot (build-time game data)
 export { BUILDER_SNAPSHOT_SCHEMA } from "./snapshot/types.js";
 export type {
@@ -268,10 +286,19 @@ export type { LoyaltyLevel, PlayerProfileState } from "./hooks/usePlayerProfile.
 
 // Quest log
 export { toQuestLog } from "./quest-log/log.js";
-export { unreadableQuestLog } from "./quest-log/store.js";
+export { isQuestLogHeld, unreadableQuestLog } from "./quest-log/store.js";
 export type { Faction, QuestLog } from "./quest-log/log.js";
 export { readQuestProgress, setQuestProgress, useQuestProgress } from "./hooks/useQuestProgress.js";
 export type { QuestProgress, QuestProgressState } from "./hooks/useQuestProgress.js";
+
+// Hideout log
+export { EMPTY_HIDEOUT_LOG, ITEM_COUNT_CAP, itemKey, toHideoutLog } from "./hideout-log/log.js";
+export type { HideoutLog } from "./hideout-log/log.js";
+export { isHideoutSeen, setHideoutSeen, unreadableHideoutLog } from "./hideout-log/store.js";
+export { readHideoutLog, setHideoutLog, useHideoutLog } from "./hooks/useHideoutLog.js";
+export type { HideoutLogState } from "./hooks/useHideoutLog.js";
+export { lowerStation, possibleLevels, raiseStation, stationLevel } from "./hideout-log/levels.js";
+export type { LevelChange } from "./hideout-log/levels.js";
 
 // Presets
 export { presetRecordSchema, selectWeaponPreset, selectWeaponPresets } from "./queries/presets.js";
@@ -297,7 +324,10 @@ export type { MountedMagazine } from "./ballistic-adapters.js";
 // TarkovTracker integration
 export {
   fetchProgression,
+  hasHideout,
+  mapHideout,
   mapProgression,
+  mergeHideout,
   mergeImport,
   RawProgressionSchema,
   TokenInvalidError,
@@ -306,6 +336,7 @@ export {
   ShapeMismatchError,
 } from "./tarkovtracker/index.js";
 export type {
+  ImportedHideout,
   ImportedProgress,
   ImportQuest,
   RawProgression,

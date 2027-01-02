@@ -1,8 +1,9 @@
 import { useId, type ReactNode } from "react";
 import type { QuestStep } from "@tarkov/data";
 import { cn } from "@tarkov/ui";
+import { Counter, CounterButton, TickBox } from "../lists/count.js";
+import { ItemPicture } from "../lists/item-picture.js";
 import type { DetailStep } from "./details.js";
-import { ItemPicture } from "./item-picture.js";
 
 /** More than this is a sum to pay in one go, which nobody counts up to. */
 const MOST_COUNTED = 250;
@@ -26,7 +27,8 @@ export function QuestStepItem({
       {details.item !== null && <ItemPicture item={details.item} className="size-9" />}
       <span
         className={cn(
-          "min-w-0 flex-1",
+          // A counter there is no room for beside it goes under it.
+          isCounter ? "min-w-0 flex-[1_1_6.5rem]" : "min-w-0 flex-1",
           (isDone || details.isElsewhere) && "text-[var(--color-muted-foreground)]",
           isDone && "line-through decoration-[var(--color-tile-2)]",
         )}
@@ -47,7 +49,7 @@ export function QuestStepItem({
     "aria-label": sum === "" ? step.text : `${step.text}: ${sum}`,
     "aria-describedby": details.notes === "" ? undefined : `${id}-notes`,
   };
-  const line = "flex items-center gap-2.5";
+  const line = "flex items-center gap-x-2.5";
   return (
     <li
       className={cn(
@@ -62,27 +64,27 @@ export function QuestStepItem({
         </>
       )}
       {isCounter && (
-        <div role="group" {...about} className={cn(line, "min-w-0 flex-1")}>
+        <div role="group" {...about} className={cn(line, "min-w-0 flex-1 flex-wrap gap-y-1.5")}>
           {content}
-          <div className="flex shrink-0 items-center rounded-[var(--radius)] border border-[var(--color-border-strong)]">
-            <Press
+          <Counter>
+            <CounterButton
               label="One less"
               isOff={details.count <= 0}
               onPress={(el) => onCount(step, (count) => count - 1, el)}
             >
               −
-            </Press>
+            </CounterButton>
             <span aria-live="polite" className="min-w-11 text-center font-mono text-13">
               {countText}
             </span>
-            <Press
+            <CounterButton
               label="One more"
               isOff={isDone}
               onPress={(el) => onCount(step, (count) => count + 1, el)}
             >
               +
-            </Press>
-          </div>
+            </CounterButton>
+          </Counter>
         </div>
       )}
       {control !== "none" && !isCounter && (
@@ -97,44 +99,12 @@ export function QuestStepItem({
             }}
             className="peer sr-only"
           />
-          <span
-            aria-hidden
-            className="grid h-5 w-5 shrink-0 place-items-center rounded-[4px] border border-[var(--color-faint)] text-transparent peer-checked:border-[var(--color-primary)] peer-checked:bg-[var(--color-primary)] peer-checked:text-[var(--color-primary-foreground)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-ring)]"
-          >
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor">
-              <path d="M2 6.5 5 9l5-6" strokeWidth="2" />
-            </svg>
-          </span>
+          <TickBox />
           {content}
           {sum !== "" && <span className="font-mono text-13">×{sum}</span>}
         </label>
       )}
       {children}
     </li>
-  );
-}
-
-/** A counter's end keeps its button, which would take the focus with it. */
-function Press({
-  label,
-  isOff,
-  onPress,
-  children,
-}: {
-  label: string;
-  isOff: boolean;
-  onPress: (button: Element) => void;
-  children: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-disabled={isOff || undefined}
-      onClick={(e) => !isOff && onPress(e.currentTarget)}
-      className="h-11 w-11 text-center text-lg hover:text-[var(--color-primary-text)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-ring)] aria-disabled:cursor-default aria-disabled:text-[var(--color-faint)]"
-    >
-      {children}
-    </button>
   );
 }

@@ -1,20 +1,28 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   clearPlayerProfile,
+  readHideoutLog,
   readQuestProgress,
+  setHideoutLog,
+  setHideoutSeen,
   setPlayerProfile,
   setQuestProgress,
   staticBuilderDataSource,
   type BuilderDataSource,
+  type HideoutLog,
   type QuestProgress,
 } from "@tarkov/data";
 import { readBackup, writeBackup } from "../features/builds/backup.js";
 import { readSavedBuilds } from "../features/builds/saved-builds.js";
-import { capturedBuilderData, capturedQuestData } from "../test/captured-data.js";
+import {
+  capturedBuilderData,
+  capturedHideoutData,
+  capturedQuestData,
+} from "../test/captured-data.js";
 import { LL2_PROFILE, M4A1 } from "../test/m4a1-24.js";
 import { renderRoute } from "../test/render-route.js";
 import { saveTestBuild, setTestProfile } from "../test/saved-build.js";
@@ -22,7 +30,8 @@ import { saveTestBuild, setTestProfile } from "../test/saved-build.js";
 let builderData: BuilderDataSource;
 beforeAll(async () => {
   const { snapshot, prices } = await capturedBuilderData();
-  builderData = staticBuilderDataSource(snapshot, prices, undefined, await capturedQuestData());
+  const [quests, hideout] = [await capturedQuestData(), await capturedHideoutData()];
+  builderData = staticBuilderDataSource(snapshot, prices, undefined, quests, hideout);
 });
 afterEach(() => {
   cleanup();
@@ -40,9 +49,15 @@ const QUESTS: QuestProgress = {
   done: ["debut"],
 };
 const quests = () => readQuestProgress().progress;
+const HIDEOUT: HideoutLog = {
+  version: 1,
+  levels: { generator: 2, security: 1, vents: 1 },
+  items: { "5c06779c86f77426e00dd782": 6, "5d1b2fa286f77425227d1674:fir": 2 },
+};
+const hideout = () => readHideoutLog().log;
 
-async function open() {
-  await renderRoute("/profile", { builderData });
+async function open(data = builderData) {
+  await renderRoute("/profile", { builderData: data });
   await screen.findByRole("heading", { level: 1, name: "Your profile" });
   return userEvent.setup();
 }
@@ -187,6 +202,112 @@ describe("the profile", () => {
     expect(quests()).toMatchObject({ faction: null, active: [], done: [] });
     expect(screen.getByText("Your quests were removed.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remove my quests" })).not.toBeInTheDocument();
+  });
+
+  it("removes a hideout with no profile, alone or with the quests", async () => {
+    setHideoutLog(HIDEOUT);
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "Remove my hideout" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Remove your hideout from this browser? That’s your station levels and item counts. Your builds stay.",
+    );
+    await user.click(screen.getByRole("button", { name: "Remove my hideout" }));
+    expect(readHideoutLog().hasLog).toBe(false);
+    expect(screen.getByText("Your hideout was removed.")).toBeInTheDocument();
+
+    act(() => {
+      setHideoutLog(HIDEOUT);
+      setQuestProgress(QUESTS);
+    });
+    await user.click(screen.getByRole("button", { name: "Remove my quests and hideout" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Remove all your quest progress and your hideout from this browser? That’s your quest list, what you’ve finished and your step counts, and your station levels and item counts.",
+    );
+    await user.click(screen.getByRole("button", { name: "Remove my quests and hideout" }));
+    expect(quests().active).toEqual([]);
+    expect(readHideoutLog().hasLog).toBe(false);
+    expect(screen.getByText("Your quests and hideout were removed.")).toBeInTheDocument();
+  });
+
+  it("says the hideout goes with the profile", async () => {
+    setTestProfile(LL2_PROFILE);
+    setHideoutLog(HIDEOUT);
+    setHideoutSeen();
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "Remove my profile" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Remove your level, traders, all your quest progress and your hideout from this browser?",
+    );
+    await user.click(screen.getByRole("button", { name: "Remove my profile" }));
+    expect(localStorage.getItem("tg:hideout")).toBeNull();
+    expect(localStorage.getItem("tg:hideout-seen")).toBeNull();
+    expect(screen.getByText("Your profile, quests and hideout were removed.")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["a later version's hideout", "hideout", "tg:hideout", '{"version":2,"levels":{"vents":3}}'],
+    ["a broken hideout", "hideout", "tg:hideout", "{broken"],
+    ["a later version's quests", "quests", "tg:quest-log", '{"version":2,"active":["debut"]}'],
+  ])("names %s it can't read before removing it, with a profile or alone", async (_, ...entry) => {
+    const [what, key, text] = entry;
+    const unread = `This version of the site can’t read the ${what} stored here.`;
+    localStorage.setItem(key, text);
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: `Remove my ${what}` }));
+    expect(screen.getByRole("alert")).toHaveTextContent(unread);
+    expect(localStorage.getItem(key)).toBe(text);
+    await user.click(screen.getByRole("button", { name: `Remove my ${what}` }));
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Remove my/ })).not.toBeInTheDocument();
+
+    localStorage.setItem(key, text);
+    act(() => setPlayerProfile(LL2_PROFILE));
+    await user.click(screen.getByRole("button", { name: "Remove my profile" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(unread);
+  });
+
+  it("names both when neither the quests nor the hideout can be read", async () => {
+    localStorage.setItem("tg:hideout", "{broken");
+    localStorage.setItem("tg:quest-log", "{broken");
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "Remove my quests and hideout" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This version of the site can’t read the quests and hideout stored here. Your builds stay.",
+    );
+  });
+
+  it("links to the hideout, and says how far it is", async () => {
+    await open();
+    expect(screen.getByRole("link", { name: "Set your station levels" })).toHaveAttribute(
+      "href",
+      "/hideout",
+    );
+    act(() => setHideoutLog(HIDEOUT));
+    expect(screen.getByRole("link", { name: "4 station levels built" })).toBeInTheDocument();
+  });
+
+  it("says to reload when a later version's hideout is stored, or blames storage", async () => {
+    localStorage.setItem("tg:hideout", '{"version":2}');
+    await open();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    act(() => setHideoutLog(HIDEOUT));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /changes to your hideout aren’t being saved: a newer version of the site.*Reload/,
+    );
+    localStorage.setItem("tg:quest-log", '{"version":2}');
+    act(() => setQuestProgress(QUESTS));
+    expect(screen.getByRole("alert")).toHaveTextContent("changes to quests and your hideout");
+
+    act(() => {
+      localStorage.clear();
+      window.dispatchEvent(new StorageEvent("storage", { key: null }));
+    });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    act(() => setHideoutLog(HIDEOUT));
+    expect(screen.getByRole("alert")).toHaveTextContent("storage is full or turned off");
   });
 
   it("takes a quest ticked here off the player's list, and links to all of them", async () => {
@@ -348,6 +469,63 @@ describe("importing from TarkovTracker", () => {
       ...QUESTS,
       active: ["crisis"],
       done: ["debut", quest.normalizedName],
+    });
+  });
+
+  describe("with a hideout in it", () => {
+    const WIRES = "5c06779c86f77426e00dd782";
+    const GENERATOR = "5d3b396e33c48f02b81cd9f3";
+    const progression = (modules: object[], parts: object[] = []) => ({
+      data: {
+        tasksProgress: [],
+        taskObjectivesProgress: [],
+        hideoutModulesProgress: modules,
+        hideoutPartsProgress: parts,
+        playerLevel: 31,
+        pmcFaction: "USEC",
+      },
+    });
+    const SAID = "Imported: level 31, 0 of 108 quests finished and 0 in progress.";
+
+    it("adds it to the player's", async () => {
+      setHideoutLog({ version: 1, levels: { vents: 1 }, items: { [WIRES]: 2 } });
+      answer(
+        200,
+        progression(
+          [{ id: `${GENERATOR}-1`, complete: true }],
+          [{ id: `${GENERATOR}-2-4`, complete: false, count: 6 }],
+        ),
+      );
+      const user = await open();
+      await importWith(user);
+      expect(
+        await screen.findByText(`${SAID} Your hideout levels came in too: 1 station built.`),
+      ).toBeVisible();
+      expect(hideout()).toEqual({
+        version: 1,
+        levels: { generator: 1, security: 1, vents: 1 },
+        items: { [WIRES]: 6 },
+      });
+    });
+
+    it("says so when it is only items", async () => {
+      answer(200, progression([], [{ id: `${GENERATOR}-2-4`, complete: true }]));
+      const user = await open();
+      await importWith(user);
+      expect(
+        await screen.findByText(`${SAID} Your hideout’s item counts came in too.`),
+      ).toBeVisible();
+      expect(hideout().items).toEqual({ [WIRES]: 15 });
+    });
+
+    it("imports the rest when the hideout data doesn't load, and says what it left out", async () => {
+      setHideoutLog(HIDEOUT);
+      answer(200, progression([{ id: `${GENERATOR}-1`, complete: true }]));
+      const user = await open({ ...builderData, hideout: () => Promise.reject(new Error("404")) });
+      await importWith(user);
+      expect(await screen.findByText(/your hideout wasn’t imported/)).toHaveTextContent(SAID);
+      expect(stored()).toMatchObject({ level: 31 });
+      expect(hideout()).toEqual(HIDEOUT);
     });
   });
 
@@ -515,5 +693,117 @@ describe("backup files", () => {
     expect(stored()).toEqual(LL2_PROFILE);
     await upload(user, "{}");
     expect(await screen.findByText("That isn’t a backup file from this site.")).toBeInTheDocument();
+  });
+
+  it("takes a file's hideout when there is none here, and asks when there is", async () => {
+    setHideoutLog(HIDEOUT);
+    const file = writeBackup(null);
+    clearPlayerProfile();
+    const user = await open();
+    await upload(user, file);
+    expect(
+      await screen.findByText("Loaded your hideout. There are no builds in the file."),
+    ).toBeInTheDocument();
+    expect(hideout()).toEqual(HIDEOUT);
+
+    const mine: HideoutLog = { version: 1, levels: { vents: 2 }, items: {} };
+    act(() => setHideoutLog(mine));
+    await upload(user, file);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The file also has a hideout: 4 station levels built and 8 items put aside. Yours has 2 station levels built and no items put aside. Use the file’s hideout in place of yours?",
+    );
+    expect(hideout()).toEqual(mine);
+    await user.click(screen.getByRole("button", { name: "Keep mine" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(hideout()).toEqual(mine);
+    await upload(user, file);
+    await user.click(await screen.findByRole("button", { name: "Use the file’s hideout" }));
+    expect(hideout()).toEqual(HIDEOUT);
+    expect(screen.getByText("Your hideout is now the file’s.")).toBeInTheDocument();
+  });
+
+  it("asks about a file's hideout after its profile, whatever the answer", async () => {
+    setHideoutLog(HIDEOUT);
+    const file = writeBackup({ ...LL2_PROFILE, level: 40 });
+    setTestProfile(LL2_PROFILE);
+    const mine: HideoutLog = { version: 1, levels: { vents: 1 }, items: {} };
+    setHideoutLog(mine);
+    const user = await open();
+    await upload(user, file);
+    await user.click(await screen.findByRole("button", { name: "Use the file’s profile" }));
+    expect(stored()).toMatchObject({ level: 40 });
+    expect(hideout()).toEqual(mine);
+    await user.click(screen.getByRole("button", { name: "Use the file’s hideout" }));
+    expect(hideout()).toEqual(HIDEOUT);
+  });
+
+  it("says the file has this page's changes when a later version's are stored", async () => {
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined }),
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    const keep = "Don’t clear this browser’s data if you want to keep it.";
+    localStorage.setItem("tg:hideout", '{"version":2}');
+    const user = await open();
+    const save = screen.getByRole("button", { name: "Save a backup file" });
+    act(() => setHideoutLog(HIDEOUT));
+    await user.click(save);
+    expect(
+      screen.getByText(
+        `Saved your hideout. The hideout in the file is only what you set on this page: the one stored here can’t be read by this version of the site. ${keep}`,
+      ),
+    ).toBeInTheDocument();
+
+    act(() => clearPlayerProfile());
+    localStorage.setItem("tg:quest-log", '{"version":2}');
+    act(() => setPlayerProfile({ ...LL2_PROFILE, completedQuests: ["debut"] }));
+    // The finished quests are the profile's, and none of the stored list is in the file.
+    await user.click(save);
+    expect(
+      screen.getByText(
+        `Saved your profile. Your quest list here can’t be read by this version of the site, so it isn’t in the file. ${keep}`,
+      ),
+    ).toBeInTheDocument();
+    act(() => setQuestProgress({ ...quests(), active: ["crisis"] }));
+    await user.click(save);
+    expect(
+      screen.getByText(
+        `Saved your profile and your quests. The quest list in the file is only what you set on this page: the one stored here can’t be read by this version of the site. ${keep}`,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says when a hideout can't be read, here or in a file", async () => {
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined }),
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    setQuestProgress(QUESTS);
+    setHideoutLog(HIDEOUT);
+    const user = await open();
+    const save = screen.getByRole("button", { name: "Save a backup file" });
+    await user.click(save);
+    expect(screen.getByText("Saved your quests and your hideout.")).toBeInTheDocument();
+    localStorage.setItem("tg:hideout", '{"version":2}');
+    await user.click(save);
+    expect(
+      screen.getByText(/^Saved your quests\. Your hideout here can’t be read .* isn’t in the file/),
+    ).toBeInTheDocument();
+    await upload(
+      user,
+      JSON.stringify({
+        tarkovGunsmithBackup: 1,
+        profile: null,
+        hideout: { version: 2 },
+        builds: [],
+      }),
+    );
+    expect(
+      await screen.findByText(
+        /The hideout in the file can’t be read by this version of the site\./,
+      ),
+    ).toBeInTheDocument();
   });
 });

@@ -44,6 +44,9 @@ export function unreadableQuestLog(): "broken" | "newer" | null {
   return isNewerQuestLog(raw) ? "newer" : "broken";
 }
 
+/** Whether the page has a log of its own, which the browser refused or a later version's stays over. */
+export const isQuestLogHeld = (): boolean => !questLogEntry.isStored();
+
 /** Stores the log, or holds it for the page when the browser refuses or a later version's is there. */
 export function writeQuestLog(log: QuestLog): boolean {
   const raw = JSON.stringify(log);

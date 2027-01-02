@@ -7,6 +7,8 @@ import {
 } from "../prices/fetch.js";
 import { parseAmmoData } from "../ammo-data/load.js";
 import type { AmmoData } from "../ammo-data/types.js";
+import { parseHideoutData } from "../hideout-data/load.js";
+import type { HideoutData } from "../hideout-data/types.js";
 import { parseQuestData } from "../quest-data/load.js";
 import type { QuestData } from "../quest-data/types.js";
 import { parseBuilderSnapshot } from "./load.js";
@@ -23,6 +25,10 @@ export interface BuilderDataSource {
   ammo(): Promise<AmmoData>;
   /** The Quests page's data. Loaded once per page, when first asked for. */
   quests(): Promise<QuestData>;
+  /** The Hideout page's data. Loaded once per page, when first asked for. */
+  hideout(): Promise<HideoutData>;
+  /** Live prices for every item of the hideout data, and their age. */
+  hideoutPrices(): Promise<LivePrices>;
 }
 
 /** The part of a `Worker` the price transport uses; a real `Worker` is one. */
@@ -55,6 +61,8 @@ export interface BuilderDataSourceOptions {
   readonly ammoUrl: string;
   /** Where the quest data is served, e.g. `/data/quests.json`. */
   readonly questsUrl: string;
+  /** Where the hideout data is served, e.g. `/data/hideout.json`. */
+  readonly hideoutUrl: string;
   /** The raw upstream items document prices are read from. */
   readonly itemsUrl: string;
   readonly fetchImpl?: typeof fetch;
@@ -133,10 +141,10 @@ function loadOnce<T>(
 /**
  * The SPA's data source.
  *
- * The snapshot, the ammo data and the quest data come from the site itself. Prices come from
+ * The snapshot and the ammo, quest and hideout data come from the site itself. Prices come from
  * upstream's `items` document, fetched without its `_en` translations — no price field is
- * translated — and reduced to a price table for the snapshot's ids: in a Web Worker when one is
- * given, so the 17 MB parse never runs on the main thread.
+ * translated — and reduced to a price table for the ids of the snapshot, or of the hideout data:
+ * in a Web Worker when one is given, so the 17 MB parse never runs on the main thread.
  *
  * A rejection is never cached, so a failed load retries on the next request instead of
  * sticking for the life of the page.
@@ -146,6 +154,7 @@ export function createBuilderDataSource(options: BuilderDataSourceOptions): Buil
     snapshotUrl,
     ammoUrl,
     questsUrl,
+    hideoutUrl,
     itemsUrl,
     fetchImpl,
     priceTtlMs = 3_600_000,
@@ -158,35 +167,41 @@ export function createBuilderDataSource(options: BuilderDataSourceOptions): Buil
   const snapshot = loadOnce(snapshotUrl, doFetch, parseBuilderSnapshot);
   const ammo = loadOnce(ammoUrl, doFetch, parseAmmoData);
   const quests = loadOnce(questsUrl, doFetch, parseQuestData);
-  let priceEntry: { at: number; promise: Promise<LivePrices> } | undefined;
+  const hideout = loadOnce(hideoutUrl, doFetch, parseHideoutData);
 
-  const prices = (): Promise<LivePrices> => {
-    const now = Date.now();
-    if (priceEntry !== undefined && now - priceEntry.at < priceTtlMs) return priceEntry.promise;
-    const promise = (async () => {
-      const request: PriceRequest = {
-        itemsUrl,
-        ids: snapshotPriceIds(await snapshot()),
-        lastFetchedAt: fetchedAtStore.get(),
-      };
-      const live =
-        createPriceWorker !== undefined
-          ? await requestPricesFromWorker(createPriceWorker, request)
-          : await fetchPriceTable(request, { fetchImpl: doFetch });
-      // A copy the cache served after upstream failed has no known fetch time to keep.
-      if (live.fetchedAt === null) return live;
-      fetchedAtStore.set(live.fetchedAt);
-      return live;
-    })();
-    const entry = { at: now, promise };
-    promise.catch(() => {
-      if (priceEntry === entry) priceEntry = undefined;
-    });
-    priceEntry = entry;
-    return promise;
+  /** One price table, for the ids it is asked about, reused until its time is up. */
+  const pricesFor = (idsOf: () => Promise<readonly string[]>): (() => Promise<LivePrices>) => {
+    let priceEntry: { at: number; promise: Promise<LivePrices> } | undefined;
+    return () => {
+      const now = Date.now();
+      if (priceEntry !== undefined && now - priceEntry.at < priceTtlMs) return priceEntry.promise;
+      const promise = (async () => {
+        const request: PriceRequest = {
+          itemsUrl,
+          ids: await idsOf(),
+          lastFetchedAt: fetchedAtStore.get(),
+        };
+        const live =
+          createPriceWorker !== undefined
+            ? await requestPricesFromWorker(createPriceWorker, request)
+            : await fetchPriceTable(request, { fetchImpl: doFetch });
+        // A copy the cache served after upstream failed has no known fetch time to keep.
+        if (live.fetchedAt === null) return live;
+        fetchedAtStore.set(live.fetchedAt);
+        return live;
+      })();
+      const entry = { at: now, promise };
+      promise.catch(() => {
+        if (priceEntry === entry) priceEntry = undefined;
+      });
+      priceEntry = entry;
+      return promise;
+    };
   };
+  const prices = pricesFor(async () => snapshotPriceIds(await snapshot()));
+  const hideoutPrices = pricesFor(async () => Object.keys((await hideout()).items).sort());
 
-  return { snapshot, prices, ammo, quests };
+  return { snapshot, prices, ammo, quests, hideout, hideoutPrices };
 }
 
 /** A data source over values already in hand, for tests. Asking for one it was not given fails. */
@@ -195,22 +210,26 @@ export function staticBuilderDataSource(
   prices: BuilderPrices,
   ammo?: AmmoData,
   quests?: QuestData,
+  hideout?: HideoutData,
+  hideoutPrices?: LivePrices,
 ): BuilderDataSource {
   const live: LivePrices = {
     table: prices.prices,
     asOf: prices.dataAsOf,
     fetchedAt: Date.parse(prices.dataAsOf),
   };
+  const given =
+    <T>(value: T | undefined, what: string) =>
+    (): Promise<T> =>
+      value === undefined
+        ? Promise.reject(new Error(`This data source was given no ${what}`))
+        : Promise.resolve(value);
   return {
     snapshot: () => Promise.resolve(snapshot),
     prices: () => Promise.resolve(live),
-    ammo: () =>
-      ammo === undefined
-        ? Promise.reject(new Error("This data source was given no ammo data"))
-        : Promise.resolve(ammo),
-    quests: () =>
-      quests === undefined
-        ? Promise.reject(new Error("This data source was given no quest data"))
-        : Promise.resolve(quests),
+    ammo: given(ammo, "ammo data"),
+    quests: given(quests, "quest data"),
+    hideout: given(hideout, "hideout data"),
+    hideoutPrices: given(hideoutPrices, "hideout prices"),
   };
 }

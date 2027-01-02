@@ -1,4 +1,4 @@
-# Builder snapshot, ammo data and quest data
+# Builder snapshot, ammo, quest and hideout data
 
 The site reads its game data from files generated on every build of `apps/web`, not from
 `json.tarkov.dev` at runtime. The decision and its reasons are in
@@ -10,16 +10,18 @@ The site reads its game data from files generated on every build of `apps/web`, 
 | `/data/builder-prices.json`   | The prices of those offers, as of the same documents                                                                                                                                                                                                                                      | The OG card Functions only                           |
 | `/data/ammo.json`             | Every round but the signal flares, each way to get one with its price, the vests that protect the chest and the plates they take, and each buildable gun's caliber                                                                                                                        | The SPA, when a page asks for it (`useAmmoData`)     |
 | `/data/quests.json`           | Every quest of both sides: its steps with their maps, items, keys and gear, what it waits for, what fails it, and what it gives and opens                                                                                                                                                 | The SPA, when a page asks for it (`useQuestData`)    |
+| `/data/hideout.json`          | Every station: what each level takes and gives; the crafts; and every item they name, with who sells and buys it                                                                                                                                                                          | The SPA, when a page asks for it (`useHideoutData`)  |
 
-The SPA prices the Builder's offers from live data: a Web Worker fetches the raw `items` document (no
-translations) and posts back only the price fields of the snapshot's ids, so the parse never
-runs on the main thread. Prices load when a Builder page first needs them. They are fetched
-again only once they are more than an hour old and the window regains focus or a page that
-reads them mounts; nothing polls. Each load is one request: the browser's HTTP cache answers
-when the last fetch from upstream was within the hour (the SPA keeps that time in
-`localStorage`), and otherwise the request goes out with `no-cache`. If that request fails, a
-second one asks the HTTP cache for whatever copy it holds, within 5 s; the prices then show that
-copy's age. A share card is cached for 30 days, so it prices from the release-time file.
+The SPA prices the Builder's offers from live data: a Web Worker fetches the raw `items` document
+(no translations) and posts back only the price fields of the snapshot's ids, so the parse never
+runs on the main thread. The hideout's items are priced the same way (`useHideoutPrices`), in a
+table of their own. Each table loads when a page first reads it. It is fetched again only once it is
+more than an hour old and the window regains focus or a page that reads it mounts; nothing polls.
+Each load is one request: the browser's HTTP cache answers when the last fetch from upstream was
+within the hour (the SPA keeps that time in `localStorage`), and otherwise the request goes out with
+`no-cache`. If that request fails, a second one asks the HTTP cache for whatever copy it holds,
+within 5 s; the prices then show that copy's age. A share card is cached for 30 days, so it prices
+from the release-time file.
 
 `dataAsOf` is the newest `updated` timestamp in the items document. Upstream refreshes some item
 every few minutes, so in practice it is when the snapshot was taken, not when the game last
@@ -58,7 +60,7 @@ and says so. Use the `fixtures` override to work offline.
 
 ## When generation fails
 
-Generation is strict for everything a file holds. The ammo data and the quest data have
+Generation is strict for everything a file holds. The ammo, quest and hideout data have
 their own sections below. For the snapshot, that is everything it holds or derives from:
 
 - every trader and task, and their names (the snapshot keeps only the tasks that gate one of its
@@ -160,9 +162,10 @@ it through `parseBuilderSnapshot`, which returns it unpacked.
 
 The snapshot and its prices carry `schema`, which `BUILDER_SNAPSHOT_SCHEMA` in
 `packages/tarkov-data/src/snapshot/types.ts` must match. `ammo.json` has its own,
-`AMMO_DATA_SCHEMA`, and so has `quests.json`, `QUEST_DATA_SCHEMA`, each in the `types.ts` of its
-folder. Bump it with any change to the file shape. A tab opened before a deploy that changed it
-gets "Game data was updated. Reload the page." rather than misreading the new file.
+`AMMO_DATA_SCHEMA`, and so have `quests.json`, `QUEST_DATA_SCHEMA`, and `hideout.json`,
+`HIDEOUT_DATA_SCHEMA`, each in the `types.ts` of its folder. Bump it with any change to the file
+shape. A tab opened before a deploy that changed it gets "Game data was updated. Reload the page."
+rather than misreading the new file.
 
 ## Ammo data
 
@@ -203,12 +206,34 @@ size budget in [`limits.ts`](../../packages/tarkov-data/src/ammo-data/limits.ts)
 - What a quest asks the player to sell is not listed.
 
 Strict for every quest and every step, and each id they name. A type of step, requirement or status
-that is not known is a problem: teach it to `read.ts`, and `steps.ts` where it is done. Built from upstream, the file must also meet the floors and size budget in
+that is not known is a problem: teach it to `read.ts`, and `steps.ts` where it is done. Built from
+upstream, the file must also meet the floors and size budget in
 [`limits.ts`](../../packages/tarkov-data/src/quest-data/limits.ts).
 
 These only print a warning, in the build and in `pnpm verify:upstream`: a hand-written text nothing
 uses, a skill without a name in `wording.ts` (shown by upstream's), a fail condition without words
 there, and a quest without a wiki link.
+
+## Hideout data
+
+`packages/tarkov-data/src/hideout-data/` builds `/data/hideout.json` from the ammo data's documents,
+and packs it like the snapshot; `parseHideoutData` returns it unpacked.
+
+- The file holds no flea or trader offer prices: those are live. What a trader pays for an item is as
+  old as the release.
+- Crafts that only some editions of the game have are left out, and so are the Bitcoin Farm's and the
+  Christmas Tree's.
+- Only a craft part marked `tool` is handed back. One marked `functional` is used up.
+- The flea market sells nothing below level 15, whatever level an item names.
+- `flea.ts` holds that level and the fee's rate. `pnpm verify:upstream` compares them with upstream's.
+- A level's money is listed apart from its items. A station's need of its own earlier level is left
+  out, since it always holds.
+- Quests have the names `quests.json` gives them.
+
+Strict for every station, level and craft, and each id they name. The stations the site has a rule
+for must be there (`stations.ts`). Built from upstream, the file must also meet the floors and size
+budget in [`limits.ts`](../../packages/tarkov-data/src/hideout-data/limits.ts). A bonus without
+words in `wording.ts` only prints a warning, and is left out.
 
 ## Presets
 

@@ -1,6 +1,6 @@
 import type { Quest, QuestProgress, QuestStep } from "@tarkov/data";
+import { listed } from "../text/words.js";
 import { itemName, mapName, type QuestBook } from "./book.js";
-import { listed } from "./words.js";
 
 type Counts = Pick<QuestProgress, "progress">;
 

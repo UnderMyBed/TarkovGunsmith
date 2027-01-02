@@ -1,16 +1,14 @@
-import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { Quest, QuestStep } from "@tarkov/data";
-import { Button, cn, focusRing } from "@tarkov/ui";
+import { Button, cn } from "@tarkov/ui";
+import { DETAIL_LINK, Section, TextButton } from "../lists/details.js";
+import { ItemPicture } from "../lists/item-picture.js";
+import { onSinglePress } from "../lists/single-press.js";
 import { TraderPicture } from "../profile/trader-picture.js";
 import type { DetailItem, DetailStep, QuestAct, QuestDetails } from "./details.js";
-import { ItemPicture } from "./item-picture.js";
+
 import { QuestNeeds } from "./quest-needs.js";
 import { QuestStepItem } from "./quest-step.js";
-import { onSinglePress } from "./single-press.js";
-
-const LINK =
-  "inline-flex min-h-11 items-center rounded-[var(--radius)] text-[var(--color-primary-text)] underline underline-offset-2";
 
 /** Everything about one quest, and what the player can do with it. */
 export function QuestDetailsPanel({
@@ -89,16 +87,7 @@ export function QuestDetailsPanel({
           <ul className="flex flex-wrap gap-x-3.5">
             {details.leadsTo.map((next) => (
               <li key={next.slug}>
-                <button
-                  type="button"
-                  onClick={() => onOpen(next)}
-                  className={cn(
-                    "min-h-8 rounded-[var(--radius)] text-left text-[var(--color-primary-text)] hover:underline max-[62.5rem]:min-h-11",
-                    focusRing,
-                  )}
-                >
-                  {next.name}
-                </button>
+                <TextButton onPress={() => onOpen(next)}>{next.name}</TextButton>
               </li>
             ))}
           </ul>
@@ -106,7 +95,7 @@ export function QuestDetailsPanel({
       )}
       {details.wiki !== "" && (
         <p className="mt-1.5">
-          <a href={details.wiki} target="_blank" rel="noreferrer" className={cn(LINK, focusRing)}>
+          <a href={details.wiki} target="_blank" rel="noreferrer" className={DETAIL_LINK}>
             Full guide on the wiki
           </a>
         </p>
@@ -116,19 +105,10 @@ export function QuestDetailsPanel({
 }
 
 const BuildLink = ({ step }: { step: DetailStep }) => (
-  <Link to="/builds" aria-label={`Find a build: ${step.title}`} className={cn(LINK, focusRing)}>
+  <Link to="/builds" aria-label={`Find a build: ${step.title}`} className={DETAIL_LINK}>
     Find a build
   </Link>
 );
-
-export function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <>
-      <h3 className="mb-1.5 mt-[18px] text-sm font-semibold leading-[1.45]">{title}</h3>
-      {children}
-    </>
-  );
-}
 
 const Items = ({ title, items }: { title: string; items: readonly DetailItem[] }) =>
   items.length === 0 ? null : (

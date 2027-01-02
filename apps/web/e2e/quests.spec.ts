@@ -189,10 +189,15 @@ test("works by keyboard alone, and focus is never lost", async ({ page }) => {
   await expect(step).toBeFocused();
   await expect(questRow(page, "Disease History")).toContainText("1 of 4");
 
+  const rows = questList(page).locator("[data-list-row] button[id^=quest-]");
+  const ids = await rows.evaluateAll((all) => all.map(({ id }) => id));
+  const at = ids.indexOf((await questRow(page, "Disease History").getAttribute("id"))!);
   await details(page).getByRole("button", { name: "Mark done" }).press("Enter");
   await expect(whatChanged(page)).toBeFocused();
   await whatChanged(page).getByRole("button", { name: "Close" }).press("Enter");
-  await expect(questList(page)).toBeFocused();
+  // The row that took the place of the one marked done.
+  await expect(rows.nth(at)).toBeFocused();
+  await expect(rows.nth(at)).toBeInViewport({ ratio: 1 });
 
   const more = page.getByRole("button", { name: /^Show all \d+$/ }).first();
   await more.press("Enter");
@@ -266,3 +271,19 @@ test("says so when the data doesn't load, and tries again", async ({ page }) => 
   await again.click();
   await expect(questSearch(page)).toBeVisible();
 });
+
+for (const width of [390, 768]) {
+  test(`closing the message goes on from the quest marked done, at ${width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openQuests(page);
+    const rows = questList(page).locator("[data-list-row] button[id^=quest-]");
+    const next = (await rows.nth(3).getAttribute("id"))!;
+    await rows.nth(2).click();
+    await page.getByRole("button", { name: "Mark done" }).click();
+    await whatChanged(page).getByRole("button", { name: "Close" }).click();
+    await expect(page.locator(`[id="${next}"]`)).toBeFocused();
+    await expect(page.locator(`[id="${next}"]`)).toBeInViewport({ ratio: 1 });
+  });
+}

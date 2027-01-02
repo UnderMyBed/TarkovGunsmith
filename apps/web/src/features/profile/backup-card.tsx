@@ -2,11 +2,14 @@ import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   clearPlayerProfile,
-  readQuestProgress,
+  isQuestLogHeld,
+  setHideoutLog,
+  unreadableHideoutLog,
   unreadableQuestLog,
+  useHideoutLog,
   usePlayerProfile,
   useQuestProgress,
-  type QuestProgress,
+  type HideoutLog,
 } from "@tarkov/data";
 import { Button } from "@tarkov/ui";
 import {
@@ -17,110 +20,53 @@ import {
   replaceProgress,
   takeProgress,
   writeBackup,
-  type AddedBuilds,
   type Offer,
-  type TakenProgress,
 } from "../builds/backup.js";
+import { hideoutToSave, takeHideout } from "../builds/hideout-backup.js";
 import { useSavedBuilds } from "../builds/saved-builds.js";
+import { Question } from "./backup-question.js";
+import {
+  builds,
+  hideoutOfferText,
+  loadedText,
+  offerText,
+  removeText,
+  report,
+  savedText,
+  unreadableText,
+} from "./backup-text.js";
 import { Panel, Setting } from "./panel.js";
 import { useKeptFocus } from "./use-kept-focus.js";
-import { profileText } from "./profile-text.js";
 
-const builds = (n: number) => `${n} ${n === 1 ? "build" : "builds"}`;
-
-const questsText = ({ active, done }: QuestProgress) =>
-  `${active.length} ${active.length === 1 ? "quest" : "quests"} under way and ${done.length} finished`;
-
-/** What loading a file brought besides builds, as the start of its report. */
-function loadedText({ profile, quests }: TakenProgress["took"]): string {
-  const what = [
-    ...(profile ? ["your profile"] : []),
-    ...(quests ? [`your quests: ${questsText(readQuestProgress().progress)}`] : []),
-  ];
-  return what.length === 0 ? "" : `Loaded ${what.join(" and ")}. `;
-}
-
-/** What loading a file did to the builds, as sentences. */
-function report({ added, same, refused }: AddedBuilds, unreadable: number): string {
-  const lines = [
-    added + same + refused + unreadable === 0
-      ? "There are no builds in the file."
-      : added > 0
-        ? `Added ${builds(added)}.`
-        : "No builds were added.",
-  ];
-  if (same > 0) lines.push(`${builds(same)} ${same === 1 ? "was" : "were"} already here.`);
-  if (unreadable > 0) lines.push(`${builds(unreadable)} in the file can’t be read.`);
-  if (refused > 0) {
-    lines.push(`This browser wouldn’t store ${builds(refused)}: its storage is full or off.`);
-  }
-  return lines.join(" ");
-}
-
-/** What went into a backup file, and what couldn't. */
-function savedText(
-  { profile, quests }: { profile: boolean; quests: boolean },
-  count: number,
-  unreadable: number,
-  questsUnreadable: boolean,
-): string {
-  const what = [
-    ...(profile ? ["your profile"] : []),
-    ...(quests ? ["your quests"] : []),
-    ...(count > 0 ? [builds(count)] : []),
-  ];
-  const lines = [
-    what.length === 0
-      ? "The file is empty: there’s no profile, quest or build here yet."
-      : `Saved ${new Intl.ListFormat("en-GB").format(what)}.`,
-  ];
-  if (questsUnreadable) {
-    lines.push(
-      "Your quest list here can’t be read by this version of the site, so it isn’t in the file. Don’t clear this browser’s data if you want to keep it.",
-    );
-  }
-  if (unreadable > 0) {
-    lines.push(
-      `${builds(unreadable)} here can’t be read by this version of the site, so ${unreadable === 1 ? "it isn’t" : "they aren’t"} in the file. Don’t clear this browser’s data if you want to keep ${unreadable === 1 ? "it" : "them"}.`,
-    );
-  }
-  return lines.join(" ");
-}
-
-/** Asks whether what the file has should take the place of the player's own, `mine`. */
-function offerText({ profile, quests }: Offer, mine: QuestProgress): string {
-  const yours = `You have ${questsText(mine)}.`;
-  if (profile === null) {
-    return `The file also has ${questsText(quests)}. ${yours} Use the file’s quests in place of yours?`;
-  }
-  const finished = profile.completedQuests?.length ?? 0;
-  const about =
-    quests !== null
-      ? `It has ${questsText(quests)}. ${yours} `
-      : finished > 0
-        ? `It has ${finished} finished ${finished === 1 ? "quest" : "quests"}, and you have ${mine.done.length}. `
-        : hasQuests(mine)
-          ? "Your quests stay. "
-          : "";
-  return `The file also has a profile: ${profileText(profile)}. ${about}Use it in place of yours?`;
-}
+/** What is stored here that this version of the site can't read. */
+const readUnreadable = () => ({
+  quests: unreadableQuestLog() !== null,
+  hideout: unreadableHideoutLog() !== null,
+});
 
 /** What is kept in this browser, and taking it elsewhere. */
 export function BackupCard() {
   const { profile, hasProfile } = usePlayerProfile();
   const mine = useQuestProgress().progress;
+  const hideout = useHideoutLog();
   const saved = useSavedBuilds();
   const file = useRef<HTMLInputElement>(null);
   const [said, setSaid] = useState<{ text: string; failed: boolean } | null>(null);
   /** What the file has, while the player decides between it and theirs. */
   const [offered, setOffered] = useState<Offer | null>(null);
+  /** The file's hideout, which is asked about once the rest is decided. */
+  const [offeredHideout, setOfferedHideout] = useState<HideoutLog | null>(null);
   const [removing, setRemoving] = useState(false);
-  const rest = useKeptFocus<HTMLDivElement>(`${offered !== null} ${removing}`);
+  const rest = useKeptFocus<HTMLDivElement>(
+    `${offered !== null} ${offeredHideout !== null} ${removing}`,
+  );
 
   const save = () => {
     const now = new Date();
     const ownProfile = hasProfile ? profile : null;
-    const questsUnreadable = unreadableQuestLog() !== null;
+    const unreadable = { ...readUnreadable(), builds: saved.unreadable };
+    // Beside a list that can't be read, finished quests are the profile's alone.
+    const hasOwnQuests = !unreadable.quests || isQuestLogHeld();
     const text = writeBackup(ownProfile, now);
     const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     const link = document.createElement("a");
@@ -131,17 +77,21 @@ export function BackupCard() {
     setTimeout(() => URL.revokeObjectURL(url), 0);
     setSaid({
       text: savedText(
-        { profile: hasProfile, quests: questsToSave(ownProfile) !== null },
-        saved.builds.length,
-        saved.unreadable,
-        questsUnreadable,
+        {
+          profile: hasProfile,
+          quests: hasOwnQuests && questsToSave(ownProfile) !== null,
+          hideout: hideoutToSave() !== null,
+          builds: saved.builds.length,
+        },
+        unreadable,
       ),
-      failed: saved.unreadable > 0 || questsUnreadable,
+      failed: unreadable.builds > 0 || unreadable.quests || unreadable.hideout,
     });
   };
 
   const load = async (chosen: File) => {
     setOffered(null);
+    setOfferedHideout(null);
     const backup = readBackup(await chosen.text().catch(() => ""));
     if (backup === null) {
       setSaid({ text: "That isn’t a backup file from this site.", failed: true });
@@ -149,25 +99,34 @@ export function BackupCard() {
     }
     const result = addBuilds(backup.builds);
     const { took, offer } = takeProgress(backup);
+    const theirs = takeHideout(backup.hideout);
+    const { questsUnreadable, hideoutUnreadable } = backup;
     setSaid({
       text:
-        loadedText(took) +
+        loadedText(took, theirs.took) +
         report(result, backup.unreadable) +
-        (backup.questsUnreadable
-          ? " The quests in the file can’t be read by this version of the site."
-          : ""),
-      failed: result.refused > 0 || backup.questsUnreadable,
+        unreadableText(questsUnreadable, hideoutUnreadable),
+      failed: result.refused > 0 || questsUnreadable || hideoutUnreadable,
     });
     setOffered(offer);
+    setOfferedHideout(theirs.offer);
   };
 
-  const remove = hasProfile ? "Remove my profile" : "Remove my quests";
+  const unreadable = readUnreadable();
+  const remove = removeText(
+    {
+      profile: hasProfile,
+      quests: hasQuests(mine) || unreadable.quests,
+      hideout: hideout.hasLog || unreadable.hideout,
+    },
+    unreadable,
+  );
 
   return (
     <Panel title="On this device">
       <p className="text-sm text-[var(--color-foreground-2)]">
-        Your profile, quests and builds are kept in this browser only. Clearing its data deletes
-        them, so save a backup file now and then, or to move to another device.
+        Your profile, quests, hideout and builds are kept in this browser only. Clearing its data
+        deletes them, so save a backup file now and then, or to move to another device.
       </p>
       <Setting label="Saved builds">
         <Link
@@ -225,61 +184,40 @@ export function BackupCard() {
             onNo={() => setOffered(null)}
           />
         )}
-        {(hasProfile || hasQuests(mine)) &&
+        {offered === null && offeredHideout !== null && (
+          <Question
+            text={hideoutOfferText(offeredHideout, hideout.log)}
+            yes="Use the file’s hideout"
+            no="Keep mine"
+            onYes={() => {
+              setHideoutLog(offeredHideout);
+              setOfferedHideout(null);
+              setSaid({ text: "Your hideout is now the file’s.", failed: false });
+            }}
+            onNo={() => setOfferedHideout(null)}
+          />
+        )}
+        {remove !== null &&
           (removing ? (
             <Question
-              text={`Remove ${hasProfile ? "your level, traders and " : ""}all your quest progress from this browser? That’s your quest list, what you’ve finished and your step counts. Your builds stay.`}
-              yes={remove}
-              no={hasProfile ? "Keep it" : "Keep them"}
+              text={remove.question}
+              yes={remove.button}
+              no={remove.keep}
               onYes={() => {
                 clearPlayerProfile();
                 setRemoving(false);
-                setSaid({
-                  text: `${hasProfile ? "Your profile and quests" : "Your quests"} were removed.`,
-                  failed: false,
-                });
+                setSaid({ text: remove.done, failed: false });
               }}
               onNo={() => setRemoving(false)}
             />
           ) : (
             <div className="border-t border-[var(--color-border)] pt-2">
               <Button variant="ghost" className="-ml-2 h-11 px-2" onClick={() => setRemoving(true)}>
-                {remove}
+                {remove.button}
               </Button>
             </div>
           ))}
       </div>
     </Panel>
-  );
-}
-
-function Question({
-  text,
-  yes,
-  no,
-  onYes,
-  onNo,
-}: {
-  text: string;
-  yes: string;
-  no: string;
-  onYes: () => void;
-  onNo: () => void;
-}) {
-  return (
-    <div
-      role="alert"
-      className="flex flex-col gap-2.5 rounded-[var(--radius)] border border-[var(--color-border-strong)] bg-[var(--color-ask)] px-3 py-3 text-sm"
-    >
-      <p>{text}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button className="h-11" onClick={onYes}>
-          {yes}
-        </Button>
-        <Button variant="secondary" className="h-11" onClick={onNo}>
-          {no}
-        </Button>
-      </div>
-    </div>
   );
 }
