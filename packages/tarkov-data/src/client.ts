@@ -20,13 +20,16 @@ export interface TarkovJsonClient {
 
 /** A client that can also tell a text from a translation key that was left in place. */
 export interface TranslatingClient extends TarkovJsonClient {
-  /** Every text in a resource's `_en` translations. */
+  /** Every text in a resource's `_en` translations, from the same request as the resource's. */
   fetchTexts(resource: string): Promise<ReadonlySet<string>>;
 }
+
+type Lang = { data: Record<string, string> } | { error: unknown };
 
 interface CacheEntry {
   at: number;
   promise: Promise<unknown>;
+  lang: Promise<Lang>;
 }
 
 /**
@@ -73,9 +76,7 @@ export function createTarkovClient(
   }
 
   /** The `_en` lookup table, or why there is none. */
-  async function getLang(
-    resource: string,
-  ): Promise<{ data: Record<string, string> } | { error: unknown }> {
+  async function getLang(resource: string): Promise<Lang> {
     try {
       const body = (await getJson(`${resource}_en`)) as { data?: unknown } | null;
       const data = body?.data;
@@ -89,43 +90,46 @@ export function createTarkovClient(
     }
   }
 
+  function load(resource: string): CacheEntry {
+    const now = Date.now();
+    const hit = cache.get(resource);
+    if (hit !== undefined && now - hit.at < ttlMs) return hit;
+
+    const langPromise = getLang(resource);
+    const promise = (async () => {
+      // The translation document is optional unless required: a missing one leaves keys in
+      // place rather than failing a request that already has perfectly good data.
+      const [raw, lang] = await Promise.all([getJson(resource), langPromise]);
+      const doc = raw as TranslatedDocument<unknown>;
+      // Required only where there is something to translate: upstream serves no `_en` for a
+      // document that lists no translation paths (`barters`).
+      if ("error" in lang && requireTranslations && (doc.translations?.length ?? 0) > 0) {
+        const cause = lang.error;
+        throw new TarkovApiError(
+          `${resource}_en, which ${resource} needs for its text, is unusable: ${
+            cause instanceof Error ? cause.message : String(cause)
+          }`,
+          `${resource}_en`,
+          // The HTTP status when there was one; 0 for a network failure or a malformed body.
+          cause instanceof TarkovApiError ? cause.status : 0,
+        );
+      }
+      const langData = "data" in lang ? lang.data : {};
+      return mergeTranslations(doc, langData);
+    })();
+
+    // Never cache a rejection: an upstream blip would otherwise poison the client for a
+    // full TTL, turning a transient outage into a lasting one.
+    promise.catch(() => cache.delete(resource));
+    const entry = { at: now, promise, lang: langPromise };
+    cache.set(resource, entry);
+    return entry;
+  }
+
   return {
-    fetchResource<T>(resource: string): Promise<T> {
-      const now = Date.now();
-      const hit = cache.get(resource);
-      if (hit !== undefined && now - hit.at < ttlMs) return hit.promise as Promise<T>;
-
-      const promise = (async () => {
-        // The translation document is optional unless required: a missing one leaves keys in
-        // place rather than failing a request that already has perfectly good data.
-        const [raw, lang] = await Promise.all([getJson(resource), getLang(resource)]);
-        const doc = raw as TranslatedDocument<T>;
-        // Required only where there is something to translate: upstream serves no `_en` for a
-        // document that lists no translation paths (`barters`).
-        if ("error" in lang && requireTranslations && (doc.translations?.length ?? 0) > 0) {
-          const cause = lang.error;
-          throw new TarkovApiError(
-            `${resource}_en, which ${resource} needs for its text, is unusable: ${
-              cause instanceof Error ? cause.message : String(cause)
-            }`,
-            `${resource}_en`,
-            // The HTTP status when there was one; 0 for a network failure or a malformed body.
-            cause instanceof TarkovApiError ? cause.status : 0,
-          );
-        }
-        const langData = "data" in lang ? lang.data : {};
-        return mergeTranslations(doc, langData);
-      })();
-
-      // Never cache a rejection: an upstream blip would otherwise poison the client for a
-      // full TTL, turning a transient outage into a lasting one.
-      promise.catch(() => cache.delete(resource));
-      cache.set(resource, { at: now, promise });
-      return promise;
-    },
-
+    fetchResource: <T>(resource: string) => load(resource).promise as Promise<T>,
     async fetchTexts(resource) {
-      const lang = await getLang(resource);
+      const lang = await load(resource).lang;
       if ("error" in lang) throw lang.error;
       return new Set(Object.values(lang.data));
     },
