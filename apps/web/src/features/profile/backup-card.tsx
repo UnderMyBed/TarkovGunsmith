@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   clearPlayerProfile,
+  isQuestLogHeld,
   setHideoutLog,
   unreadableHideoutLog,
   unreadableQuestLog,
@@ -37,6 +38,12 @@ import {
 import { Panel, Setting } from "./panel.js";
 import { useKeptFocus } from "./use-kept-focus.js";
 
+/** What is stored here that this version of the site can't read. */
+const readUnreadable = () => ({
+  quests: unreadableQuestLog() !== null,
+  hideout: unreadableHideoutLog() !== null,
+});
+
 /** What is kept in this browser, and taking it elsewhere. */
 export function BackupCard() {
   const { profile, hasProfile } = usePlayerProfile();
@@ -57,11 +64,9 @@ export function BackupCard() {
   const save = () => {
     const now = new Date();
     const ownProfile = hasProfile ? profile : null;
-    const unreadable = {
-      quests: unreadableQuestLog() !== null,
-      hideout: unreadableHideoutLog() !== null,
-      builds: saved.unreadable,
-    };
+    const unreadable = { ...readUnreadable(), builds: saved.unreadable };
+    // Beside a list that can't be read, finished quests are the profile's alone.
+    const hasOwnQuests = !unreadable.quests || isQuestLogHeld();
     const text = writeBackup(ownProfile, now);
     const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     const link = document.createElement("a");
@@ -74,7 +79,7 @@ export function BackupCard() {
       text: savedText(
         {
           profile: hasProfile,
-          quests: questsToSave(ownProfile) !== null,
+          quests: hasOwnQuests && questsToSave(ownProfile) !== null,
           hideout: hideoutToSave() !== null,
           builds: saved.builds.length,
         },
@@ -107,11 +112,15 @@ export function BackupCard() {
     setOfferedHideout(theirs.offer);
   };
 
-  const remove = removeText({
-    profile: hasProfile,
-    quests: hasQuests(mine),
-    hideout: hideout.hasLog,
-  });
+  const unreadable = readUnreadable();
+  const remove = removeText(
+    {
+      profile: hasProfile,
+      quests: hasQuests(mine) || unreadable.quests,
+      hideout: hideout.hasLog || unreadable.hideout,
+    },
+    unreadable,
+  );
 
   return (
     <Panel title="On this device">
